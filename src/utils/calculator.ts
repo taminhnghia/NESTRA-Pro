@@ -1,4 +1,5 @@
 import { FeeRule, Listing } from "@/src/types/domain";
+import { PricingService } from "@/src/services/PricingService";
 
 export interface CostCalculatorInput {
   baseRent: number;
@@ -6,6 +7,8 @@ export interface CostCalculatorInput {
   feeRules: FeeRule[];
   occupants: number;
   vehicles: number;
+  cars?: number;
+  evVehicles?: number;
   electricityKwh: number;
   waterM3: number;
   leaseMonths: number;
@@ -37,11 +40,25 @@ export interface CostCalculatorResult {
   lines: CostBreakdownLine[];
 }
 
+export type UsageScenario = "saving" | "average" | "heavy";
+
+export const USAGE_SCENARIO_PRESETS: Record<UsageScenario, { label: string; kwhPerPerson: number; m3PerPerson: number }> = {
+  saving: { label: "Tiết kiệm (ước tính)", kwhPerPerson: 50, m3PerPerson: 3 },
+  average: { label: "Trung bình (ước tính)", kwhPerPerson: 85, m3PerPerson: 4 },
+  heavy: { label: "Sử dụng cao (ước tính)", kwhPerPerson: 150, m3PerPerson: 6 },
+};
+
+/**
+ * Unified True Cost Calculator V2 powered by the shared PricingService engine.
+ * Marketplace and Host portals now use identical pricing calculations.
+ */
 export function calculateTrueCost(input: CostCalculatorInput): CostCalculatorResult {
-  const occupants = Math.max(1, input.occupants);
-  const vehicles = Math.max(0, input.vehicles);
-  const kwh = Math.max(0, input.electricityKwh);
-  const m3 = Math.max(0, input.waterM3);
+  const occupants = Math.max(1, Number.isFinite(input.occupants) ? input.occupants : 1);
+  const vehicles = Math.max(0, Number.isFinite(input.vehicles) ? input.vehicles : 0);
+  const cars = Math.max(0, input.cars ?? 0);
+  const evVehicles = Math.max(0, input.evVehicles ?? 0);
+  const kwh = Math.max(0, Number.isFinite(input.electricityKwh) ? input.electricityKwh : 0);
+  const m3 = Math.max(0, Number.isFinite(input.waterM3) ? input.waterM3 : 0);
   const prepaidMonths = Math.max(1, input.prepaidMonths);
   const oneTimeFees = Math.max(0, input.oneTimeFees ?? 0);
   const discountMonthly = Math.max(0, input.discountMonthly ?? 0);
@@ -52,113 +69,103 @@ export function calculateTrueCost(input: CostCalculatorInput): CostCalculatorRes
   const lines: CostBreakdownLine[] = [
     {
       label: "Tiền thuê cơ bản",
-      amount: input.baseRent,
+      amount: Math.round(input.baseRent),
       status: "confirmed",
       note: "Cố định hàng tháng",
     },
   ];
 
-  for (const rule of input.feeRules) {
-    if (rule.unit === "free" || rule.unit === "included") {
+  // Delegate calculation to unified PricingService
+  const pricingRules = PricingService.fromListingFeeRules("marketplace", "calc", input.feeRules);
+  const ctx = {
+    organizationId: "marketplace",
+    roomId: "calc",
+    referenceDate: new Date().toISOString().slice(0, 10),
+    occupants,
+    motorbikes: vehicles,
+    cars,
+    evVehicles,
+    electricityKwh: kwh,
+    waterM3: m3,
+  };
+
+  for (const rule of pricingRules) {
+    const calculated = PricingService.calculateRule(rule, ctx);
+    if (calculated.status === "included" || calculated.status === "free") {
       lines.push({
-        label: rule.label,
+        label: calculated.label,
         amount: 0,
         status: "included",
-        note: rule.unit === "free" ? "Miễn phí" : "Đã gồm trong giá thuê",
+        note: calculated.note,
       });
       continue;
     }
 
-    if (rule.unit === "unknown" || rule.amount === null) {
-      unknownItems.push(rule.label);
+    if (calculated.status === "unknown" || calculated.amount === null) {
+      unknownItems.push(calculated.label);
       lines.push({
-        label: rule.label,
+        label: calculated.label,
         amount: null,
         status: "unknown",
-        note: "Chưa có dữ liệu — cần hỏi chủ nhà",
+        note: "Chưa có dữ liệu — cần hỏi chủ nhà (không coi là miễn phí)",
       });
       continue;
     }
 
-    let computed = 0;
-    let isUsage = false;
-    let note = "";
-
-    switch (rule.unit) {
-      case "vnd_kwh":
-        computed = rule.amount * kwh;
-        isUsage = true;
-        note = `${kwh} kWh × ${rule.amount.toLocaleString("vi-VN")} đ`;
-        break;
-      case "vnd_m3":
-        computed = rule.amount * m3;
-        isUsage = true;
-        note = `${m3} m³ × ${rule.amount.toLocaleString("vi-VN")} đ`;
-        break;
-      case "vnd_person":
-        computed = rule.amount * occupants;
-        note = `${occupants} người × ${rule.amount.toLocaleString("vi-VN")} đ`;
-        break;
-      case "vnd_vehicle":
-        computed = rule.amount * vehicles;
-        note = `${vehicles} xe × ${rule.amount.toLocaleString("vi-VN")} đ`;
-        break;
-      case "vnd_room":
-      case "vnd_month":
-        computed = rule.amount;
-        note = "Cố định mỗi tháng";
-        break;
-    }
-
+    const isUsage = calculated.calculationMethod === "METER_BASED" || calculated.calculationMethod === "TIER_BASED";
     if (isUsage) {
-      estimatedUsageFees += computed;
+      estimatedUsageFees += calculated.amount;
     } else {
-      fixedRecurringFees += computed;
+      fixedRecurringFees += calculated.amount;
     }
 
     lines.push({
-      label: rule.label,
-      amount: computed,
-      status: rule.confirmed && !isUsage ? "confirmed" : "estimated",
-      note,
+      label: calculated.label,
+      amount: calculated.amount,
+      status: isUsage ? "estimated" : "confirmed",
+      note: calculated.note,
     });
   }
 
   const monthlyEstimatedCost = Math.max(
     0,
-    input.baseRent + fixedRecurringFees + estimatedUsageFees - discountMonthly
+    Math.round(input.baseRent + fixedRecurringFees + estimatedUsageFees - discountMonthly)
   );
   const costPerPerson = Math.round(monthlyEstimatedCost / occupants);
-  const requiredPrepaidRent = input.baseRent * prepaidMonths;
-  // Do NOT double count prepaid rent and first month rent
-  const initialMoveInCost = input.depositAmount + requiredPrepaidRent + oneTimeFees;
+  const requiredPrepaidRent = Math.round(input.baseRent * prepaidMonths);
+  const initialMoveInCost = Math.round(input.depositAmount + requiredPrepaidRent + oneTimeFees);
 
   return {
-    baseRent: input.baseRent,
-    fixedRecurringFees,
-    estimatedUsageFees,
-    discountMonthly,
+    baseRent: Math.round(input.baseRent),
+    fixedRecurringFees: Math.round(fixedRecurringFees),
+    estimatedUsageFees: Math.round(estimatedUsageFees),
+    discountMonthly: Math.round(discountMonthly),
     monthlyEstimatedCost,
     costPerPerson,
     total6Months: monthlyEstimatedCost * 6,
     total12Months: monthlyEstimatedCost * 12,
     totalForLease: monthlyEstimatedCost * Math.max(1, input.leaseMonths),
     initialMoveInCost,
-    refundableDeposit: input.depositAmount,
+    refundableDeposit: Math.round(input.depositAmount),
     unknownItems,
     lines,
   };
 }
 
-export function quickEstimateListingTotal(listing: Listing, occupants = 1): CostCalculatorResult {
+export function quickEstimateListingTotal(
+  listing: Listing,
+  occupants = 1,
+  scenario: UsageScenario = "average"
+): CostCalculatorResult {
+  const preset = USAGE_SCENARIO_PRESETS[scenario];
   return calculateTrueCost({
     baseRent: listing.baseRent,
     depositAmount: listing.depositAmount,
     feeRules: listing.feeRules,
     occupants,
     vehicles: occupants,
-    electricityKwh: occupants * 85,
-    waterM3: occupants * 4,
+    electricityKwh: occupants * preset.kwhPerPerson,
+    waterM3: occupants * preset.m3PerPerson,
     leaseMonths: listing.minLeaseMonths || 12,
     prepaidMonths: 1,
   });
@@ -198,17 +205,18 @@ export function computeListingScores(
   const reasons: string[] = [];
   const warnings: string[] = [];
 
-  // Trust Score (independent from Match Score & sponsorship!)
   let trustScore = 40;
   if (listing.isVerified) trustScore += 25;
   trustScore += Math.min(25, listing.verificationBadges.length * 6);
   if (listing.feeRules.every((f) => f.unit !== "unknown")) trustScore += 10;
   trustScore = Math.min(100, trustScore);
 
-  // Match components (0..100)
   let budgetScore = 80;
   if (prefs.maxTotalMonthlyCost) {
-    if (est.monthlyEstimatedCost <= prefs.maxTotalMonthlyCost) {
+    if (est.unknownItems.length > 0) {
+      budgetScore = 55;
+      warnings.push("Chưa đủ dữ liệu phí để khẳng định trong ngân sách nghiêm ngặt");
+    } else if (est.monthlyEstimatedCost <= prefs.maxTotalMonthlyCost) {
       budgetScore = 100;
       reasons.push(`Tổng dự kiến ${est.monthlyEstimatedCost.toLocaleString("vi-VN")} đ nằm trong ngân sách`);
     } else {

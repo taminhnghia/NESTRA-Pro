@@ -1,22 +1,29 @@
 import {
   AppStateData,
   Booking,
+  Branch,
   Building,
   Contract,
   DemoAccount,
   DepositRecord,
+  ExpenseRecord,
   Invoice,
   Lead,
   Listing,
   MaintenanceTicket,
+  MasterDataItem,
   MeterReading,
+  OccupancyRecord,
   Organization,
+  OrganizationMembership,
   PaymentRecord,
+  PricingRule,
   Room,
   Tenant,
 } from "@/src/types/domain";
 import { DEFAULT_BRAND_CONFIG } from "@/src/config/brand";
 import { DEFAULT_FEATURE_FLAGS } from "@/src/config/featureFlags";
+import { DEFAULT_AVAILABILITY_CONFIG } from "@/src/services/AvailabilityService";
 import { PROPERTY_IMAGES } from "./masterData";
 
 function daysFromNow(offsetDays: number): string {
@@ -45,21 +52,93 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     name: "Thu Hà (Demo)",
     email: "tenant@nestra-demo.vn",
     role: "tenant",
-    roleLabel: "Người đang thuê",
+    roleLabel: "Người thuê — P101 (org-1)",
     tenantId: "ten-1",
     organizationId: "org-1",
     defaultPath: "/tenant/dashboard",
     description: "Xem hợp đồng, hóa đơn, điện nước, gửi yêu cầu bảo trì",
   },
   {
+    id: "acc-tenant-2",
+    name: "Trần Đức Minh (Demo)",
+    email: "tenant2@nestra-demo.vn",
+    role: "tenant",
+    roleLabel: "Người thuê — P202 (org-1)",
+    tenantId: "ten-2",
+    organizationId: "org-1",
+    defaultPath: "/tenant/dashboard",
+    description: "Kiểm thử cách ly dữ liệu giữa các khách thuê cùng tổ chức",
+  },
+  {
+    id: "acc-tenant-3",
+    name: "Hoàng Thảo Nhi (Demo)",
+    email: "tenant3@nestra-demo.vn",
+    role: "tenant",
+    roleLabel: "Người thuê — GN502 (org-2)",
+    tenantId: "ten-5",
+    organizationId: "org-2",
+    defaultPath: "/tenant/dashboard",
+    description: "Khách thuê thuộc GreenNest Co-living (org-2)",
+  },
+  {
+    id: "acc-tenant-4",
+    name: "Đặng Mai Anh (Demo)",
+    email: "tenant4@nestra-demo.vn",
+    role: "tenant",
+    roleLabel: "Người thuê — AC702 (org-3)",
+    tenantId: "ten-7",
+    organizationId: "org-3",
+    defaultPath: "/tenant/dashboard",
+    description: "Khách thuê thuộc An Cư Residence Hà Nội (org-3)",
+  },
+  {
+    id: "acc-tenant-5",
+    name: "Bùi Tiến Đạt (Demo)",
+    email: "tenant5@nestra-demo.vn",
+    role: "tenant",
+    roleLabel: "Người thuê — SH803 (org-3)",
+    tenantId: "ten-8",
+    organizationId: "org-3",
+    defaultPath: "/tenant/dashboard",
+    description: "Khách thuê thuộc Sông Hàn Living Đà Nẵng (org-3)",
+  },
+  {
+    id: "acc-tenant-unlinked",
+    name: "Khách thuê chưa liên kết (Demo)",
+    email: "unlinked@nestra-demo.vn",
+    role: "tenant",
+    roleLabel: "Người thuê (Chưa gắn HĐ)",
+    defaultPath: "/tenant/dashboard",
+    description: "Kiểm thử empty state & gửi yêu cầu liên kết mã hợp đồng",
+  },
+  {
     id: "acc-landlord",
     name: "Anh Khoa — Minh Anh House (Demo)",
     email: "host@nestra-demo.vn",
     role: "landlord",
-    roleLabel: "Chủ nhà / Quản lý",
+    roleLabel: "Chủ nhà (Minh Anh House)",
     organizationId: "org-1",
     defaultPath: "/host/dashboard",
     description: "Quản lý tòa nhà, phòng trống, hợp đồng, hóa đơn, CRM, AI",
+  },
+  {
+    id: "acc-multi-org",
+    name: "Chị Lan — Đa Tổ Chức (Demo)",
+    email: "multiorg@nestra-demo.vn",
+    role: "property_manager",
+    roleLabel: "Quản lý đa tổ chức",
+    organizationId: "org-1",
+    defaultPath: "/host/dashboard",
+    description: "Owner tại org-1, Kế toán tại org-2, Quản lý tòa nhà tại org-3",
+  },
+  {
+    id: "acc-host-new",
+    name: "Chủ nhà mới (Chưa có tổ chức)",
+    email: "newhost@nestra-demo.vn",
+    role: "landlord",
+    roleLabel: "Chủ nhà mới (Onboarding)",
+    defaultPath: "/host/dashboard",
+    description: "Kiểm thử màn hình onboarding khi tài khoản chưa thuộc tổ chức nào",
   },
   {
     id: "acc-partner",
@@ -78,7 +157,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     role: "super_admin",
     roleLabel: "Super Admin",
     defaultPath: "/admin/dashboard",
-    description: "Kiểm duyệt xác thực, cấu hình thương hiệu, feature flags & audit logs",
+    description: "Kiểm duyệt xác thực, cấu hình thương hiệu, feature flags, Data Quality & audit logs",
   },
 ];
 
@@ -291,14 +370,29 @@ export function generateInitialDemoState(): AppStateData {
   const bldMap = new Map(buildings.map((b) => [b.id, b]));
 
   const tenants: Tenant[] = [
-    { id: "ten-1", organizationId: "org-1", fullName: "Nguyễn Thu Hà", phoneMasked: "090• ••• 218", email: "tenant@nestra-demo.vn", roomId: "rm-101", moveInDate: "2026-04-01", vehiclesCount: 1, occupantsCount: 1, status: "active" },
-    { id: "ten-2", organizationId: "org-1", fullName: "Trần Đức Minh", phoneMasked: "091• ••• 642", email: "minh.td@nestra-demo.vn", roomId: "rm-202", moveInDate: "2026-01-15", vehiclesCount: 2, occupantsCount: 2, status: "active" },
-    { id: "ten-3", organizationId: "org-1", fullName: "Lê Ngọc Vy", phoneMasked: "093• ••• 805", email: "vy.ln@nestra-demo.vn", roomId: "rm-402", moveInDate: "2026-03-01", vehiclesCount: 1, occupantsCount: 1, status: "active" },
-    { id: "ten-4", organizationId: "org-1", fullName: "Phạm Gia Huy", phoneMasked: "098• ••• 491", email: "huy.pg@nestra-demo.vn", roomId: "rm-404", moveInDate: "2026-06-01", vehiclesCount: 2, occupantsCount: 2, status: "active" },
-    { id: "ten-5", organizationId: "org-2", fullName: "Hoàng Thảo Nhi", phoneMasked: "094• ••• 317", email: "nhi.ht@nestra-demo.vn", roomId: "rm-502", moveInDate: "2026-02-01", vehiclesCount: 1, occupantsCount: 2, status: "active" },
-    { id: "ten-6", organizationId: "org-2", fullName: "Võ Quốc Bảo", phoneMasked: "097• ••• 120", email: "bao.vq@nestra-demo.vn", roomId: "rm-603", moveInDate: "2026-05-10", vehiclesCount: 1, occupantsCount: 1, status: "active" },
-    { id: "ten-7", organizationId: "org-3", fullName: "Đặng Mai Anh", phoneMasked: "096• ••• 739", email: "anh.dm@nestra-demo.vn", roomId: "rm-702", moveInDate: "2026-04-20", vehiclesCount: 1, occupantsCount: 2, status: "active" },
-    { id: "ten-8", organizationId: "org-3", fullName: "Bùi Tiến Đạt", phoneMasked: "092• ••• 554", email: "dat.bt@nestra-demo.vn", roomId: "rm-803", moveInDate: "2026-01-01", vehiclesCount: 2, occupantsCount: 3, status: "active" },
+    { id: "ten-1", accountId: "acc-tenant", userId: "acc-tenant", organizationId: "org-1", fullName: "Nguyễn Thu Hà", phoneMasked: "090• ••• 218", email: "tenant@nestra-demo.vn", roomId: "rm-101", moveInDate: "2026-04-01", vehiclesCount: 1, occupantsCount: 1, status: "active", linkStatus: "LINKED" },
+    { id: "ten-2", accountId: "acc-tenant-2", userId: "acc-tenant-2", organizationId: "org-1", fullName: "Trần Đức Minh", phoneMasked: "091• ••• 642", email: "tenant2@nestra-demo.vn", roomId: "rm-202", moveInDate: "2026-01-15", vehiclesCount: 2, occupantsCount: 2, status: "active", linkStatus: "LINKED" },
+    { id: "ten-3", organizationId: "org-1", fullName: "Lê Ngọc Vy", phoneMasked: "093• ••• 805", email: "vy.ln@nestra-demo.vn", roomId: "rm-402", moveInDate: "2026-03-01", vehiclesCount: 1, occupantsCount: 1, status: "active", linkStatus: "UNLINKED" },
+    { id: "ten-4", organizationId: "org-1", fullName: "Phạm Gia Huy", phoneMasked: "098• ••• 491", email: "huy.pg@nestra-demo.vn", roomId: "rm-404", moveInDate: "2026-06-01", vehiclesCount: 2, occupantsCount: 2, status: "active", linkStatus: "UNLINKED" },
+    { id: "ten-5", accountId: "acc-tenant-3", userId: "acc-tenant-3", organizationId: "org-2", fullName: "Hoàng Thảo Nhi", phoneMasked: "094• ••• 317", email: "tenant3@nestra-demo.vn", roomId: "rm-502", moveInDate: "2026-02-01", vehiclesCount: 1, occupantsCount: 2, status: "active", linkStatus: "LINKED" },
+    { id: "ten-6", organizationId: "org-2", fullName: "Võ Quốc Bảo", phoneMasked: "097• ••• 120", email: "bao.vq@nestra-demo.vn", roomId: "rm-603", moveInDate: "2026-05-10", vehiclesCount: 1, occupantsCount: 1, status: "active", linkStatus: "UNLINKED" },
+    { id: "ten-7", accountId: "acc-tenant-4", userId: "acc-tenant-4", organizationId: "org-3", fullName: "Đặng Mai Anh", phoneMasked: "096• ••• 739", email: "tenant4@nestra-demo.vn", roomId: "rm-702", moveInDate: "2026-04-20", vehiclesCount: 1, occupantsCount: 2, status: "active", linkStatus: "LINKED" },
+    { id: "ten-8", accountId: "acc-tenant-5", userId: "acc-tenant-5", organizationId: "org-3", fullName: "Bùi Tiến Đạt", phoneMasked: "092• ••• 554", email: "tenant5@nestra-demo.vn", roomId: "rm-803", moveInDate: "2026-01-01", vehiclesCount: 2, occupantsCount: 3, status: "active", linkStatus: "LINKED" },
+  ];
+
+  const organizationMemberships: OrganizationMembership[] = [
+    { id: "mem-1", accountId: "acc-landlord", organizationId: "org-1", role: "org_owner", status: "ACTIVE", joinedAt: "2024-03-15" },
+    { id: "mem-2", accountId: "acc-multi-org", organizationId: "org-1", role: "org_owner", status: "ACTIVE", joinedAt: "2024-04-01" },
+    { id: "mem-3", accountId: "acc-multi-org", organizationId: "org-2", role: "accountant", status: "ACTIVE", joinedAt: "2024-06-15" },
+    { id: "mem-4", accountId: "acc-multi-org", organizationId: "org-3", role: "building_manager", status: "ACTIVE", joinedAt: "2024-10-01" },
+    { id: "mem-5", accountId: "acc-partner", organizationId: "org-2", role: "service_provider", status: "ACTIVE", joinedAt: "2024-07-01" },
+  ];
+
+  const branches: Branch[] = [
+    { id: "br-1", organizationId: "org-1", name: "Chi nhánh Quận 3", city: "TP.HCM", address: "Võ Thị Sáu, Quận 3", status: "ACTIVE" },
+    { id: "br-2", organizationId: "org-1", name: "Chi nhánh Bình Thạnh", city: "TP.HCM", address: "Nguyễn Gia Trí, Bình Thạnh", status: "ACTIVE" },
+    { id: "br-3", organizationId: "org-2", name: "Chi nhánh TP. Thủ Đức", city: "TP.HCM", address: "Thảo Điền, TP. Thủ Đức", status: "ACTIVE" },
+    { id: "br-4", organizationId: "org-3", name: "Chi nhánh Miền Bắc", city: "Hà Nội", address: "Cầu Giấy, Hà Nội", status: "ACTIVE" },
   ];
 
   const tenantByRoom = new Map(tenants.map((t) => [t.roomId, t]));
@@ -314,15 +408,34 @@ export function generateInitialDemoState(): AppStateData {
       roomType: t.roomType,
       area: t.area,
       maxOccupants: t.maxOccupants,
+      rentalMode: t.roomType === "ky-tuc-xa" ? "per_bed" : "whole_room",
       baseRent: t.baseRent,
       depositAmount: t.baseRent,
       status: t.status,
+      operationalStatus:
+        t.status === "MAINTENANCE" ? "MAINTENANCE" : t.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
+      occupancyState:
+        t.status === "OCCUPIED"
+          ? "OCCUPIED"
+          : t.status === "AVAILABLE_SOON"
+            ? "MOVE_OUT_PENDING"
+            : "VACANT",
+      reservationStatus: t.status === "RESERVED" ? "RESERVED" : "NONE",
       availableFrom: t.status === "AVAILABLE_SOON" ? daysFromNow(14) : daysFromNow(0),
+      expectedMoveOutDate: t.status === "AVAILABLE_SOON" ? daysFromNow(14) : undefined,
       lastConfirmedAt: hoursAgo(t.confirmedHoursAgo),
       confirmationSource: t.confirmedHoursAgo > 120 ? "system_demo" : "host_one_tap",
       currentTenantId: tenantByRoom.get(t.id)?.id,
     };
   });
+
+  const pricingRules: PricingRule[] = organizations.flatMap((org) => [
+    { id: `pr-${org.id}-elec`, organizationId: org.id, feeType: "electricity", label: "Điện sinh hoạt", calculationMethod: "METER_BASED", unit: "kWh", unitPrice: 3800, effectiveFrom: "2025-01-01", billingFrequency: "monthly", prorationPolicy: "none", includedInRent: false, status: "ACTIVE", version: 1 },
+    { id: `pr-${org.id}-water`, organizationId: org.id, feeType: "water", label: "Nước sinh hoạt", calculationMethod: "METER_BASED", unit: "m³", unitPrice: 25000, effectiveFrom: "2025-01-01", billingFrequency: "monthly", prorationPolicy: "none", includedInRent: false, status: "ACTIVE", version: 1 },
+    { id: `pr-${org.id}-mgmt`, organizationId: org.id, feeType: "management", label: "Phí quản lý & rác", calculationMethod: "FIXED_PER_ROOM", unit: "phòng", unitPrice: 150000, effectiveFrom: "2025-01-01", billingFrequency: "monthly", prorationPolicy: "daily_actual", includedInRent: false, status: "ACTIVE", version: 1 },
+    { id: `pr-${org.id}-park`, organizationId: org.id, feeType: "motorbike_parking", label: "Gửi xe máy", calculationMethod: "FIXED_PER_VEHICLE", unit: "xe", unitPrice: 120000, effectiveFrom: "2025-01-01", billingFrequency: "monthly", prorationPolicy: "none", includedInRent: false, status: "ACTIVE", version: 1 },
+    { id: `pr-${org.id}-wifi`, organizationId: org.id, feeType: "wifi", label: "Internet / Wifi", calculationMethod: "INCLUDED", unit: "phòng", unitPrice: 0, effectiveFrom: "2025-01-01", billingFrequency: "monthly", prorationPolicy: "none", includedInRent: true, status: "ACTIVE", version: 1 },
+  ]);
 
   const makeFeeRules = (opts?: { elec?: number; water?: number | null; parking?: number; mgmt?: number; petFee?: number | null }) => [
     { id: "f-elec", key: "electricity" as const, label: "Điện sinh hoạt", unit: "vnd_kwh" as const, amount: opts?.elec ?? 3800, confirmed: true },
@@ -613,15 +726,19 @@ export function generateInitialDemoState(): AppStateData {
     const rm = roomMap.get(ten.roomId)!;
     return {
       id: `ctr-${idx + 1}`,
-      code: `HD-2026-${String(idx + 1).padStart(3, "0")}`,
+      code: `HD-2026-${String(idx + 1).padStart(6, "0")}`,
       organizationId: ten.organizationId,
+      buildingId: rm.buildingId,
       roomId: rm.id,
       tenantId: ten.id,
       monthlyRent: rm.baseRent,
       depositAmount: rm.depositAmount,
       startDate: ten.moveInDate,
       endDate: idx === 0 ? daysFromNow(25) : idx === 2 ? daysFromNow(14) : daysFromNow(180 + idx * 20),
+      signedAt: ten.moveInDate,
+      moveInDate: ten.moveInDate,
       paymentDay: 5,
+      billingCycle: "monthly",
       status: idx === 2 ? "EXPIRING_SOON" : "ACTIVE",
       version: 1,
       signatureType: "demo_simulated",
@@ -629,19 +746,72 @@ export function generateInitialDemoState(): AppStateData {
     };
   });
 
+  const occupancies: OccupancyRecord[] = tenants.map((ten, idx) => {
+    const rm = roomMap.get(ten.roomId)!;
+    const ctr = contracts[idx];
+    return {
+      id: `occ-${idx + 1}`,
+      organizationId: ten.organizationId,
+      buildingId: rm.buildingId,
+      roomId: rm.id,
+      contractId: ctr.id,
+      tenantId: ten.id,
+      moveInDate: ten.moveInDate,
+      expectedMoveOutDate: ctr.endDate,
+      occupantsCount: ten.occupantsCount,
+      vehiclesCount: ten.vehiclesCount,
+      status: "ACTIVE",
+      moveInChecklist: {
+        depositChecked: true,
+        startElecReading: 1100 + idx * 140,
+        startWaterReading: 32 + idx * 12,
+        keysHandedOver: true,
+        confirmedAt: ten.moveInDate,
+        confirmedBy: "Quản lý tòa nhà",
+      },
+    };
+  });
+
+  // Realistic Deposit Ledger mix (FULLY_RECEIVED, PARTIALLY_RECEIVED, PENDING)
   const deposits: DepositRecord[] = tenants.map((ten, idx) => {
     const rm = roomMap.get(ten.roomId)!;
+    const ctr = contracts[idx];
+    const received =
+      idx === 3 ? 0 : idx === 5 ? Math.round(rm.depositAmount * 0.5) : rm.depositAmount;
+    const status: DepositRecord["status"] =
+      received === 0 ? "PENDING" : received < rm.depositAmount ? "PARTIALLY_RECEIVED" : "FULLY_RECEIVED";
     return {
       id: `dep-${idx + 1}`,
       organizationId: ten.organizationId,
+      contractId: ctr.id,
       roomId: rm.id,
       tenantId: ten.id,
       requiredAmount: rm.depositAmount,
-      receivedAmount: rm.depositAmount,
+      receivedAmount: received,
       refundedAmount: 0,
       deductionAmount: 0,
-      status: "held",
-      receivedAt: ten.moveInDate,
+      outstandingAmount: rm.depositAmount - received,
+      currentBalance: received,
+      status,
+      receivedAt: received > 0 ? ten.moveInDate : "",
+      updatedAt: ten.moveInDate,
+      transactions:
+        received > 0
+          ? [
+              {
+                id: `dtx-seed-${idx + 1}`,
+                depositId: `dep-${idx + 1}`,
+                organizationId: ten.organizationId,
+                contractId: ctr.id,
+                type: "RECEIPT",
+                amount: received,
+                reason: idx === 5 ? "Thu cọc đợt 1 (50%)" : "Thu đủ tiền cọc nhận phòng",
+                referenceCode: `DEP-SEED-${idx + 1}`,
+                performedBy: "Quản lý tòa nhà",
+                createdAt: ten.moveInDate,
+              },
+            ]
+          : [],
     };
   });
 
@@ -783,20 +953,51 @@ export function generateInitialDemoState(): AppStateData {
     { id: "ld-4", organizationId: "org-1", fullName: "Lý Gia Kiệt", contact: "094• ••• 671", source: "Referral", budgetMax: 4000000, preferredArea: "Bình Thạnh", stage: "NEW", assignedStaff: "Anh Khoa", note: "Bạn của khách P202 giới thiệu", createdAt: daysFromNow(-1) },
   ];
 
+  const expenses: ExpenseRecord[] = [
+    { id: "exp-1", organizationId: "org-1", buildingId: "bld-1", category: "utility_common", description: "Điện hành lang & thang máy tháng 12", amount: 850000, date: daysFromNow(-5), createdBy: "Anh Khoa" },
+    { id: "exp-2", organizationId: "org-1", buildingId: "bld-2", category: "staff", description: "Phụ cấp vệ sinh khu chung", amount: 1200000, date: daysFromNow(-8), createdBy: "Anh Khoa" },
+    { id: "exp-3", organizationId: "org-2", buildingId: "bld-3", category: "marketing", description: "Quảng bá chiến dịch sinh viên", amount: 1500000, date: daysFromNow(-4), createdBy: "Chị Lan" },
+  ];
+
+  const nowIso = new Date().toISOString().slice(0, 10);
+  const masterDataItems: MasterDataItem[] = [
+    { id: "md-1", group: "Loại bất động sản", code: "STUDIO", nameVi: "Căn hộ Studio", nameEn: "Studio Apartment", description: "Không gian khép kín 20-40 m²", status: "ACTIVE", sortOrder: 1, effectiveDate: "2025-01-01", createdAt: nowIso, updatedAt: nowIso },
+    { id: "md-2", group: "Loại bất động sản", code: "PHONG_TRO", nameVi: "Phòng trọ", nameEn: "Boarding Room", description: "Phòng trọ độc lập tiêu chuẩn", status: "ACTIVE", sortOrder: 2, effectiveDate: "2025-01-01", createdAt: nowIso, updatedAt: nowIso },
+    { id: "md-3", group: "Loại bất động sản", code: "KTX", nameVi: "Ký túc xá / Giường", nameEn: "Dormitory / Bed", description: "Cho thuê theo giường", status: "ACTIVE", sortOrder: 3, effectiveDate: "2025-01-01", createdAt: nowIso, updatedAt: nowIso },
+    { id: "md-4", group: "Phương thức thanh toán", code: "BANK_TRANSFER", nameVi: "Chuyển khoản ngân hàng", nameEn: "Bank Transfer", description: "Thanh toán qua QR/STK", status: "ACTIVE", sortOrder: 1, effectiveDate: "2025-01-01", createdAt: nowIso, updatedAt: nowIso },
+    { id: "md-5", group: "Phương thức thanh toán", code: "CASH", nameVi: "Tiền mặt", nameEn: "Cash", description: "Thu trực tiếp có phiếu thu", status: "ACTIVE", sortOrder: 2, effectiveDate: "2025-01-01", createdAt: nowIso, updatedAt: nowIso },
+    { id: "md-6", group: "Lý do khấu trừ cọc", code: "DAMAGE", nameVi: "Hư hỏng tài sản vượt hao mòn", nameEn: "Property Damage", description: "Cần biên bản hiện trạng và ảnh", status: "ACTIVE", sortOrder: 1, effectiveDate: "2025-01-01", createdAt: nowIso, updatedAt: nowIso },
+    { id: "md-7", group: "Lý do khấu trừ cọc", code: "DEBT_OFFSET", nameVi: "Bù trừ công nợ điện nước kỳ cuối", nameEn: "Utility Debt Offset", description: "Đối chiếu chỉ số công tơ cuối", status: "ACTIVE", sortOrder: 2, effectiveDate: "2025-01-01", createdAt: nowIso, updatedAt: nowIso },
+    { id: "md-8", group: "Lý do trả phòng", code: "RELOCATE", nameVi: "Chuyển nơi làm việc / học tập", nameEn: "Relocation", description: "Báo trước đúng hạn hợp đồng", status: "ACTIVE", sortOrder: 1, effectiveDate: "2025-01-01", createdAt: nowIso, updatedAt: nowIso },
+  ];
+
   return {
+    schemaVersion: "1.1.0",
+    seedVersion: "1.1.0",
+    lastMigratedAt: new Date().toISOString(),
     organizations,
+    organizationMemberships,
+    branches,
     buildings,
+    beds: [],
     rooms,
+    reservations: [],
+    occupancies,
     listings,
     tenants,
+    tenantLinkRequests: [],
     contracts,
+    pricingRules,
     meterReadings,
     invoices,
     payments,
     deposits,
+    expenses,
     bookings,
     maintenanceTickets,
     leads,
+    masterDataItems,
+    availabilityConfig: DEFAULT_AVAILABILITY_CONFIG,
     roommates: [
       { id: "rmt-1", nickname: "Khánh An", city: "TP.HCM", preferredAreas: ["Quận 3", "Bình Thạnh"], budgetMax: 3000000, moveInDate: daysFromNow(15), schedule: "Dậy sớm", cleanliness: "Rất gọn gàng", cooking: true, smoking: false, petFriendly: true, wfh: false, bio: "Sinh viên năm 3 UEH, thích không gian yên tĩnh, chia sẻ điện nước rõ ràng.", seekingType: "find_roommate" },
       { id: "rmt-2", nickname: "Hoàng Lâm", city: "TP.HCM", preferredAreas: ["Phú Nhuận", "Quận 3"], budgetMax: 3500000, moveInDate: daysFromNow(10), schedule: "Linh hoạt", cleanliness: "Gọn gàng", cooking: true, smoking: false, petFriendly: false, wfh: true, bio: "Thiết kế đồ họa làm việc hybrid, muốn ghép căn hộ 2 phòng ngủ thoáng sáng.", seekingType: "find_room" },

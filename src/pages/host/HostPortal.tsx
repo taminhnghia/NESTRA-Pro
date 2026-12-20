@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -12,16 +12,40 @@ import {
   CheckCircle2,
   Plus,
   Send,
+  Shield,
+  Tag,
+  Building2,
+  LayoutGrid,
+  List,
+  Layers,
+  Clock,
+  Download,
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from "recharts";
 import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayout";
 import { useApp } from "@/src/contexts/AppContext";
-import { formatDateVN, formatRelativeTimeVi, formatVND, getStatusLabelVi, getStatusToneClass, hoursSince } from "@/src/utils/format";
+import { AnalyticsService } from "@/src/services/AnalyticsService";
+import { DepositService } from "@/src/services/DepositService";
+import { OrganizationService } from "@/src/services/OrganizationService";
+import { ROLE_LABELS_VI } from "@/src/services/PermissionService";
+import { UtilityService } from "@/src/services/UtilityService";
+import {
+  formatDateVN,
+  formatRelativeTimeVi,
+  formatVND,
+  getCurrentPeriod,
+  getStatusLabelVi,
+  getStatusToneClass,
+  hoursSince,
+} from "@/src/utils/format";
+import { DepositTransactionType, FeeCalculationMethod, FeeType, Room } from "@/src/types/domain";
 
 const HOST_NAV: PortalNavItem[] = [
   { to: "/host/dashboard", label: "Tổng quan", icon: LayoutDashboard },
   { to: "/host/rooms", label: "Tòa nhà & Phòng", icon: BedDouble },
-  { to: "/host/contracts", label: "Hợp đồng & Cọc", icon: FileText },
+  { to: "/host/contracts", label: "Hợp đồng & Bàn giao", icon: FileText },
+  { to: "/host/deposits", label: "Sổ tiền cọc", icon: Shield },
+  { to: "/host/pricing", label: "Bảng phí & Gói DV", icon: Tag },
   { to: "/host/invoices", label: "Điện nước & Hóa đơn", icon: Receipt },
   { to: "/host/bookings", label: "Lịch xem & CRM", icon: Calendar },
   { to: "/host/maintenance", label: "Bảo trì", icon: Wrench },
@@ -33,73 +57,55 @@ export function HostPortal() {
   const {
     state,
     currentAccount,
+    activeOrganization,
+    accessibleOrganizations,
+    switchOrganization,
+    createOrganization,
     confirmRoomAvailable,
     updateRoomStatus,
     updateRoomRent,
     addRoom,
     createContract,
+    updateContractStatus,
+    performMoveIn,
+    performMoveOut,
+    recordDepositTransaction,
+    upsertPricingRule,
+    togglePricingRuleStatus,
+    copyPricingRulesToBuilding,
     addTenant,
     recordMeterReading,
     generateMonthlyInvoices,
+    cancelInvoice,
     recordInvoicePayment,
+    reversePayment,
     updateBookingStatus,
     updateMaintenanceStatus,
     createMaintenanceTicket,
+    resolveTenantLinkRequest,
     updateLeadStage,
     addLead,
+    notify,
   } = useApp();
 
-  const orgId = currentAccount.organizationId || "org-1";
-  const org = state.organizations.find((o) => o.id === orgId) || state.organizations[0];
+  // Onboarding form when user has NO authorized organization (ZERO org-1 fallback!)
+  const [newOrgName, setNewOrgName] = useState("");
+  const [newOrgCity, setNewOrgCity] = useState("TP.HCM");
 
-  // Scope strictly to active organization
-  const rooms = state.rooms.filter((r) => r.organizationId === org.id);
-  const buildings = state.buildings.filter((b) => b.organizationId === org.id);
-  const contracts = state.contracts.filter((c) => c.organizationId === org.id);
-  const invoices = state.invoices.filter((i) => i.organizationId === org.id);
-  const deposits = state.deposits.filter((d) => d.organizationId === org.id);
-  const bookings = state.bookings.filter((b) => b.organizationId === org.id);
-  const tickets = state.maintenanceTickets.filter((t) => t.organizationId === org.id);
-  const leads = state.leads.filter((l) => l.organizationId === org.id);
-  const tenants = state.tenants.filter((t) => t.organizationId === org.id);
-
-  // Live computed KPIs (Deposits are strictly separated from rental revenue!)
-  const kpis = useMemo(() => {
-    const totalRooms = rooms.length;
-    const occupiedRooms = rooms.filter((r) => r.status === "OCCUPIED").length;
-    const availableRooms = rooms.filter((r) => r.status === "AVAILABLE").length;
-    const unconfirmedRooms = rooms.filter((r) => r.status === "UNCONFIRMED" || hoursSince(r.lastConfirmedAt) > 168).length;
-    const occupancyRate = totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
-    const billedRevenue = invoices.reduce((sum, i) => sum + i.totalAmount, 0);
-    const collectedRevenue = invoices.reduce((sum, i) => sum + i.paidAmount, 0);
-    const outstandingDebt = Math.max(0, billedRevenue - collectedRevenue);
-    const heldDeposits = deposits.reduce((sum, d) => sum + (d.receivedAmount - d.refundedAmount - d.deductionAmount), 0);
-    const expiringContracts = contracts.filter((c) => {
-      const diff = (new Date(c.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
-      return c.status === "EXPIRING_SOON" || (c.status === "ACTIVE" && diff <= 30 && diff >= 0);
-    }).length;
-    return {
-      totalRooms,
-      occupiedRooms,
-      availableRooms,
-      unconfirmedRooms,
-      occupancyRate,
-      billedRevenue,
-      collectedRevenue,
-      outstandingDebt,
-      heldDeposits,
-      expiringContracts,
-    };
-  }, [rooms, invoices, deposits, contracts]);
+  // Room view modes & drawer
+  const [roomViewMode, setRoomViewMode] = useState<"grid" | "list" | "floor" | "timeline">("grid");
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
 
   // Forms local state
   const [newRoomCode, setNewRoomCode] = useState("");
+  const [newRoomFloor, setNewRoomFloor] = useState(4);
   const [newRoomRent, setNewRoomRent] = useState(4200000);
   const [editingRentId, setEditingRentId] = useState<string | null>(null);
   const [editingRentVal, setEditingRentVal] = useState(0);
 
   const [ctrRoomId, setCtrRoomId] = useState("");
   const [ctrTenantName, setCtrTenantName] = useState("");
+  const [ctrMode, setCtrMode] = useState<"draft" | "confirmed">("confirmed");
   const [ctrStart, setCtrStart] = useState(() => new Date().toISOString().slice(0, 10));
   const [ctrEnd, setCtrEnd] = useState(() => {
     const d = new Date();
@@ -107,23 +113,150 @@ export function HostPortal() {
     return d.toISOString().slice(0, 10);
   });
 
-  const [mtrRoomId, setMtrRoomId] = useState(rooms[0]?.id || "");
+  // Deposit tx modal state
+  const [depModalId, setDepModalId] = useState<string | null>(null);
+  const [depTxType, setDepTxType] = useState<DepositTransactionType>("RECEIPT");
+  const [depTxAmount, setDepTxAmount] = useState(0);
+  const [depTxReason, setDepTxReason] = useState("");
+
+  // Pricing rule form
+  const [prLabel, setPrLabel] = useState("");
+  const [prFeeType, setPrFeeType] = useState<FeeType>("cleaning");
+  const [prMethod, setPrMethod] = useState<FeeCalculationMethod>("FIXED_PER_ROOM");
+  const [prAmount, setPrAmount] = useState(100000);
+
+  // Meter form
+  const [mtrRoomId, setMtrRoomId] = useState("");
+  const [mtrType, setMtrType] = useState<"electricity" | "water">("electricity");
   const [mtrPrev, setMtrPrev] = useState(1250);
   const [mtrCurr, setMtrCurr] = useState(1345);
-  const [mtrPeriod, setMtrPeriod] = useState("2026-12");
+  const [mtrPrice, setMtrPrice] = useState(3800);
+  const [mtrPeriod, setMtrPeriod] = useState(() => getCurrentPeriod());
+  const [mtrReplaced, setMtrReplaced] = useState(false);
 
   const [payInvoiceId, setPayInvoiceId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState(0);
 
   const [leadName, setLeadName] = useState("");
   const [leadArea, setLeadArea] = useState("Quận 3");
-
   const [ticketTitle, setTicketTitle] = useState("");
-  const [ticketRoomId, setTicketRoomId] = useState(rooms[0]?.id || "");
+  const [ticketRoomId, setTicketRoomId] = useState("");
 
-  const [aiPrompt, setAiPrompt] = useState("Tháng này tôi đã thu được bao nhiêu tiền và phòng nào cần xác nhận lại?");
+  const [aiPrompt, setAiPrompt] = useState("Tháng này tôi đã thu được bao nhiêu tiền, công nợ thế nào và phòng nào cần xác nhận lại?");
   const [aiReply, setAiReply] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
+
+  const org = activeOrganization;
+
+  // Strict organization scoping
+  const rooms = useMemo(() => (org ? state.rooms.filter((r) => r.organizationId === org.id) : []), [state.rooms, org]);
+  const buildings = useMemo(() => (org ? state.buildings.filter((b) => b.organizationId === org.id) : []), [state.buildings, org]);
+  const contracts = useMemo(() => (org ? state.contracts.filter((c) => c.organizationId === org.id) : []), [state.contracts, org]);
+  const invoices = useMemo(() => (org ? state.invoices.filter((i) => i.organizationId === org.id) : []), [state.invoices, org]);
+  const payments = useMemo(() => (org ? state.payments.filter((p) => p.organizationId === org.id) : []), [state.payments, org]);
+  const deposits = useMemo(() => (org ? state.deposits.filter((d) => d.organizationId === org.id) : []), [state.deposits, org]);
+  const expenses = useMemo(() => (org ? (state.expenses || []).filter((e) => e.organizationId === org.id) : []), [state.expenses, org]);
+  const pricingRules = useMemo(() => (org ? (state.pricingRules || []).filter((p) => p.organizationId === org.id) : []), [state.pricingRules, org]);
+  const bookings = useMemo(() => (org ? state.bookings.filter((b) => b.organizationId === org.id) : []), [state.bookings, org]);
+  const tickets = useMemo(() => (org ? state.maintenanceTickets.filter((t) => t.organizationId === org.id) : []), [state.maintenanceTickets, org]);
+  const leads = useMemo(() => (org ? state.leads.filter((l) => l.organizationId === org.id) : []), [state.leads, org]);
+  const tenants = useMemo(() => (org ? state.tenants.filter((t) => t.organizationId === org.id) : []), [state.tenants, org]);
+  const linkRequests = useMemo(
+    () => (org ? (state.tenantLinkRequests || []).filter((r) => r.organizationId === org.id && r.status === "PENDING") : []),
+    [state.tenantLinkRequests, org]
+  );
+
+  const kpis = useMemo(
+    () => AnalyticsService.computeHostKPIs({ rooms, contracts, invoices, payments, deposits, expenses, tickets, bookings }),
+    [rooms, contracts, invoices, payments, deposits, expenses, tickets, bookings]
+  );
+
+  const depositSummary = useMemo(() => DepositService.summarizePortfolio(deposits), [deposits]);
+
+  const monthlyChart = useMemo(() => {
+    const periods = Array.from(new Set(invoices.filter((i) => i.status !== "CANCELLED").map((i) => i.period))).sort();
+    return periods.map((p) => {
+      const items = invoices.filter((i) => i.period === p && i.status !== "CANCELLED");
+      return {
+        period: p,
+        billed: items.reduce((s, i) => s + i.totalAmount, 0),
+        collected: items.reduce((s, i) => s + i.paidAmount, 0),
+      };
+    });
+  }, [invoices]);
+
+  const floorGroups = useMemo(() => {
+    const map = new Map<number, Room[]>();
+    rooms.forEach((r) => {
+      const arr = map.get(r.floor) || [];
+      arr.push(r);
+      map.set(r.floor, arr);
+    });
+    return Array.from(map.entries()).sort((a, b) => b[0] - a[0]);
+  }, [rooms]);
+
+  const section = pathname.replace("/host/", "").split("/")[0] || "dashboard";
+
+  // Onboarding screen when user has NO authorized organization!
+  if (!org) {
+    return (
+      <PortalLayout portalName="Thiết lập tổ chức" sectionLabel="Cổng Chủ nhà" navItems={HOST_NAV}>
+        <div className="max-w-xl mx-auto p-8 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-5">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-xl bg-[#E5F8F2] text-[#007F64]">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-[#102A43] dark:text-white">
+                Bạn chưa thuộc tổ chức quản lý nào
+              </h1>
+              <p className="text-xs text-[#64748B] mt-1 leading-relaxed">
+                Hệ thống bảo mật không tự động gán tổ chức mặc định. Hãy tạo nhà trọ / tổ chức đầu tiên của bạn để bắt đầu quản lý.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <label className="block">
+              <span className="text-xs font-medium text-[#64748B] block mb-1">Tên tổ chức / Nhà trọ</span>
+              <input
+                value={newOrgName}
+                onChange={(e) => setNewOrgName(e.target.value)}
+                placeholder="Vd: Nhà trọ Hòa Bình"
+                className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-[#64748B] block mb-1">Tỉnh / Thành phố</span>
+              <input
+                value={newOrgCity}
+                onChange={(e) => setNewOrgCity(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+              />
+            </label>
+            <button
+              onClick={() => {
+                if (!newOrgName.trim()) return;
+                createOrganization({
+                  name: newOrgName.trim(),
+                  type: "landlord",
+                  city: newOrgCity.trim() || "TP.HCM",
+                  phonePublic: "0900 000 000 (DEMO)",
+                  emailPublic: currentAccount.email,
+                });
+                setNewOrgName("");
+              }}
+              className="w-full py-2.5 rounded-xl bg-[#00A982] text-white text-sm font-semibold hover:bg-[#007F64]"
+            >
+              Tạo tổ chức đầu tiên
+            </button>
+          </div>
+        </div>
+      </PortalLayout>
+    );
+  }
+
+  const activeOrgRole = OrganizationService.getMembershipRole(state, currentAccount.id, org.id) || currentAccount.role;
 
   const askHostAI = async (task: "qa" | "listing_copy") => {
     setAiLoading(true);
@@ -140,35 +273,67 @@ export function HostPortal() {
     }
   };
 
-  const monthlyChart = useMemo(() => {
-    const periods = Array.from(new Set(invoices.map((i) => i.period))).sort();
-    return periods.map((p) => {
-      const items = invoices.filter((i) => i.period === p);
-      return {
-        period: p,
-        billed: items.reduce((s, i) => s + i.totalAmount, 0),
-        collected: items.reduce((s, i) => s + i.paidAmount, 0),
-      };
-    });
-  }, [invoices]);
+  const selectedRoom: Room | null = selectedRoomId ? rooms.find((r) => r.id === selectedRoomId) || null : null;
 
-  const section = pathname.replace("/host/", "").split("/")[0] || "dashboard";
+  const exportReadings = () => {
+    const csv = UtilityService.exportReadingsCSV(
+      state.meterReadings.filter((m) => m.organizationId === org.id),
+      rooms
+    );
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `chi-so-dien-nuoc-${org.slug}-${mtrPeriod}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("Đã xuất file CSV chỉ số điện nước.");
+  };
 
   return (
-    <PortalLayout portalName={org.name} sectionLabel="Cổng Chủ nhà" navItems={HOST_NAV}>
+    <PortalLayout portalName={org.name} sectionLabel={`Cổng Chủ nhà · ${ROLE_LABELS_VI[activeOrgRole]}`} navItems={HOST_NAV}>
+      {/* Multi-Organization Switcher */}
+      {accessibleOrganizations.length > 1 && (
+        <div className="mb-5 p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-[#00A982]" />
+            <span className="font-semibold text-[#102A43] dark:text-white">Tổ chức đang quản lý:</span>
+            <select
+              value={org.id}
+              onChange={(e) => switchOrganization(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+            >
+              {accessibleOrganizations.map((o) => {
+                const r = OrganizationService.getMembershipRole(state, currentAccount.id, o.id) || currentAccount.role;
+                return (
+                  <option key={o.id} value={o.id}>
+                    {o.name} ({ROLE_LABELS_VI[r]})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          <span className="text-[#64748B]">Vai trò tại tổ chức này: <strong className="text-[#007F64]">{ROLE_LABELS_VI[activeOrgRole]}</strong></span>
+        </div>
+      )}
+
       {/* DASHBOARD */}
       {section === "dashboard" && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: "Tỷ lệ lấp đầy", value: `${kpis.occupancyRate}%`, sub: `${kpis.occupiedRooms}/${kpis.totalRooms} phòng đang thuê` },
-              { label: "Tiền thực thu", value: formatVND(kpis.collectedRevenue), sub: `Trên tổng lập phiếu ${formatVND(kpis.billedRevenue, true)}` },
-              { label: "Công nợ chưa thu", value: formatVND(kpis.outstandingDebt), sub: `${invoices.filter((i) => i.status !== "PAID").length} hóa đơn còn dư`, tone: "text-amber-600 dark:text-amber-400" },
-              { label: "Tiền cọc đang giữ (riêng)", value: formatVND(kpis.heldDeposits), sub: "Không tính vào doanh thu thuê" },
+              { label: "Tỷ lệ lấp đầy", value: `${kpis.occupancyRate}%`, sub: `${kpis.occupiedRooms}/${kpis.activeOperationalRooms} phòng khai thác` },
+              { label: "Tiền thực thu", value: formatVND(kpis.collectedRevenue), sub: `Tỷ lệ thu ${kpis.collectionRate}% / phát hành ${formatVND(kpis.issuedInvoiceValue, true)}` },
+              { label: "Công nợ chưa thu", value: formatVND(kpis.outstandingDebt), sub: `Quá hạn: ${formatVND(kpis.debtAging.overdueTotal, true)}`, tone: "text-amber-600 dark:text-amber-400" },
+              { label: "Tiền cọc đang giữ (riêng)", value: formatVND(kpis.heldDeposits), sub: `Còn thiếu cọc: ${formatVND(depositSummary.outstanding, true)}` },
+              { label: "Dòng tiền thuần", value: formatVND(kpis.netCashFlow), sub: `Chi phí vận hành: ${formatVND(kpis.totalExpenses, true)}` },
+              { label: "Kết quả vận hành", value: formatVND(kpis.operatingResult), sub: `Phát sinh trừ chi phí (không gồm cọc)` },
+              { label: "Doanh thu TB/phòng", value: formatVND(kpis.avgRevenuePerRoom), sub: `Tính trên ${kpis.occupiedRooms} phòng đang thuê` },
+              { label: "HĐ sắp hết hạn", value: `${kpis.expiringContracts}`, sub: `Bảo trì mở: ${tickets.filter((t) => !["RESOLVED", "CLOSED"].includes(t.status)).length}` },
             ].map((k) => (
               <div key={k.label} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
                 <p className="text-xs text-[#64748B] dark:text-slate-400">{k.label}</p>
-                <p className={`font-mono text-xl sm:text-2xl font-bold mt-2 tabular-nums ${k.tone || "text-[#102A43] dark:text-white"}`}>
+                <p className={`font-mono text-lg sm:text-xl font-bold mt-2 tabular-nums ${k.tone || "text-[#102A43] dark:text-white"}`}>
                   {k.value}
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">{k.sub}</p>
@@ -179,7 +344,7 @@ export function HostPortal() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
               <h2 className="text-base font-semibold text-[#102A43] dark:text-white mb-4">
-                Doanh thu lập phiếu vs. Tiền thực thu theo kỳ
+                Doanh thu lập phiếu vs. Tiền thực thu theo kỳ (đã loại hóa đơn hủy)
               </h2>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -188,175 +353,274 @@ export function HostPortal() {
                     <YAxis tickFormatter={(v) => `${(v / 1_000_000).toFixed(0)}tr`} tick={{ fontSize: 12 }} width={48} />
                     <Tooltip formatter={(val) => formatVND(Number(val))} />
                     <Bar dataKey="billed" name="Lập hóa đơn" fill="#102A43" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="collected" name="Đã thu" fill="#00A982" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="collected" name="Thực thu" fill="#00A982" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
             <div className="lg:col-span-4 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
-              <h2 className="text-base font-semibold text-[#102A43] dark:text-white">Việc cần xử lý hôm nay</h2>
-              <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800 text-sm">
-                <div className="py-3 flex items-center justify-between">
-                  <span className="text-[#64748B]">Phòng trống chờ khách</span>
-                  <span className="font-mono font-bold text-[#007F64] tabular-nums">{kpis.availableRooms}</span>
-                </div>
-                <div className="py-3 flex items-center justify-between">
-                  <span className="text-[#64748B]">Tin quá 7 ngày chưa xác nhận</span>
-                  <span className="font-mono font-bold text-amber-600 tabular-nums">{kpis.unconfirmedRooms}</span>
-                </div>
-                <div className="py-3 flex items-center justify-between">
-                  <span className="text-[#64748B]">Hợp đồng sắp hết hạn (30 ngày)</span>
-                  <span className="font-mono font-bold text-[#102A43] dark:text-white tabular-nums">{kpis.expiringContracts}</span>
-                </div>
-                <div className="py-3 flex items-center justify-between">
-                  <span className="text-[#64748B]">Lịch xem phòng chờ duyệt</span>
-                  <span className="font-mono font-bold text-[#102A43] dark:text-white tabular-nums">
-                    {bookings.filter((b) => b.status === "PENDING").length}
-                  </span>
-                </div>
-                <div className="py-3 flex items-center justify-between">
-                  <span className="text-[#64748B]">Phiếu bảo trì đang mở</span>
-                  <span className="font-mono font-bold text-rose-600 tabular-nums">
-                    {tickets.filter((t) => !["RESOLVED", "CLOSED"].includes(t.status)).length}
-                  </span>
-                </div>
+              <h2 className="text-base font-semibold text-[#102A43] dark:text-white">Tuổi nợ (Debt Aging)</h2>
+              <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800 text-xs">
+                {[
+                  { label: "Đến hạn hôm nay", val: kpis.debtAging.dueToday },
+                  { label: "Quá hạn 1–7 ngày", val: kpis.debtAging.days1To7 },
+                  { label: "Quá hạn 8–30 ngày", val: kpis.debtAging.days8To30 },
+                  { label: "Quá hạn 31–60 ngày", val: kpis.debtAging.days31To60 },
+                  { label: "Quá hạn trên 60 ngày", val: kpis.debtAging.over60Days },
+                ].map((row) => (
+                  <div key={row.label} className="py-2.5 flex items-center justify-between">
+                    <span className="text-[#64748B]">{row.label}</span>
+                    <span className="font-mono font-bold tabular-nums">{formatVND(row.val)}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* ROOMS & BUILDINGS */}
+      {/* ROOMS & BUILDINGS (4 Views + Detail Drawer) */}
       {section === "rooms" && (
         <div className="space-y-6">
-          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-end gap-3">
-            <label className="block">
-              <span className="text-xs font-medium text-[#64748B] block mb-1">Mã phòng mới</span>
-              <input value={newRoomCode} onChange={(e) => setNewRoomCode(e.target.value)} placeholder="Vd: P401" className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm w-32" />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-[#64748B] block mb-1">Giá thuê (đ)</span>
-              <input type="number" step={100000} value={newRoomRent} onChange={(e) => setNewRoomRent(Number(e.target.value))} className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono w-36" />
-            </label>
-            <button
-              onClick={() => {
-                if (!newRoomCode.trim() || !buildings[0]) return;
-                addRoom({
-                  buildingId: buildings[0].id,
-                  organizationId: org.id,
-                  code: newRoomCode.trim().toUpperCase(),
-                  floor: 4,
-                  roomType: "studio",
-                  area: 28,
-                  maxOccupants: 2,
-                  baseRent: newRoomRent,
-                  depositAmount: newRoomRent,
-                  status: "AVAILABLE",
-                  availableFrom: new Date().toISOString().slice(0, 10),
-                });
-                setNewRoomCode("");
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#102A43] text-white text-sm font-semibold hover:bg-[#007F64]"
-            >
-              <Plus className="w-4 h-4" /> Thêm phòng
-            </button>
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="block">
+                <span className="text-xs font-medium text-[#64748B] block mb-1">Mã phòng</span>
+                <input value={newRoomCode} onChange={(e) => setNewRoomCode(e.target.value)} placeholder="Vd: P401" className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm w-28" />
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-[#64748B] block mb-1">Tầng</span>
+                <input type="number" min={1} value={newRoomFloor} onChange={(e) => setNewRoomFloor(Number(e.target.value))} className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm w-20 font-mono" />
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-[#64748B] block mb-1">Giá thuê (đ)</span>
+                <input type="number" step={100000} value={newRoomRent} onChange={(e) => setNewRoomRent(Number(e.target.value))} className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono w-36" />
+              </label>
+              <button
+                onClick={() => {
+                  if (!newRoomCode.trim() || !buildings[0]) return;
+                  addRoom({
+                    buildingId: buildings[0].id,
+                    organizationId: org.id,
+                    code: newRoomCode.trim().toUpperCase(),
+                    floor: newRoomFloor,
+                    roomType: "studio",
+                    area: 28,
+                    maxOccupants: 2,
+                    baseRent: newRoomRent,
+                    depositAmount: newRoomRent,
+                    status: "AVAILABLE",
+                    availableFrom: new Date().toISOString().slice(0, 10),
+                  });
+                  setNewRoomCode("");
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#102A43] text-white text-sm font-semibold hover:bg-[#007F64]"
+              >
+                <Plus className="w-4 h-4" /> Thêm phòng
+              </button>
+            </div>
+
+            <div className="inline-flex rounded-xl border border-[#E2E8F0] dark:border-slate-700 p-1 bg-[#F5F7FA] dark:bg-slate-800 text-xs">
+              {[
+                { key: "grid", label: "Lưới", icon: LayoutGrid },
+                { key: "list", label: "Danh sách", icon: List },
+                { key: "floor", label: "Sơ đồ tầng", icon: Layers },
+                { key: "timeline", label: "Timeline", icon: Clock },
+              ].map((m) => (
+                <button
+                  key={m.key}
+                  onClick={() => setRoomViewMode(m.key as typeof roomViewMode)}
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-medium ${roomViewMode === m.key ? "bg-white dark:bg-slate-900 text-[#102A43] dark:text-white shadow-xs" : "text-[#64748B]"}`}
+                >
+                  <m.icon className="w-3.5 h-3.5" /> {m.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {rooms.map((rm) => {
-              const bld = buildings.find((b) => b.id === rm.buildingId);
-              const isStale = hoursSince(rm.lastConfirmedAt) > 168;
-              return (
-                <div key={rm.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-mono font-bold text-base text-[#102A43] dark:text-white">{rm.code}</h3>
-                      <p className="text-xs text-[#64748B]">{bld?.name} · Tầng {rm.floor} · {rm.area} m²</p>
+          {roomViewMode === "grid" && (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {rooms.map((rm) => {
+                const bld = buildings.find((b) => b.id === rm.buildingId);
+                const isStale = hoursSince(rm.lastConfirmedAt) > 168;
+                return (
+                  <div key={rm.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <button onClick={() => setSelectedRoomId(rm.id)} className="text-left">
+                        <h3 className="font-mono font-bold text-base text-[#102A43] dark:text-white hover:text-[#00A982]">{rm.code}</h3>
+                        <p className="text-xs text-[#64748B]">{bld?.name} · Tầng {rm.floor} · {rm.area} m²</p>
+                      </button>
+                      <span className={`text-xs font-semibold ${getStatusToneClass(rm.status)}`}>
+                        {getStatusLabelVi(rm.status)}
+                      </span>
                     </div>
-                    <span className={`text-xs font-semibold ${getStatusToneClass(rm.status)}`}>
-                      {getStatusLabelVi(rm.status)}
-                    </span>
+
+                    {editingRentId === rm.id ? (
+                      <div className="flex items-center gap-2">
+                        <input type="number" step={100000} value={editingRentVal} onChange={(e) => setEditingRentVal(Number(e.target.value))} className="flex-1 px-2.5 py-1.5 rounded-lg border text-sm font-mono bg-white dark:bg-slate-800" />
+                        <button onClick={() => { updateRoomRent(rm.id, editingRentVal); setEditingRentId(null); }} className="px-3 py-1.5 rounded-lg bg-[#00A982] text-white text-xs font-semibold">Lưu</button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="font-mono font-bold tabular-nums">{formatVND(rm.baseRent)}/tháng</span>
+                        <button onClick={() => { setEditingRentId(rm.id); setEditingRentVal(rm.baseRent); }} className="text-xs text-[#007F64] hover:underline">Sửa giá</button>
+                      </div>
+                    )}
+
+                    <p className={`text-xs ${isStale ? "text-amber-600 font-medium" : "text-[#64748B]"}`}>
+                      Xác nhận: {formatRelativeTimeVi(rm.lastConfirmedAt)}
+                    </p>
+
+                    <div className="pt-2 border-t border-[#F1F5F9] dark:border-slate-800 flex flex-wrap items-center gap-2">
+                      <button onClick={() => confirmRoomAvailable(rm.id)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E5F8F2] text-[#007F64] text-xs font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Xác nhận 1 chạm
+                      </button>
+                      <select
+                        value={rm.status}
+                        onChange={(e) => updateRoomStatus(rm.id, e.target.value as typeof rm.status)}
+                        className="px-2 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                      >
+                        <option value="AVAILABLE">Còn trống</option>
+                        <option value="AVAILABLE_SOON">Sắp trống</option>
+                        <option value="RESERVED">Giữ chỗ</option>
+                        <option value="OCCUPIED">Đang thuê</option>
+                        <option value="MAINTENANCE">Bảo trì</option>
+                        <option value="INACTIVE">Ngừng khai thác</option>
+                      </select>
+                    </div>
                   </div>
+                );
+              })}
+            </div>
+          )}
 
-                  {editingRentId === rm.id ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        step={100000}
-                        value={editingRentVal}
-                        onChange={(e) => setEditingRentVal(Number(e.target.value))}
-                        className="flex-1 px-2.5 py-1.5 rounded-lg border text-sm font-mono bg-white dark:bg-slate-800"
-                      />
-                      <button
-                        onClick={() => {
-                          updateRoomRent(rm.id, editingRentVal);
-                          setEditingRentId(null);
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-[#00A982] text-white text-xs font-semibold"
-                      >
-                        Lưu
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-mono font-bold text-[#102A43] dark:text-white tabular-nums">{formatVND(rm.baseRent)}/tháng</span>
-                      <button
-                        onClick={() => {
-                          setEditingRentId(rm.id);
-                          setEditingRentVal(rm.baseRent);
-                        }}
-                        className="text-xs text-[#007F64] hover:underline"
-                      >
-                        Sửa giá
-                      </button>
-                    </div>
-                  )}
-
-                  <p className={`text-xs ${isStale ? "text-amber-600 font-medium" : "text-[#64748B]"}`}>
-                    Xác nhận: {formatRelativeTimeVi(rm.lastConfirmedAt)}
-                  </p>
-
-                  <div className="pt-2 border-t border-[#F1F5F9] dark:border-slate-800 flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={() => confirmRoomAvailable(rm.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E5F8F2] text-[#007F64] text-xs font-semibold hover:opacity-90"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Xác nhận 1 chạm
-                    </button>
-                    <select
-                      aria-label={`Trạng thái phòng ${rm.code}`}
-                      value={rm.status}
-                      onChange={(e) => updateRoomStatus(rm.id, e.target.value as typeof rm.status)}
-                      className="px-2 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-                    >
-                      <option value="AVAILABLE">Còn trống</option>
-                      <option value="AVAILABLE_SOON">Sắp trống</option>
-                      <option value="RESERVED">Giữ chỗ</option>
-                      <option value="OCCUPIED">Đang thuê</option>
-                      <option value="MAINTENANCE">Bảo trì</option>
-                    </select>
+          {roomViewMode === "floor" && (
+            <div className="space-y-4">
+              {floorGroups.map(([floor, list]) => (
+                <div key={floor} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
+                  <h3 className="text-sm font-bold text-[#102A43] dark:text-white">Tầng {floor}</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    {list.map((rm) => {
+                      const hasDebt = invoices.some((i) => i.roomId === rm.id && !["PAID", "CANCELLED", "DRAFT"].includes(i.status));
+                      const boxColor = hasDebt
+                        ? "border-rose-400 bg-rose-50/50 dark:bg-rose-950/20"
+                        : rm.status === "AVAILABLE"
+                          ? "border-emerald-400 bg-[#E5F8F2]/60 dark:bg-emerald-950/20"
+                          : rm.status === "OCCUPIED"
+                            ? "border-[#102A43]/30 bg-[#F5F7FA] dark:bg-slate-800"
+                            : rm.status === "AVAILABLE_SOON"
+                              ? "border-amber-400 bg-amber-50/60"
+                              : "border-slate-300 bg-slate-100 dark:bg-slate-800/50";
+                      return (
+                        <button
+                          key={rm.id}
+                          onClick={() => setSelectedRoomId(rm.id)}
+                          className={`p-3 rounded-xl border text-left transition ${boxColor}`}
+                        >
+                          <p className="font-mono font-bold text-sm">{rm.code}</p>
+                          <p className={`text-[11px] font-semibold mt-0.5 ${getStatusToneClass(rm.status)}`}>{getStatusLabelVi(rm.status)}</p>
+                          <p className="font-mono text-[11px] text-[#64748B] mt-1">{formatVND(rm.baseRent, true)}</p>
+                          {hasDebt && <p className="text-[10px] font-semibold text-rose-600 mt-0.5">Còn công nợ</p>}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {(roomViewMode === "list" || roomViewMode === "timeline") && (
+            <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+              <table className="w-full text-sm">
+                <thead className="border-b border-[#E2E8F0] dark:border-slate-800 text-xs text-[#64748B]">
+                  <tr>
+                    <th className="text-left p-4">Phòng</th>
+                    <th className="text-left p-4">Trạng thái</th>
+                    <th className="text-right p-4">Giá thuê</th>
+                    <th className="text-left p-4">{roomViewMode === "timeline" ? "Hợp đồng hiệu lực" : "Khách thuê"}</th>
+                    <th className="text-right p-4">Chi tiết</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+                  {rooms.map((rm) => {
+                    const ten = tenants.find((t) => t.id === rm.currentTenantId);
+                    const ctr = contracts.find((c) => c.roomId === rm.id && ["ACTIVE", "EXPIRING_SOON", "SCHEDULED"].includes(c.status));
+                    return (
+                      <tr key={rm.id}>
+                        <td className="p-4 font-mono font-bold">{rm.code} <span className="text-xs font-normal text-[#64748B]">· T{rm.floor}</span></td>
+                        <td className={`p-4 text-xs font-semibold ${getStatusToneClass(rm.status)}`}>{getStatusLabelVi(rm.status)}</td>
+                        <td className="p-4 text-right font-mono">{formatVND(rm.baseRent)}</td>
+                        <td className="p-4 text-xs">
+                          {roomViewMode === "timeline"
+                            ? ctr ? `${ctr.code}: ${formatDateVN(ctr.startDate)} → ${formatDateVN(ctr.endDate)}` : "Trống"
+                            : ten?.fullName || "—"}
+                        </td>
+                        <td className="p-4 text-right">
+                          <button onClick={() => setSelectedRoomId(rm.id)} className="text-xs font-semibold text-[#007F64] hover:underline">Mở</button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Room Detail Drawer */}
+          {selectedRoom && (
+            <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={() => setSelectedRoomId(null)}>
+              <div className="w-full max-w-md bg-white dark:bg-slate-900 h-full p-6 overflow-y-auto space-y-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="font-mono text-xl font-bold text-[#102A43] dark:text-white">Phòng {selectedRoom.code}</h3>
+                    <p className="text-xs text-[#64748B]">Tầng {selectedRoom.floor} · {selectedRoom.area} m² · Tối đa {selectedRoom.maxOccupants} người</p>
+                  </div>
+                  <button onClick={() => setSelectedRoomId(null)} className="text-xs px-2.5 py-1 rounded-lg border">Đóng</button>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">
+                    <p className="text-[#64748B]">Vận hành</p>
+                    <p className="font-semibold mt-0.5">{getStatusLabelVi(selectedRoom.operationalStatus || "ACTIVE")}</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">
+                    <p className="text-[#64748B]">Tình trạng ở</p>
+                    <p className="font-semibold mt-0.5">{getStatusLabelVi(selectedRoom.occupancyState || selectedRoom.status)}</p>
+                  </div>
+                </div>
+                <div className="space-y-2 text-xs">
+                  <p className="font-semibold">Lịch sử thay đổi trạng thái</p>
+                  {(selectedRoom.statusHistory || []).length === 0 ? (
+                    <p className="text-[#64748B]">Chưa có thay đổi mới.</p>
+                  ) : (
+                    (selectedRoom.statusHistory || []).slice(0, 5).map((h) => (
+                      <div key={h.id} className="p-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700">
+                        <p className="font-medium">{h.previousValue} → {h.newValue}</p>
+                        <p className="text-[#64748B]">{h.actor} · {formatRelativeTimeVi(h.timestamp)}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* CONTRACTS & DEPOSITS */}
+      {/* CONTRACTS & MOVE-IN/OUT */}
       {section === "contracts" && (
         <div className="space-y-6">
-          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-            <h2 className="text-base font-semibold text-[#102A43] dark:text-white mb-3">
-              Tạo hợp đồng thuê mới (tự động chuyển phòng sang Đang thuê)
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
+            <h2 className="text-base font-semibold text-[#102A43] dark:text-white">
+              Tạo hợp đồng mới (Cọc mặc định chưa thu = 0 đ · Chuẩn khoảng [startDate, endDate))
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
               <label className="block">
                 <span className="text-xs text-[#64748B] block mb-1">Phòng</span>
                 <select value={ctrRoomId} onChange={(e) => setCtrRoomId(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
                   <option value="">Chọn phòng...</option>
-                  {rooms.filter((r) => r.status !== "OCCUPIED").map((r) => (
+                  {rooms.filter((r) => r.operationalStatus !== "MAINTENANCE" && r.operationalStatus !== "INACTIVE").map((r) => (
                     <option key={r.id} value={r.id}>{r.code} ({formatVND(r.baseRent, true)})</option>
                   ))}
                 </select>
@@ -372,6 +636,13 @@ export function HostPortal() {
               <label className="block">
                 <span className="text-xs text-[#64748B] block mb-1">Ngày kết thúc</span>
                 <input type="date" value={ctrEnd} onChange={(e) => setCtrEnd(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+              </label>
+              <label className="block">
+                <span className="text-xs text-[#64748B] block mb-1">Trạng thái khởi tạo</span>
+                <select value={ctrMode} onChange={(e) => setCtrMode(e.target.value as "draft" | "confirmed")} className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+                  <option value="draft">Bản nháp (DRAFT)</option>
+                  <option value="confirmed">Xác nhận (SCHEDULED/ACTIVE)</option>
+                </select>
               </label>
               <button
                 onClick={() => {
@@ -396,16 +667,32 @@ export function HostPortal() {
                     depositAmount: rm.depositAmount,
                     startDate: ctrStart,
                     endDate: ctrEnd,
+                    mode: ctrMode,
                   });
                   setCtrTenantName("");
                   setCtrRoomId("");
                 }}
                 className="py-2 px-4 rounded-xl bg-[#102A43] text-white text-sm font-semibold hover:bg-[#007F64]"
               >
-                Kích hoạt HĐ
+                Tạo HĐ
               </button>
             </div>
           </div>
+
+          {linkRequests.length > 0 && (
+            <div className="p-5 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 space-y-3">
+              <h3 className="text-sm font-semibold">Yêu cầu liên kết tài khoản người thuê ({linkRequests.length})</h3>
+              {linkRequests.map((req) => (
+                <div key={req.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span><strong>{req.tenantName}</strong> yêu cầu gắn HĐ <strong className="font-mono">{req.contractCode}</strong> (SĐT cuối: {req.phoneLast4})</span>
+                  <div className="flex gap-2">
+                    <button onClick={() => resolveTenantLinkRequest(req.id, "APPROVED")} className="px-3 py-1 rounded-lg bg-[#00A982] text-white font-semibold">Duyệt</button>
+                    <button onClick={() => resolveTenantLinkRequest(req.id, "REJECTED")} className="px-3 py-1 rounded-lg border font-semibold">Từ chối</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
             <table className="w-full text-sm">
@@ -415,9 +702,9 @@ export function HostPortal() {
                   <th className="text-left p-4">Phòng</th>
                   <th className="text-left p-4">Khách thuê</th>
                   <th className="text-right p-4">Tiền thuê</th>
-                  <th className="text-right p-4">Tiền cọc (riêng)</th>
                   <th className="text-left p-4">Hiệu lực</th>
                   <th className="text-left p-4">Trạng thái</th>
+                  <th className="text-right p-4">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
@@ -425,17 +712,223 @@ export function HostPortal() {
                   const rm = rooms.find((r) => r.id === c.roomId);
                   const ten = tenants.find((t) => t.id === c.tenantId);
                   return (
-                    <tr key={c.id} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40">
+                    <tr key={c.id}>
                       <td className="p-4 font-mono font-semibold">{c.code}</td>
                       <td className="p-4 font-mono">{rm?.code || c.roomId}</td>
                       <td className="p-4">{ten?.fullName || "—"}</td>
                       <td className="p-4 text-right font-mono tabular-nums">{formatVND(c.monthlyRent)}</td>
-                      <td className="p-4 text-right font-mono tabular-nums text-[#64748B]">{formatVND(c.depositAmount)}</td>
                       <td className="p-4 text-xs tabular-nums">{formatDateVN(c.startDate)} → {formatDateVN(c.endDate)}</td>
                       <td className={`p-4 text-xs font-semibold ${getStatusToneClass(c.status)}`}>{getStatusLabelVi(c.status)}</td>
+                      <td className="p-4 text-right space-x-2 whitespace-nowrap">
+                        {c.status === "DRAFT" && (
+                          <button onClick={() => updateContractStatus(c.id, "ACTIVE")} className="text-xs font-semibold text-[#007F64] hover:underline">Kích hoạt</button>
+                        )}
+                        {["SCHEDULED", "SIGNED", "DRAFT"].includes(c.status) && (
+                          <button
+                            onClick={() => performMoveIn({ contractId: c.id, occupantsCount: 1, vehiclesCount: 1, depositChecked: false, keysHandedOver: true })}
+                            className="text-xs font-semibold text-[#102A43] dark:text-slate-200 hover:underline"
+                          >
+                            Nhận phòng
+                          </button>
+                        )}
+                        {["ACTIVE", "EXPIRING_SOON"].includes(c.status) && (
+                          <button
+                            onClick={() => performMoveOut({ contractId: c.id, assetsChecked: true })}
+                            className="text-xs font-semibold text-rose-600 hover:underline"
+                          >
+                            Trả phòng
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* DEPOSIT LEDGER */}
+      {section === "deposits" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: "Tổng cọc yêu cầu", value: formatVND(depositSummary.required) },
+              { label: "Tổng cọc đã nhận", value: formatVND(depositSummary.received) },
+              { label: "Cọc còn thiếu", value: formatVND(depositSummary.outstanding), tone: "text-amber-600" },
+              { label: "Cọc đang giữ (số dư)", value: formatVND(depositSummary.heldBalance), tone: "text-[#007F64]" },
+            ].map((k) => (
+              <div key={k.label} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+                <p className="text-xs text-[#64748B]">{k.label}</p>
+                <p className={`font-mono text-xl font-bold mt-1 tabular-nums ${k.tone || ""}`}>{k.value}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+            <table className="w-full text-sm">
+              <thead className="border-b border-[#E2E8F0] dark:border-slate-800 text-xs text-[#64748B]">
+                <tr>
+                  <th className="text-left p-4">Phòng · Khách</th>
+                  <th className="text-right p-4">Yêu cầu</th>
+                  <th className="text-right p-4">Đã thu</th>
+                  <th className="text-right p-4">Hoàn/Khấu trừ</th>
+                  <th className="text-right p-4">Số dư giữ</th>
+                  <th className="text-left p-4">Trạng thái</th>
+                  <th className="text-right p-4">Giao dịch</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+                {deposits.map((d) => {
+                  const rm = rooms.find((r) => r.id === d.roomId);
+                  const ten = tenants.find((t) => t.id === d.tenantId);
+                  const ledger = DepositService.computeLedger(d);
+                  return (
+                    <tr key={d.id}>
+                      <td className="p-4"><span className="font-mono font-semibold">{rm?.code}</span> · {ten?.fullName}</td>
+                      <td className="p-4 text-right font-mono">{formatVND(d.requiredAmount)}</td>
+                      <td className="p-4 text-right font-mono text-[#007F64]">{formatVND(ledger.totalReceipts)}</td>
+                      <td className="p-4 text-right font-mono text-[#64748B]">{formatVND(ledger.totalRefunds + ledger.totalDeductions)}</td>
+                      <td className="p-4 text-right font-mono font-bold">{formatVND(ledger.currentBalance)}</td>
+                      <td className={`p-4 text-xs font-semibold ${getStatusToneClass(ledger.derivedStatus)}`}>{getStatusLabelVi(ledger.derivedStatus)}</td>
+                      <td className="p-4 text-right">
+                        <button
+                          onClick={() => {
+                            setDepModalId(d.id);
+                            setDepTxType(ledger.outstandingAmount > 0 ? "RECEIPT" : "REFUND");
+                            setDepTxAmount(ledger.outstandingAmount > 0 ? ledger.outstandingAmount : ledger.currentBalance);
+                            setDepTxReason("");
+                          }}
+                          className="text-xs font-semibold text-[#007F64] hover:underline"
+                        >
+                          Ghi nhận
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {depModalId && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border space-y-3">
+                <h3 className="font-bold text-base">Giao dịch Sổ tiền cọc</h3>
+                <select value={depTxType} onChange={(e) => setDepTxType(e.target.value as DepositTransactionType)} className="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-slate-800">
+                  <option value="RECEIPT">Thu cọc (RECEIPT)</option>
+                  <option value="REFUND">Hoàn cọc (REFUND)</option>
+                  <option value="DEDUCTION">Khấu trừ (DEDUCTION)</option>
+                </select>
+                <input type="number" value={depTxAmount} onChange={(e) => setDepTxAmount(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border font-mono text-sm bg-white dark:bg-slate-800" />
+                <input value={depTxReason} onChange={(e) => setDepTxReason(e.target.value)} placeholder="Lý do / chứng từ..." className="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-slate-800" />
+                <div className="flex justify-end gap-2 pt-2">
+                  <button onClick={() => setDepModalId(null)} className="px-4 py-2 rounded-xl border text-xs">Hủy</button>
+                  <button
+                    onClick={() => {
+                      const res = recordDepositTransaction(depModalId, { type: depTxType, amount: depTxAmount, reason: depTxReason || "Giao dịch cọc Demo" });
+                      if (res.ok) setDepModalId(null);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold"
+                  >
+                    Xác nhận
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* PRICING & FEE RULES */}
+      {section === "pricing" && (
+        <div className="space-y-6">
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
+            <h2 className="text-base font-semibold">Cấu hình biểu phí (Pricing Engine — Ưu tiên: HĐ &gt; Phòng &gt; Loại &gt; Tòa nhà &gt; Tổ chức)</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end">
+              <input value={prLabel} onChange={(e) => setPrLabel(e.target.value)} placeholder="Tên phí (vd: Phí vệ sinh)" className="px-3 py-2 rounded-xl border text-sm bg-white dark:bg-slate-800" />
+              <select value={prFeeType} onChange={(e) => setPrFeeType(e.target.value as FeeType)} className="px-3 py-2 rounded-xl border text-sm bg-white dark:bg-slate-800">
+                <option value="cleaning">Vệ sinh</option>
+                <option value="management">Quản lý</option>
+                <option value="trash">Rác</option>
+                <option value="elevator">Thang máy</option>
+                <option value="motorbike_parking">Gửi xe máy</option>
+                <option value="car_parking">Gửi ô tô</option>
+                <option value="ev_charging">Sạc xe điện</option>
+                <option value="pet">Thú cưng</option>
+                <option value="other">Phí khác</option>
+              </select>
+              <select value={prMethod} onChange={(e) => setPrMethod(e.target.value as FeeCalculationMethod)} className="px-3 py-2 rounded-xl border text-sm bg-white dark:bg-slate-800">
+                <option value="FIXED_PER_ROOM">Cố định / phòng</option>
+                <option value="FIXED_PER_PERSON">Theo đầu người</option>
+                <option value="FIXED_PER_VEHICLE">Theo số xe</option>
+                <option value="METER_BASED">Theo chỉ số</option>
+                <option value="INCLUDED">Đã gồm trong giá</option>
+                <option value="FREE">Miễn phí</option>
+              </select>
+              <input type="number" value={prAmount} onChange={(e) => setPrAmount(Number(e.target.value))} className="px-3 py-2 rounded-xl border font-mono text-sm bg-white dark:bg-slate-800" />
+              <button
+                onClick={() => {
+                  if (!prLabel.trim()) return;
+                  upsertPricingRule({
+                    organizationId: org.id,
+                    feeType: prFeeType,
+                    label: prLabel.trim(),
+                    calculationMethod: prMethod,
+                    unit: prMethod === "FIXED_PER_PERSON" ? "người" : prMethod === "FIXED_PER_VEHICLE" ? "xe" : "phòng",
+                    unitPrice: prMethod === "FREE" || prMethod === "INCLUDED" ? 0 : prAmount,
+                    effectiveFrom: new Date().toISOString().slice(0, 10),
+                    billingFrequency: "monthly",
+                    prorationPolicy: "none",
+                    includedInRent: prMethod === "INCLUDED",
+                    status: "ACTIVE",
+                  });
+                  setPrLabel("");
+                }}
+                className="py-2 px-4 rounded-xl bg-[#102A43] text-white text-sm font-semibold"
+              >
+                Thêm quy tắc
+              </button>
+            </div>
+            {buildings.length > 1 && (
+              <button
+                onClick={() => copyPricingRulesToBuilding(org.id, undefined, buildings[1].id)}
+                className="text-xs font-semibold text-[#007F64] hover:underline"
+              >
+                Sao chép bảng phí tổ chức sang tòa nhà: {buildings[1].name}
+              </button>
+            )}
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+            <table className="w-full text-sm">
+              <thead className="border-b border-[#E2E8F0] dark:border-slate-800 text-xs text-[#64748B]">
+                <tr>
+                  <th className="text-left p-4">Tên khoản phí</th>
+                  <th className="text-left p-4">Phương pháp</th>
+                  <th className="text-right p-4">Đơn giá</th>
+                  <th className="text-left p-4">Phạm vi</th>
+                  <th className="text-right p-4">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+                {pricingRules.map((pr) => (
+                  <tr key={pr.id}>
+                    <td className="p-4 font-semibold">{pr.label} <span className="text-xs text-[#64748B]">v{pr.version}</span></td>
+                    <td className="p-4 text-xs font-mono">{pr.calculationMethod}</td>
+                    <td className="p-4 text-right font-mono">{pr.unitPrice === null ? "Chưa rõ" : formatVND(pr.unitPrice)}</td>
+                    <td className="p-4 text-xs text-[#64748B]">{pr.buildingId ? `Tòa nhà ${pr.buildingId}` : "Toàn tổ chức"}</td>
+                    <td className="p-4 text-right">
+                      <button
+                        onClick={() => togglePricingRuleStatus(pr.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${pr.status === "ACTIVE" ? "bg-[#E5F8F2] text-[#007F64]" : "bg-slate-100 text-slate-600"}`}
+                      >
+                        {pr.status === "ACTIVE" ? "Đang áp dụng" : "Tạm ngưng"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -447,31 +940,41 @@ export function HostPortal() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-7 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
-              <h2 className="text-sm font-semibold text-[#102A43] dark:text-white">Ghi chỉ số điện nhanh</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
-                <select value={mtrRoomId} onChange={(e) => setMtrRoomId(e.target.value)} className="px-2.5 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Ghi chỉ số công tơ (chống trùng kỳ & số âm)</h2>
+                <button onClick={exportReadings} className="inline-flex items-center gap-1 text-xs font-semibold text-[#007F64] hover:underline">
+                  <Download className="w-3.5 h-3.5" /> Xuất CSV
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+                <select value={mtrRoomId || rooms[0]?.id || ""} onChange={(e) => setMtrRoomId(e.target.value)} className="px-2 py-2 rounded-xl border text-xs bg-white dark:bg-slate-800">
                   {rooms.map((r) => <option key={r.id} value={r.id}>{r.code}</option>)}
                 </select>
-                <input type="number" value={mtrPrev} onChange={(e) => setMtrPrev(Number(e.target.value))} placeholder="Chỉ số cũ" className="px-2.5 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
-                <input type="number" value={mtrCurr} onChange={(e) => setMtrCurr(Number(e.target.value))} placeholder="Chỉ số mới" className="px-2.5 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
+                <select value={mtrType} onChange={(e) => { const t = e.target.value as "electricity" | "water"; setMtrType(t); setMtrPrice(t === "electricity" ? 3800 : 25000); }} className="px-2 py-2 rounded-xl border text-xs bg-white dark:bg-slate-800">
+                  <option value="electricity">Điện (kWh)</option>
+                  <option value="water">Nước (m³)</option>
+                </select>
+                <input type="number" value={mtrPrev} onChange={(e) => setMtrPrev(Number(e.target.value))} placeholder="Cũ" className="px-2 py-2 rounded-xl border text-xs font-mono bg-white dark:bg-slate-800" />
+                <input type="number" value={mtrCurr} onChange={(e) => setMtrCurr(Number(e.target.value))} placeholder="Mới" className="px-2 py-2 rounded-xl border text-xs font-mono bg-white dark:bg-slate-800" />
                 <button
-                  onClick={() => recordMeterReading({ roomId: mtrRoomId, type: "electricity", previousReading: mtrPrev, currentReading: mtrCurr, unitPrice: 3800, period: mtrPeriod })}
+                  onClick={() => recordMeterReading({ roomId: mtrRoomId || rooms[0]?.id || "", type: mtrType, previousReading: mtrPrev, currentReading: mtrCurr, unitPrice: mtrPrice, period: mtrPeriod, meterReplaced: mtrReplaced, replacementReason: mtrReplaced ? "Thay công tơ mới" : undefined })}
                   className="py-2 px-3 rounded-xl bg-[#102A43] text-white text-xs font-semibold hover:bg-[#007F64]"
                 >
                   Lưu chỉ số
                 </button>
               </div>
+              <label className="inline-flex items-center gap-2 text-xs text-[#64748B]">
+                <input type="checkbox" checked={mtrReplaced} onChange={(e) => setMtrReplaced(e.target.checked)} />
+                Đánh dấu đã thay công tơ (cho phép chỉ số mới thấp hơn cũ)
+              </label>
             </div>
 
             <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
-              <h2 className="text-sm font-semibold text-[#102A43] dark:text-white">Lập hóa đơn hàng loạt (chống trùng kỳ)</h2>
+              <h2 className="text-sm font-semibold">Lập hóa đơn hàng loạt (Billing Engine V2)</h2>
               <div className="flex gap-2">
-                <input type="month" value={mtrPeriod} onChange={(e) => setMtrPeriod(e.target.value)} className="flex-1 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
-                <button
-                  onClick={() => generateMonthlyInvoices(org.id, mtrPeriod)}
-                  className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold hover:bg-[#007F64] whitespace-nowrap"
-                >
-                  Phát hành kỳ {mtrPeriod}
+                <input type="month" value={mtrPeriod} onChange={(e) => setMtrPeriod(e.target.value)} className="flex-1 px-3 py-2 rounded-xl border text-xs font-mono bg-white dark:bg-slate-800" />
+                <button onClick={() => generateMonthlyInvoices(org.id, mtrPeriod)} className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold whitespace-nowrap">
+                  Phát hành {mtrPeriod}
                 </button>
               </div>
             </div>
@@ -502,17 +1005,12 @@ export function HostPortal() {
                       <td className="p-4 text-right font-mono tabular-nums text-[#007F64]">{formatVND(inv.paidAmount)}</td>
                       <td className="p-4 text-right font-mono tabular-nums font-semibold">{formatVND(remain)}</td>
                       <td className={`p-4 text-xs font-semibold ${getStatusToneClass(inv.status)}`}>{getStatusLabelVi(inv.status)}</td>
-                      <td className="p-4 text-right">
-                        {remain > 0 && (
-                          <button
-                            onClick={() => {
-                              setPayInvoiceId(inv.id);
-                              setPayAmount(remain);
-                            }}
-                            className="text-xs font-semibold text-[#007F64] hover:underline"
-                          >
-                            Thu tiền
-                          </button>
+                      <td className="p-4 text-right space-x-2 whitespace-nowrap">
+                        {remain > 0 && !["CANCELLED", "DRAFT", "PENDING_DATA"].includes(inv.status) && (
+                          <button onClick={() => { setPayInvoiceId(inv.id); setPayAmount(remain); }} className="text-xs font-semibold text-[#007F64] hover:underline">Thu tiền</button>
+                        )}
+                        {inv.paidAmount === 0 && inv.status !== "CANCELLED" && (
+                          <button onClick={() => cancelInvoice(inv.id, "Hủy điều chỉnh từ cổng Chủ nhà")} className="text-xs text-rose-600 hover:underline">Hủy</button>
                         )}
                       </td>
                     </tr>
@@ -522,22 +1020,36 @@ export function HostPortal() {
             </table>
           </div>
 
+          {payments.length > 0 && (
+            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-2">
+              <h3 className="text-sm font-semibold">Sổ giao dịch thanh toán gần đây</h3>
+              <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800 text-xs">
+                {payments.slice(0, 8).map((p) => (
+                  <div key={p.id} className="py-2 flex items-center justify-between gap-2">
+                    <span><strong className="font-mono">{p.reference}</strong> · {formatDateVN(p.paidAt)} · {p.method}</span>
+                    <div className="flex items-center gap-3">
+                      <span className={`font-mono font-semibold ${p.status === "REVERSED" ? "line-through text-[#64748B]" : "text-[#007F64]"}`}>{formatVND(p.amount)}</span>
+                      {p.status !== "REVERSED" && (
+                        <button onClick={() => reversePayment(p.id, "Đảo giao dịch do nhập sai")} className="text-rose-600 hover:underline">Đảo GD</button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {payInvoiceId && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-              <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border border-[#E2E8F0] dark:border-slate-700 space-y-4">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border space-y-4">
                 <h3 className="font-bold text-base">Ghi nhận thanh toán (Demo)</h3>
-                <input
-                  type="number"
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(Number(e.target.value))}
-                  className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-sm"
-                />
+                <input type="number" value={payAmount} onChange={(e) => setPayAmount(Number(e.target.value))} className="w-full px-3 py-2.5 rounded-xl border font-mono text-sm bg-white dark:bg-slate-800" />
                 <div className="flex justify-end gap-2">
                   <button onClick={() => setPayInvoiceId(null)} className="px-4 py-2 rounded-xl border text-xs">Hủy</button>
                   <button
                     onClick={() => {
-                      recordInvoicePayment(payInvoiceId, payAmount, "bank_transfer");
-                      setPayInvoiceId(null);
+                      const res = recordInvoicePayment(payInvoiceId, payAmount, "bank_transfer");
+                      if (res.ok) setPayInvoiceId(null);
                     }}
                     className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold"
                   >
@@ -554,13 +1066,13 @@ export function HostPortal() {
       {section === "bookings" && (
         <div className="space-y-6">
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-            <h2 className="text-base font-semibold text-[#102A43] dark:text-white mb-4">Lịch xem phòng ({bookings.length})</h2>
+            <h2 className="text-base font-semibold mb-4">Lịch xem phòng ({bookings.length})</h2>
             <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
               {bookings.map((bk) => (
                 <div key={bk.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
                   <div>
-                    <p className="font-semibold text-[#0F172A] dark:text-white">{bk.visitorName} · {bk.visitorPhone}</p>
-                    <p className="text-xs text-[#64748B]">{formatDateVN(bk.date)} lúc {bk.timeSlot} · {bk.mode === "online" ? "Xem online" : "Trực tiếp"} {bk.note ? `· ${bk.note}` : ""}</p>
+                    <p className="font-semibold">{bk.visitorName} · {bk.visitorPhone}</p>
+                    <p className="text-xs text-[#64748B]">{formatDateVN(bk.date)} lúc {bk.timeSlot} · {bk.mode === "online" ? "Xem online" : "Trực tiếp"}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={`text-xs font-semibold ${getStatusToneClass(bk.status)}`}>{getStatusLabelVi(bk.status)}</span>
@@ -570,6 +1082,9 @@ export function HostPortal() {
                         <button onClick={() => updateBookingStatus(bk.id, "DECLINED")} className="px-3 py-1 rounded-lg border text-xs">Từ chối</button>
                       </>
                     )}
+                    {bk.status === "CONFIRMED" && (
+                      <button onClick={() => updateBookingStatus(bk.id, "COMPLETED")} className="px-3 py-1 rounded-lg bg-[#102A43] text-white text-xs font-semibold">Hoàn tất</button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -578,16 +1093,16 @@ export function HostPortal() {
 
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-[#102A43] dark:text-white flex items-center gap-2">
+              <h2 className="text-base font-semibold flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#00A982]" /> Khách hàng tiềm năng (CRM)
               </h2>
               <div className="flex gap-2">
-                <input value={leadName} onChange={(e) => setLeadName(e.target.value)} placeholder="Tên khách..." className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
-                <input value={leadArea} onChange={(e) => setLeadArea(e.target.value)} placeholder="Khu vực" className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs w-28" />
+                <input value={leadName} onChange={(e) => setLeadName(e.target.value)} placeholder="Tên khách..." className="px-3 py-1.5 rounded-lg border text-xs bg-white dark:bg-slate-800" />
+                <input value={leadArea} onChange={(e) => setLeadArea(e.target.value)} placeholder="Khu vực" className="px-3 py-1.5 rounded-lg border text-xs w-28 bg-white dark:bg-slate-800" />
                 <button
                   onClick={() => {
                     if (!leadName.trim()) return;
-                    addLead({ organizationId: org.id, fullName: leadName.trim(), contact: "090• ••• 999", source: "Direct Call", budgetMax: 5000000, preferredArea: leadArea, stage: "NEW", assignedStaff: "Anh Khoa", note: "Tạo nhanh từ CRM" });
+                    addLead({ organizationId: org.id, fullName: leadName.trim(), contact: "090• ••• 999", source: "Direct Call", budgetMax: 5000000, preferredArea: leadArea, stage: "NEW", assignedStaff: currentAccount.name, note: "Tạo nhanh từ CRM" });
                     setLeadName("");
                   }}
                   className="px-3 py-1.5 rounded-lg bg-[#102A43] text-white text-xs font-semibold"
@@ -603,11 +1118,7 @@ export function HostPortal() {
                     <p className="font-semibold">{ld.fullName} · <span className="font-normal text-[#64748B] text-xs">{ld.source} · {ld.preferredArea}</span></p>
                     <p className="text-xs text-[#64748B]">Ngân sách ≤ {formatVND(ld.budgetMax, true)} · {ld.note}</p>
                   </div>
-                  <select
-                    value={ld.stage}
-                    onChange={(e) => updateLeadStage(ld.id, e.target.value as typeof ld.stage)}
-                    className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-                  >
+                  <select value={ld.stage} onChange={(e) => updateLeadStage(ld.id, e.target.value as typeof ld.stage)} className="px-2.5 py-1.5 rounded-lg border text-xs bg-white dark:bg-slate-800">
                     <option value="NEW">Mới</option>
                     <option value="CONTACTED">Đã liên hệ</option>
                     <option value="QUALIFIED">Đủ điều kiện</option>
@@ -627,17 +1138,17 @@ export function HostPortal() {
       {section === "maintenance" && (
         <div className="space-y-6">
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap gap-2.5">
-            <select value={ticketRoomId} onChange={(e) => setTicketRoomId(e.target.value)} className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+            <select value={ticketRoomId || rooms[0]?.id || ""} onChange={(e) => setTicketRoomId(e.target.value)} className="px-3 py-2 rounded-xl border text-sm bg-white dark:bg-slate-800">
               {rooms.map((r) => <option key={r.id} value={r.id}>{r.code}</option>)}
             </select>
-            <input value={ticketTitle} onChange={(e) => setTicketTitle(e.target.value)} placeholder="Nội dung sự cố..." className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+            <input value={ticketTitle} onChange={(e) => setTicketTitle(e.target.value)} placeholder="Nội dung sự cố..." className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border text-sm bg-white dark:bg-slate-800" />
             <button
               onClick={() => {
                 if (!ticketTitle.trim()) return;
                 createMaintenanceTicket({
                   organizationId: org.id,
-                  roomId: ticketRoomId,
-                  reporterName: "Quản lý tòa nhà",
+                  roomId: ticketRoomId || rooms[0]?.id || "",
+                  reporterName: currentAccount.name,
                   category: "Khác",
                   priority: "medium",
                   title: ticketTitle.trim(),
@@ -652,19 +1163,14 @@ export function HostPortal() {
               Tạo phiếu bảo trì
             </button>
           </div>
-
           <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
             {tickets.map((tk) => (
               <div key={tk.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
                 <div>
                   <p className="font-semibold"><span className="font-mono text-xs text-[#64748B] mr-2">{tk.code}</span>{tk.title}</p>
-                  <p className="text-xs text-[#64748B] mt-0.5">{tk.category} · {tk.assignedTo} · Dự kiến {formatVND(tk.estimatedCost)}</p>
+                  <p className="text-xs text-[#64748B] mt-0.5">{tk.category} · {tk.assignedTo} · Dự kiến {formatVND(tk.estimatedCost)} · Thực tế {formatVND(tk.actualCost)}</p>
                 </div>
-                <select
-                  value={tk.status}
-                  onChange={(e) => updateMaintenanceStatus(tk.id, e.target.value as typeof tk.status)}
-                  className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-                >
+                <select value={tk.status} onChange={(e) => updateMaintenanceStatus(tk.id, e.target.value as typeof tk.status)} className="px-3 py-1.5 rounded-lg border text-xs bg-white dark:bg-slate-800">
                   <option value="OPEN">Mới mở</option>
                   <option value="ASSIGNED">Đã phân công</option>
                   <option value="IN_PROGRESS">Đang xử lý</option>
@@ -683,12 +1189,7 @@ export function HostPortal() {
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4">
             <h2 className="text-lg font-bold text-[#102A43] dark:text-white">Trợ lý NESTRA AI cho Chủ nhà</h2>
             <p className="text-xs text-[#64748B]">Chỉ diễn giải từ số liệu thật đang tính trong danh mục của {org.name}.</p>
-            <textarea
-              rows={3}
-              value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-              className="w-full p-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm"
-            />
+            <textarea rows={3} value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} className="w-full p-3.5 rounded-xl border bg-[#F5F7FA] dark:bg-slate-800 text-sm" />
             <div className="flex flex-wrap gap-2">
               <button onClick={() => askHostAI("qa")} disabled={aiLoading} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#102A43] text-white text-sm font-semibold">
                 <Send className="w-4 h-4" /> Phân tích số liệu
@@ -698,7 +1199,7 @@ export function HostPortal() {
               </button>
             </div>
             {aiReply && (
-              <div className="p-4 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 text-sm whitespace-pre-line leading-relaxed border border-[#E2E8F0] dark:border-slate-700">
+              <div className="p-4 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 text-sm whitespace-pre-line leading-relaxed border">
                 {aiReply}
               </div>
             )}

@@ -5,14 +5,69 @@ export type UserRole =
   | "seeker"
   | "tenant"
   | "landlord"
+  | "org_owner"
   | "property_manager"
+  | "building_manager"
+  | "receptionist"
   | "accountant"
   | "maintenance"
+  | "sales_staff"
   | "broker"
   | "service_provider"
+  | "verification_staff"
+  | "customer_support"
   | "admin"
   | "super_admin";
 
+export type PermissionAction =
+  | "VIEW"
+  | "CREATE"
+  | "UPDATE"
+  | "DELETE"
+  | "APPROVE"
+  | "CANCEL"
+  | "ASSIGN"
+  | "EXPORT"
+  | "PUBLISH"
+  | "COLLECT_PAYMENT"
+  | "REFUND"
+  | "MANAGE_DEPOSIT"
+  | "MANAGE_STAFF"
+  | "MANAGE_SETTINGS"
+  | "MANAGE_ORGANIZATION"
+  | "VIEW_FINANCIAL_REPORTS";
+
+export type RoomOperationalStatus =
+  | "ACTIVE"
+  | "MAINTENANCE"
+  | "INACTIVE"
+  | "UNDER_RENOVATION";
+
+export type RoomOccupancyState =
+  | "VACANT"
+  | "OCCUPIED"
+  | "PARTIALLY_OCCUPIED"
+  | "MOVE_OUT_PENDING";
+
+export type ReservationStatus =
+  | "NONE"
+  | "HELD"
+  | "RESERVED"
+  | "EXPIRED"
+  | "CANCELLED";
+
+export type ListingLifecycleStatus =
+  | "DRAFT"
+  | "PENDING_REVIEW"
+  | "PUBLISHED"
+  | "PAUSED"
+  | "REJECTED"
+  | "EXPIRED"
+  | "ARCHIVED";
+
+export type ConfirmationStatus = "CONFIRMED" | "EXPIRING" | "UNCONFIRMED";
+
+/** Derived unified display status computed by AvailabilityService */
 export type OccupancyStatus =
   | "AVAILABLE"
   | "AVAILABLE_SOON"
@@ -29,27 +84,80 @@ export type BookingStatus =
   | "CANCELLED"
   | "COMPLETED"
   | "NO_SHOW"
-  | "DECLINED";
+  | "DECLINED"
+  | "EXPIRED";
 
 export type ContractStatus =
   | "DRAFT"
   | "PENDING_REVIEW"
   | "PENDING_SIGNATURE"
+  | "SIGNED"
+  | "SCHEDULED"
   | "ACTIVE"
   | "EXPIRING_SOON"
   | "RENEWED"
   | "TERMINATED"
   | "EXPIRED"
-  | "SETTLED";
+  | "SETTLED"
+  | "CANCELLED";
 
 export type InvoiceStatus =
   | "DRAFT"
+  | "PENDING_DATA"
+  | "PENDING_APPROVAL"
   | "ISSUED"
   | "PARTIALLY_PAID"
   | "PAID"
   | "OVERDUE"
   | "CANCELLED"
+  | "ADJUSTED"
   | "REFUNDED";
+
+export type PaymentStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "FAILED"
+  | "CANCELLED"
+  | "PARTIALLY_REFUNDED"
+  | "REFUNDED"
+  | "REVERSED";
+
+export type DepositStatus =
+  | "NOT_REQUIRED"
+  | "PENDING"
+  | "PARTIALLY_RECEIVED"
+  | "FULLY_RECEIVED"
+  | "PARTIALLY_REFUNDED"
+  | "REFUNDED"
+  | "PARTIALLY_DEDUCTED"
+  | "SETTLED"
+  | "DISPUTED";
+
+export type DepositTransactionType =
+  | "RECEIPT"
+  | "REFUND"
+  | "DEDUCTION"
+  | "REVERSAL"
+  | "ADJUSTMENT";
+
+export type MeterReadingStatus =
+  | "DRAFT"
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "BILLED"
+  | "CORRECTED"
+  | "CANCELLED"
+  // Legacy compatibility aliases
+  | "pending"
+  | "approved";
+
+export type MeterType =
+  | "electricity"
+  | "water"
+  | "shared_electricity"
+  | "shared_water"
+  | "main_meter"
+  | "sub_meter";
 
 export type MaintenanceStatus =
   | "OPEN"
@@ -71,6 +179,75 @@ export type FeeUnit =
   | "free"
   | "included"
   | "unknown";
+
+export type FeeType =
+  | "rent"
+  | "electricity"
+  | "water"
+  | "internet"
+  | "wifi"
+  | "management"
+  | "cleaning"
+  | "trash"
+  | "elevator"
+  | "motorbike_parking"
+  | "car_parking"
+  | "bicycle_parking"
+  | "ev_charging"
+  | "pet"
+  | "laundry"
+  | "air_conditioner"
+  | "furniture"
+  | "shared_service"
+  | "addon_service"
+  | "other";
+
+export type FeeCalculationMethod =
+  | "FIXED_PER_ROOM"
+  | "FIXED_PER_PERSON"
+  | "FIXED_PER_VEHICLE"
+  | "FIXED_PER_BED"
+  | "FIXED_PER_AREA"
+  | "METER_BASED"
+  | "TIER_BASED"
+  | "PERCENTAGE"
+  | "SHARED_BY_ROOM"
+  | "SHARED_BY_PERSON"
+  | "SHARED_BY_AREA"
+  | "ONE_TIME"
+  | "INCLUDED"
+  | "FREE"
+  | "CUSTOM";
+
+export interface PricingTier {
+  upTo: number | null; // null = infinity
+  unitPrice: number;
+}
+
+export interface PricingRule {
+  id: string;
+  organizationId: string;
+  buildingId?: string;
+  roomTypeId?: string;
+  roomId?: string;
+  contractId?: string;
+  feeType: FeeType;
+  label: string;
+  calculationMethod: FeeCalculationMethod;
+  unit: string;
+  unitPrice: number | null; // null = unknown (never treat as 0)
+  tiers?: PricingTier[];
+  minimumCharge?: number;
+  maximumCharge?: number;
+  effectiveFrom: string;
+  effectiveTo?: string;
+  billingFrequency: "monthly" | "quarterly" | "yearly" | "one_time";
+  prorationPolicy: "none" | "daily_actual" | "daily_30";
+  includedInRent: boolean;
+  taxPercent?: number;
+  status: "ACTIVE" | "INACTIVE";
+  version: number;
+}
 
 export interface FeeRule {
   id: string;
@@ -113,11 +290,38 @@ export interface Organization {
   emailPublic: string;
   description: string;
   joinedAt: string;
+  branchCount?: number;
+  settings?: {
+    defaultPaymentDay?: number;
+    currency?: "VND";
+    prorationPolicy?: "none" | "daily_actual" | "daily_30";
+  };
+}
+
+export interface OrganizationMembership {
+  id: string;
+  accountId: string;
+  organizationId: string;
+  role: UserRole;
+  assignedBuildingIds?: string[]; // empty/undefined = all buildings in org
+  status: "ACTIVE" | "INVITED" | "SUSPENDED";
+  joinedAt: string;
+  invitedBy?: string;
+}
+
+export interface Branch {
+  id: string;
+  organizationId: string;
+  name: string;
+  city: string;
+  address: string;
+  status: "ACTIVE" | "INACTIVE";
 }
 
 export interface Building {
   id: string;
   organizationId: string;
+  branchId?: string;
   name: string;
   slug: string;
   city: string;
@@ -130,6 +334,28 @@ export interface Building {
   image: string;
   nearbyLandmarks: Array<{ name: string; type: string; straightKm: number; estMinutesDemo?: number }>;
   amenities: string[];
+  workingHours?: { start: string; end: string; closedDays?: number[] };
+}
+
+export interface Bed {
+  id: string;
+  roomId: string;
+  buildingId: string;
+  organizationId: string;
+  code: string;
+  monthlyRent: number;
+  occupancyState: "VACANT" | "OCCUPIED" | "RESERVED";
+  currentTenantId?: string;
+}
+
+export interface RoomStatusHistoryItem {
+  id: string;
+  timestamp: string;
+  actor: string;
+  field: "operationalStatus" | "occupancyState" | "reservationStatus" | "displayStatus";
+  previousValue: string;
+  newValue: string;
+  reason?: string;
 }
 
 export interface Room {
@@ -141,13 +367,78 @@ export interface Room {
   roomType: string;
   area: number;
   maxOccupants: number;
+  rentalMode?: "whole_room" | "per_bed";
+  bedIds?: string[];
   baseRent: number;
   depositAmount: number;
+  /** Unified display status (kept in sync with AvailabilityService) */
   status: OccupancyStatus;
+  /** V1.1 separated status dimensions */
+  operationalStatus?: RoomOperationalStatus;
+  occupancyState?: RoomOccupancyState;
+  reservationStatus?: ReservationStatus;
   availableFrom: string;
+  expectedMoveOutDate?: string;
   lastConfirmedAt: string;
   confirmationSource: "host_one_tap" | "inspection" | "system_demo";
   currentTenantId?: string;
+  statusHistory?: RoomStatusHistoryItem[];
+}
+
+export interface RoomReservation {
+  id: string;
+  organizationId: string;
+  roomId: string;
+  bedId?: string;
+  listingId?: string;
+  prospectName: string;
+  prospectPhone: string;
+  startDate: string;
+  endDate: string;
+  expiresAt: string;
+  holdFeeAmount: number;
+  status: "HELD" | "RESERVED" | "EXPIRED" | "CANCELLED" | "CONVERTED";
+  createdAt: string;
+  note?: string;
+}
+
+export interface OccupancyRecord {
+  id: string;
+  organizationId: string;
+  buildingId: string;
+  roomId: string;
+  bedId?: string;
+  contractId: string;
+  tenantId: string;
+  moveInDate: string;
+  expectedMoveOutDate?: string;
+  actualMoveOutDate?: string;
+  occupantsCount: number;
+  vehiclesCount: number;
+  status: "SCHEDULED" | "ACTIVE" | "MOVE_OUT_PENDING" | "COMPLETED" | "CANCELLED";
+  moveInChecklist?: {
+    depositChecked: boolean;
+    startElecReading?: number;
+    startWaterReading?: number;
+    assetsInventoryNote?: string;
+    existingDamageNote?: string;
+    keysHandedOver: boolean;
+    photosCount?: number;
+    confirmedAt?: string;
+    confirmedBy?: string;
+  };
+  moveOutChecklist?: {
+    requestedAt?: string;
+    approvedAt?: string;
+    endElecReading?: number;
+    endWaterReading?: number;
+    assetsChecked: boolean;
+    damageDeductionAmount?: number;
+    damageNote?: string;
+    settlementInvoiceId?: string;
+    completedAt?: string;
+    completedBy?: string;
+  };
 }
 
 export interface Listing {
@@ -173,6 +464,7 @@ export interface Listing {
   availableFrom: string;
   minLeaseMonths: number;
   status: OccupancyStatus;
+  listingStatus?: ListingLifecycleStatus;
   lastConfirmedAt: string;
   publisherType: "owner" | "manager" | "authorized_broker";
   isVerified: boolean;
@@ -195,6 +487,8 @@ export interface Listing {
 
 export interface Tenant {
   id: string;
+  accountId?: string;
+  userId?: string;
   organizationId: string;
   fullName: string;
   phoneMasked: string;
@@ -203,88 +497,201 @@ export interface Tenant {
   moveInDate: string;
   expectedMoveOutDate?: string;
   vehiclesCount: number;
+  evVehiclesCount?: number;
+  carsCount?: number;
   occupantsCount: number;
   status: "active" | "moving_out" | "former";
+  linkStatus?: "LINKED" | "PENDING_APPROVAL" | "UNLINKED";
+}
+
+export interface TenantLinkRequest {
+  id: string;
+  accountId: string;
+  organizationId?: string;
+  contractCode: string;
+  phoneLast4: string;
+  tenantName: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  createdAt: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+}
+
+export interface ContractAppendix {
+  id: string;
+  version: number;
+  title: string;
+  effectiveDate: string;
+  changesSummary: string;
+  monthlyRentOverride?: number;
+  createdAt: string;
+  createdBy: string;
 }
 
 export interface Contract {
   id: string;
   code: string;
   organizationId: string;
+  buildingId?: string;
   roomId: string;
+  bedId?: string;
   tenantId: string;
   monthlyRent: number;
   depositAmount: number;
   startDate: string;
   endDate: string;
+  signedAt?: string;
+  moveInDate?: string;
+  actualEndDate?: string;
+  settledAt?: string;
   paymentDay: number;
+  billingCycle?: "monthly" | "quarterly";
   status: ContractStatus;
   version: number;
   signatureType: "demo_simulated" | "esign_provider";
   createdAt: string;
+  feeScheduleSnapshot?: PricingRule[];
+  appendices?: ContractAppendix[];
+  notes?: string;
+  terminationReason?: string;
 }
 
 export interface MeterReading {
   id: string;
   organizationId: string;
+  buildingId?: string;
   roomId: string;
+  meterId?: string;
   period: string; // YYYY-MM
-  type: "electricity" | "water";
+  type: MeterType;
   previousReading: number;
   currentReading: number;
   consumption: number;
   unitPrice: number;
+  tariffVersion?: number;
   amount: number;
   recordedAt: string;
-  status: "pending" | "approved";
+  recordedBy?: string;
+  approvedBy?: string;
+  meterReplaced?: boolean;
+  replacementReason?: string;
+  anomalyFlag?: boolean;
+  anomalyNote?: string;
+  imageRef?: string;
+  status: MeterReadingStatus;
 }
 
 export interface InvoiceItem {
   label: string;
   amount: number;
   category: "rent" | "electricity" | "water" | "service" | "parking" | "discount" | "adjustment";
+  quantity?: number;
+  unit?: string;
+  unitPrice?: number;
+  feeRuleId?: string;
+  tariffVersion?: number;
+  sourceReference?: string;
+  calculationDetails?: string;
 }
 
 export interface Invoice {
   id: string;
   code: string;
   organizationId: string;
+  buildingId?: string;
   roomId: string;
   tenantId: string;
   contractId: string;
+  invoiceType?: "MONTHLY" | "SETTLEMENT" | "ADJUSTMENT" | "DEPOSIT";
   period: string; // YYYY-MM
   dueDate: string;
   items: InvoiceItem[];
   totalAmount: number;
   paidAmount: number;
+  previousBalance?: number;
+  missingFields?: string[];
   status: InvoiceStatus;
   issuedAt: string;
+  approvedBy?: string;
+  cancelReason?: string;
+  snapshotVersion?: number;
+  disputeNote?: string;
+}
+
+export interface PaymentAllocation {
+  id: string;
+  paymentId: string;
+  invoiceId: string;
+  amount: number;
+  createdAt: string;
+  reversed?: boolean;
 }
 
 export interface PaymentRecord {
   id: string;
-  invoiceId: string;
+  invoiceId: string; // Primary invoice for backward compatibility
   organizationId: string;
+  tenantId?: string;
   amount: number;
+  currency?: "VND";
   method: "cash" | "bank_transfer" | "qr_demo" | "gateway_demo";
   paidAt: string;
   reference: string;
   idempotencyKey: string;
+  status?: PaymentStatus;
+  collectedBy?: string;
   note?: string;
+  allocations?: PaymentAllocation[];
+  reversedAt?: string;
+  reversalReason?: string;
+  refundedAmount?: number;
+}
+
+export interface DepositTransaction {
+  id: string;
+  depositId: string;
+  organizationId: string;
+  contractId?: string;
+  type: DepositTransactionType;
+  amount: number; // Always positive magnitude
+  reason: string;
+  referenceCode: string;
+  performedBy: string;
+  createdAt: string;
+  proofNote?: string;
 }
 
 export interface DepositRecord {
   id: string;
   organizationId: string;
+  contractId?: string;
   roomId: string;
   tenantId: string;
   requiredAmount: number;
   receivedAmount: number;
   refundedAmount: number;
   deductionAmount: number;
+  adjustmentNetAmount?: number;
+  outstandingAmount?: number;
+  currentBalance?: number;
   deductionReason?: string;
-  status: "held" | "partially_refunded" | "refunded" | "pending";
+  status: DepositStatus | "held" | "partially_refunded" | "refunded" | "pending";
   receivedAt: string;
+  updatedAt?: string;
+  transactions?: DepositTransaction[];
+}
+
+export interface ExpenseRecord {
+  id: string;
+  organizationId: string;
+  buildingId?: string;
+  roomId?: string;
+  category: "maintenance" | "utility_common" | "staff" | "marketing" | "tax" | "other";
+  description: string;
+  amount: number;
+  date: string;
+  sourceRef?: string;
+  createdBy: string;
 }
 
 export interface Booking {
@@ -298,6 +705,10 @@ export interface Booking {
   timeSlot: string; // HH:mm
   mode: "in_person" | "online";
   note: string;
+  assignedStaff?: string;
+  checkInAt?: string;
+  outcomeNote?: string;
+  convertedLeadId?: string;
   status: BookingStatus;
   createdAt: string;
 }
@@ -307,6 +718,7 @@ export interface MaintenanceTicket {
   code: string;
   organizationId: string;
   roomId: string;
+  tenantId?: string;
   reporterName: string;
   category: "Điện" | "Nước" | "Máy lạnh" | "Nội thất" | "An ninh" | "Khác";
   priority: "low" | "medium" | "high";
@@ -317,6 +729,7 @@ export interface MaintenanceTicket {
   actualCost: number;
   status: MaintenanceStatus;
   createdAt: string;
+  resolvedAt?: string;
 }
 
 export interface Lead {
@@ -331,6 +744,8 @@ export interface Lead {
   assignedStaff: string;
   note: string;
   createdAt: string;
+  bookingId?: string;
+  convertedContractId?: string;
 }
 
 export interface RoommateProfile {
@@ -389,20 +804,52 @@ export interface ReviewItem {
 
 export interface AppNotification {
   id: string;
+  organizationId?: string;
+  recipientAccountId?: string;
+  recipientTenantId?: string;
   title: string;
   body: string;
-  type: "booking" | "invoice" | "maintenance" | "availability" | "contract" | "system";
+  type: "booking" | "invoice" | "maintenance" | "availability" | "contract" | "deposit" | "system";
   read: boolean;
   createdAt: string;
 }
 
 export interface AuditLog {
   id: string;
+  eventId?: string;
+  actorId?: string;
   actor: string;
   role: string;
+  organizationId?: string;
   action: string;
+  entityType?: string;
+  entityId?: string;
   target: string;
+  previousValue?: string;
+  newValue?: string;
+  reason?: string;
+  source?: "UI" | "SERVICE" | "SYSTEM" | "MIGRATION" | "API";
   timestamp: string;
+}
+
+export interface MasterDataItem {
+  id: string;
+  group: string;
+  code: string;
+  nameVi: string;
+  nameEn: string;
+  description: string;
+  status: "ACTIVE" | "INACTIVE";
+  sortOrder: number;
+  effectiveDate: string;
+  organizationId?: string; // undefined = global
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AvailabilityConfig {
+  confirmedMaxHours: number; // default 72
+  expiringMaxHours: number; // default 168 (7 days)
 }
 
 export interface SubscriptionPlan {
@@ -428,16 +875,27 @@ export interface DemoAccount {
 }
 
 export interface AppStateData {
+  schemaVersion?: string;
+  seedVersion?: string;
+  lastMigratedAt?: string;
   organizations: Organization[];
+  organizationMemberships?: OrganizationMembership[];
+  branches?: Branch[];
   buildings: Building[];
+  beds?: Bed[];
   rooms: Room[];
+  reservations?: RoomReservation[];
+  occupancies?: OccupancyRecord[];
   listings: Listing[];
   tenants: Tenant[];
+  tenantLinkRequests?: TenantLinkRequest[];
   contracts: Contract[];
+  pricingRules?: PricingRule[];
   meterReadings: MeterReading[];
   invoices: Invoice[];
   payments: PaymentRecord[];
   deposits: DepositRecord[];
+  expenses?: ExpenseRecord[];
   bookings: Booking[];
   maintenanceTickets: MaintenanceTicket[];
   leads: Lead[];
@@ -447,6 +905,8 @@ export interface AppStateData {
   reviews: ReviewItem[];
   notifications: AppNotification[];
   auditLogs: AuditLog[];
+  masterDataItems?: MasterDataItem[];
+  availabilityConfig?: AvailabilityConfig;
   favorites: string[];
   compareIds: string[];
   tourPlanIds: string[];

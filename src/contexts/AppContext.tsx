@@ -1,34 +1,50 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import {
   AppStateData,
   Booking,
-  Contract,
   DemoAccount,
-  Invoice,
+  DepositTransactionType,
+  ExpenseRecord,
   Language,
   Listing,
   MaintenanceStatus,
   MaintenanceTicket,
-  MeterReading,
+  MasterDataItem,
+  MeterType,
   OccupancyStatus,
+  Organization,
+  PricingRule,
   Room,
   Tenant,
+  UserRole,
 } from "@/src/types/domain";
 import { DEMO_ACCOUNTS, generateInitialDemoState } from "@/src/data/seed/generateSeed";
 import { BrandConfig } from "@/src/config/brand";
 import { FeatureFlagKey } from "@/src/config/featureFlags";
 import { slugifyVi } from "@/src/utils/format";
+import { eventBus } from "@/src/domain/events/eventBus";
+import {
+  IndexedDBRepository,
+  STORAGE_KEY,
+} from "@/src/repositories/indexeddb/IndexedDBRepository";
+import { AuditService } from "@/src/services/AuditService";
+import { BookingService } from "@/src/services/BookingService";
+import { ContractService } from "@/src/services/ContractService";
+import { DepositService } from "@/src/services/DepositService";
+import { UtilityService } from "@/src/services/UtilityService";
+import { BillingService } from "@/src/services/BillingService";
+import { PaymentService } from "@/src/services/PaymentService";
+import { OccupancyService } from "@/src/services/OccupancyService";
+import { OrganizationService } from "@/src/services/OrganizationService";
+import { PermissionService } from "@/src/services/PermissionService";
 
-import { DEFAULT_BRAND_CONFIG } from "@/src/config/brand";
-
-const STORAGE_KEY = "nestra_demo_state_v1";
-const LEGACY_STORAGE_KEY = "nesta_demo_state_v1";
 const THEME_KEY = "nestra_theme";
 const LEGACY_THEME_KEY = "nesta_theme";
 const LANG_KEY = "nestra_lang";
 const LEGACY_LANG_KEY = "nesta_lang";
 const ACCOUNT_KEY = "nestra_demo_account";
 const LEGACY_ACCOUNT_KEY = "nesta_demo_account";
+const ACTIVE_ORG_KEY = "nestra_active_org";
 
 interface ToastMessage {
   id: string;
@@ -40,6 +56,9 @@ interface AppContextValue {
   state: AppStateData;
   currentAccount: DemoAccount;
   switchAccount: (accountId: string) => void;
+  activeOrganization: Organization | null;
+  accessibleOrganizations: Organization[];
+  switchOrganization: (orgId: string) => boolean;
   language: Language;
   setLanguage: (lang: Language) => void;
   darkMode: boolean;
@@ -48,6 +67,8 @@ interface AppContextValue {
   notify: (text: string, tone?: ToastMessage["tone"]) => void;
   dismissToast: (id: string) => void;
   resetDemoData: () => void;
+  exportDemoDataJson: () => string;
+  importDemoDataJson: (jsonText: string) => { ok: boolean; error?: string };
 
   // Marketplace Actions
   toggleFavorite: (listingId: string) => void;
@@ -77,6 +98,22 @@ interface AppContextValue {
   toggleRoommateLike: (profileId: string) => void;
   createServiceOrder: (serviceId: string, customerName: string, scheduledDate: string) => void;
 
+  // Organization & Membership Actions
+  createOrganization: (input: {
+    name: string;
+    type: Organization["type"];
+    city: string;
+    phonePublic: string;
+    emailPublic: string;
+    description?: string;
+  }) => Organization;
+  inviteOrgMember: (organizationId: string, accountId: string, role: UserRole) => void;
+  removeOrgMember: (membershipId: string) => void;
+
+  // Tenant Link Requests
+  requestTenantLink: (contractCode: string, phoneLast4: string, tenantName: string) => { ok: boolean; error?: string };
+  resolveTenantLinkRequest: (requestId: string, decision: "APPROVED" | "REJECTED") => void;
+
   // Host PMS Actions
   confirmRoomAvailable: (roomId: string) => void;
   updateRoomStatus: (roomId: string, status: OccupancyStatus) => void;
@@ -91,80 +128,76 @@ interface AppContextValue {
     depositAmount: number;
     startDate: string;
     endDate: string;
+    mode?: "draft" | "confirmed";
   }) => { ok: boolean; error?: string };
+  updateContractStatus: (contractId: string, status: AppStateData["contracts"][number]["status"]) => void;
+  performMoveIn: (input: {
+    contractId: string;
+    occupantsCount: number;
+    vehiclesCount: number;
+    startElecReading?: number;
+    startWaterReading?: number;
+    depositChecked: boolean;
+    assetsInventoryNote?: string;
+    keysHandedOver: boolean;
+  }) => { ok: boolean; error?: string };
+  performMoveOut: (input: {
+    contractId: string;
+    endElecReading?: number;
+    endWaterReading?: number;
+    assetsChecked: boolean;
+    damageDeductionAmount?: number;
+    damageNote?: string;
+  }) => { ok: boolean; error?: string };
+  recordDepositTransaction: (
+    depositId: string,
+    input: { type: DepositTransactionType; amount: number; reason: string; referenceCode?: string }
+  ) => { ok: boolean; error?: string };
+  upsertPricingRule: (rule: Omit<PricingRule, "id" | "version"> & { id?: string }) => void;
+  togglePricingRuleStatus: (ruleId: string) => void;
+  copyPricingRulesToBuilding: (orgId: string, fromBuildingId: string | undefined, toBuildingId: string) => void;
   recordMeterReading: (input: {
     roomId: string;
-    type: "electricity" | "water";
+    type: MeterType;
     previousReading: number;
     currentReading: number;
     unitPrice: number;
     period: string;
-  }) => { ok: boolean; error?: string };
+    meterReplaced?: boolean;
+    replacementReason?: string;
+  }) => { ok: boolean; error?: string; warning?: string };
   generateMonthlyInvoices: (organizationId: string, period: string) => number;
-  recordInvoicePayment: (invoiceId: string, amount: number, method: "cash" | "bank_transfer" | "qr_demo") => { ok: boolean; error?: string };
+  cancelInvoice: (invoiceId: string, reason: string) => { ok: boolean; error?: string };
+  recordInvoicePayment: (
+    invoiceId: string,
+    amount: number,
+    method: "cash" | "bank_transfer" | "qr_demo"
+  ) => { ok: boolean; error?: string };
+  reversePayment: (paymentId: string, reason: string) => { ok: boolean; error?: string };
+  addExpense: (input: Omit<ExpenseRecord, "id" | "createdBy">) => void;
   createMaintenanceTicket: (input: Omit<MaintenanceTicket, "id" | "code" | "createdAt" | "status" | "actualCost">) => void;
-  updateMaintenanceStatus: (ticketId: string, status: MaintenanceStatus) => void;
+  updateMaintenanceStatus: (ticketId: string, status: MaintenanceStatus, actualCost?: number) => void;
   updateLeadStage: (leadId: string, stage: AppStateData["leads"][number]["stage"]) => void;
   addLead: (input: Omit<AppStateData["leads"][number], "id" | "createdAt">) => void;
   addSharedExpense: (title: string, amount: number, paidBy: string, splitCount: number) => void;
   toggleSharedExpenseSettled: (id: string) => void;
   changeSubscriptionPlan: (orgId: string, planId: string) => void;
 
-  // Admin Actions
+  // Admin & Master Data Actions
   updateBrandConfig: (partial: Partial<BrandConfig>) => void;
   toggleFeatureFlag: (flag: FeatureFlagKey) => void;
   resolveVerification: (requestId: string, decision: "VERIFIED" | "REJECTED") => void;
   resolveAbuseReport: (reportId: string) => void;
+  upsertMasterDataItem: (item: Omit<MasterDataItem, "id" | "createdAt" | "updatedAt"> & { id?: string }) => void;
+  toggleMasterDataStatus: (id: string) => void;
   markAllNotificationsRead: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-function migrateBrandString(val: string | undefined): string {
-  if (!val) return "";
-  return val
-    .replace(/NESTA/g, "NESTRA")
-    .replace(/Nesta/g, "Nestra")
-    .replace(/nesta/g, "nestra");
-}
-
 function loadInitialState(): AppStateData {
-  try {
-    const raw =
-      localStorage.getItem(STORAGE_KEY) ??
-      localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as AppStateData;
-      if (parsed && Array.isArray(parsed.listings) && Array.isArray(parsed.rooms)) {
-        // Seamlessly migrate legacy default brand metadata while preserving all business records
-        const bc = parsed.brandConfig || DEFAULT_BRAND_CONFIG;
-        const upgradedBrand =
-          bc.brandName === "NESTA"
-            ? { ...DEFAULT_BRAND_CONFIG }
-            : {
-                ...DEFAULT_BRAND_CONFIG,
-                ...bc,
-                supportEmail: migrateBrandString(bc.supportEmail),
-                companyName: migrateBrandString(bc.companyName),
-                domain: migrateBrandString(bc.domain),
-              };
-        return {
-          ...parsed,
-          brandConfig: upgradedBrand,
-          organizations: parsed.organizations.map((o) => ({
-            ...o,
-            emailPublic: migrateBrandString(o.emailPublic),
-          })),
-          tenants: parsed.tenants.map((t) => ({
-            ...t,
-            email: migrateBrandString(t.email),
-          })),
-        };
-      }
-    }
-  } catch {
-    // Fallback to fresh seed if corrupted
-  }
+  const loaded = IndexedDBRepository.loadLegacyOrCurrentSync();
+  if (loaded) return loaded;
   return generateInitialDemoState();
 }
 
@@ -180,18 +213,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [currentAccountId, setCurrentAccountId] = useState<string>(
     () => localStorage.getItem(ACCOUNT_KEY) ?? localStorage.getItem(LEGACY_ACCOUNT_KEY) ?? "acc-seeker"
   );
+  const [requestedOrgId, setRequestedOrgId] = useState<string | null>(
+    () => localStorage.getItem(ACTIVE_ORG_KEY) || null
+  );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const currentAccount =
-    DEMO_ACCOUNTS.find((a) => a.id === currentAccountId) || DEMO_ACCOUNTS[0];
+  const currentAccount = useMemo(
+    () => DEMO_ACCOUNTS.find((a) => a.id === currentAccountId) || DEMO_ACCOUNTS[0],
+    [currentAccountId]
+  );
 
+  const accessibleOrganizations = useMemo(
+    () => OrganizationService.getAccessibleOrganizations(state, currentAccount),
+    [state.organizations, state.organizationMemberships, currentAccount]
+  );
+
+  const activeOrganization = useMemo(() => {
+    if (requestedOrgId && accessibleOrganizations.some((o) => o.id === requestedOrgId)) {
+      return accessibleOrganizations.find((o) => o.id === requestedOrgId) || null;
+    }
+    return OrganizationService.resolveActiveOrganization(state, currentAccount, null);
+  }, [state.organizations, state.organizationMemberships, currentAccount, requestedOrgId, accessibleOrganizations]);
+
+  // Persist to IndexedDB asynchronously & keep localStorage mirror for sync boot
   useEffect(() => {
+    IndexedDBRepository.saveState(state).catch(() => null);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Ignore quota errors
+      // IndexedDB remains primary when localStorage quota is reached
     }
   }, [state]);
+
+  // Hydrate from IndexedDB if newer
+  useEffect(() => {
+    let mounted = true;
+    IndexedDBRepository.loadState().then((idbState) => {
+      if (!mounted || !idbState) return;
+      if (idbState.lastMigratedAt && idbState.lastMigratedAt > (state.lastMigratedAt || "")) {
+        setState(idbState);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Cross-tab BroadcastChannel sync
+  useEffect(() => {
+    const unsub = eventBus.subscribe("STATE_SYNCED", () => {
+      const refreshed = IndexedDBRepository.loadLegacyOrCurrentSync();
+      if (refreshed) setState(refreshed);
+    });
+    return unsub;
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -208,6 +284,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(ACCOUNT_KEY, currentAccountId);
   }, [currentAccountId]);
 
+  useEffect(() => {
+    if (activeOrganization) {
+      localStorage.setItem(ACTIVE_ORG_KEY, activeOrganization.id);
+    }
+  }, [activeOrganization]);
+
   const notify = useCallback((text: string, tone: ToastMessage["tone"] = "success") => {
     const id = `tst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev.slice(-3), { id, text, tone }]);
@@ -220,25 +302,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const addAudit = (prev: AppStateData, action: string, target: string) => ({
-    auditLogs: [
-      {
-        id: `aud-${Date.now()}`,
-        actor: currentAccount.name,
-        role: currentAccount.roleLabel,
-        action,
-        target,
-        timestamp: new Date().toISOString(),
-      },
-      ...prev.auditLogs.slice(0, 49),
-    ],
+  const withAudit = (
+    prev: AppStateData,
+    action: string,
+    target: string,
+    extra?: { organizationId?: string; entityType?: string; entityId?: string; previousValue?: unknown; newValue?: unknown; reason?: string }
+  ) => ({
+    auditLogs: AuditService.append(prev.auditLogs, {
+      actor: currentAccount,
+      action,
+      target,
+      organizationId: extra?.organizationId ?? activeOrganization?.id,
+      entityType: extra?.entityType,
+      entityId: extra?.entityId,
+      previousValue: extra?.previousValue,
+      newValue: extra?.newValue,
+      reason: extra?.reason,
+      source: "UI",
+    }),
   });
 
+  const emitSync = (type: Parameters<typeof eventBus.emit>[0], orgId?: string, entityId?: string) => {
+    eventBus.emit(type, { organizationId: orgId, entityId });
+    eventBus.emit("STATE_SYNCED", { organizationId: orgId, entityId });
+  };
+
   const switchAccount = (accountId: string) => {
+    if (!PermissionService.isRoleSwitchAllowed(state.featureFlags.ENABLE_DEMO_MODE)) {
+      notify("Chế độ Production không cho phép chuyển đổi vai trò tự do.", "error");
+      return;
+    }
     const found = DEMO_ACCOUNTS.find((a) => a.id === accountId);
     if (!found) return;
     setCurrentAccountId(found.id);
-    notify(`Đã chuyển sang vai trò: ${found.roleLabel}`, "info");
+    setRequestedOrgId(found.organizationId || null);
+    notify(`Đã chuyển sang: ${found.name} (${found.roleLabel})`, "info");
+  };
+
+  const switchOrganization = (orgId: string): boolean => {
+    if (!PermissionService.canAccessOrganization(currentAccount, orgId, state.organizationMemberships)) {
+      notify("Bạn không có quyền truy cập tổ chức này.", "error");
+      return false;
+    }
+    setRequestedOrgId(orgId);
+    const targetOrg = state.organizations.find((o) => o.id === orgId);
+    notify(`Đã chuyển sang tổ chức: ${targetOrg?.name || orgId}`, "info");
+    return true;
   };
 
   const setLanguage = (lang: Language) => setLanguageState(lang);
@@ -248,7 +357,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const fresh = generateInitialDemoState();
     setState(fresh);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-    notify("Đã khôi phục toàn bộ dữ liệu mẫu ban đầu.", "info");
+    IndexedDBRepository.saveState(fresh).catch(() => null);
+    emitSync("STATE_SYNCED");
+    notify("Đã khôi phục toàn bộ dữ liệu mẫu V1.1 ban đầu.", "info");
+  };
+
+  const exportDemoDataJson = () => JSON.stringify(state, null, 2);
+
+  const importDemoDataJson = (jsonText: string) => {
+    const check = IndexedDBRepository.validateBackupJson(jsonText);
+    if (!check.ok || !check.data) {
+      notify(check.error || "Import dữ liệu thất bại.", "error");
+      return { ok: false, error: check.error };
+    }
+    setState(check.data);
+    emitSync("STATE_SYNCED");
+    notify("Đã khôi phục bản sao lưu dữ liệu thành công.");
+    return { ok: true };
   };
 
   const toggleFavorite = (listingId: string) => {
@@ -300,17 +425,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createBooking = (input: Omit<Booking, "id" | "createdAt" | "status">) => {
-    // Prevent duplicate time slot booking for the same room
-    const conflict = state.bookings.some(
-      (b) =>
-        b.roomId === input.roomId &&
-        b.date === input.date &&
-        b.timeSlot === input.timeSlot &&
-        !["CANCELLED", "DECLINED"].includes(b.status)
+    const room = state.rooms.find((r) => r.id === input.roomId);
+    const listing = state.listings.find((l) => l.id === input.listingId);
+    const building = room ? state.buildings.find((b) => b.id === room.buildingId) : undefined;
+    const validation = BookingService.validateBooking(
+      { room, listing, building, date: input.date, timeSlot: input.timeSlot, assignedStaff: input.assignedStaff },
+      state.bookings,
+      state.contracts,
+      state.reservations
     );
-    if (conflict) {
-      notify("Khung giờ này đã có người đặt lịch xem. Vui lòng chọn giờ khác.", "warning");
-      return { ok: false, error: "Khung giờ đã trùng lịch xem phòng khác." };
+    if (!validation.ok) {
+      notify(validation.error || "Không thể đặt lịch xem phòng.", "warning");
+      return { ok: false, error: validation.error };
     }
     const newBooking: Booking = {
       ...input,
@@ -324,6 +450,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notifications: [
         {
           id: `ntf-${Date.now()}`,
+          organizationId: input.organizationId,
           title: "Đặt lịch xem phòng mới",
           body: `${input.visitorName} đặt xem lúc ${input.timeSlot} ngày ${input.date}.`,
           type: "booking",
@@ -332,19 +459,160 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         },
         ...prev.notifications,
       ],
-      ...addAudit(prev, "Đặt lịch xem phòng", `${input.roomId} (${input.date} ${input.timeSlot})`),
+      ...withAudit(prev, "Đặt lịch xem phòng", `${room?.code || input.roomId} (${input.date} ${input.timeSlot})`, {
+        organizationId: input.organizationId,
+        entityType: "booking",
+        entityId: newBooking.id,
+      }),
     }));
+    emitSync("BOOKING_CREATED", input.organizationId, newBooking.id);
     notify("Đã gửi yêu cầu đặt lịch xem phòng thành công.");
     return { ok: true };
   };
 
   const updateBookingStatus = (bookingId: string, status: Booking["status"]) => {
+    const existing = state.bookings.find((b) => b.id === bookingId);
+    if (!existing) return;
+    if (!BookingService.canTransition(existing.status, status)) {
+      notify(`Không thể chuyển lịch xem từ ${existing.status} sang ${status}.`, "warning");
+      return;
+    }
     setState((prev) => ({
       ...prev,
       bookings: prev.bookings.map((b) => (b.id === bookingId ? { ...b, status } : b)),
-      ...addAudit(prev, `Cập nhật lịch xem: ${status}`, bookingId),
+      ...withAudit(prev, `Cập nhật lịch xem: ${status}`, bookingId, {
+        organizationId: existing.organizationId,
+        entityType: "booking",
+        entityId: bookingId,
+        previousValue: existing.status,
+        newValue: status,
+      }),
     }));
+    emitSync(status === "CONFIRMED" ? "BOOKING_CONFIRMED" : "BOOKING_CANCELLED", existing.organizationId, bookingId);
     notify("Đã cập nhật trạng thái lịch xem.");
+  };
+
+  const createOrganization = (input: {
+    name: string;
+    type: Organization["type"];
+    city: string;
+    phonePublic: string;
+    emailPublic: string;
+    description?: string;
+  }): Organization => {
+    const { organization, membership } = OrganizationService.createOrganization(state, currentAccount, input);
+    setState((prev) => ({
+      ...prev,
+      organizations: [organization, ...prev.organizations],
+      organizationMemberships: [membership, ...(prev.organizationMemberships || [])],
+      activePlanByOrg: { ...prev.activePlanByOrg, [organization.id]: organization.planId },
+      ...withAudit(prev, "Tạo tổ chức mới", organization.name, {
+        organizationId: organization.id,
+        entityType: "organization",
+        entityId: organization.id,
+      }),
+    }));
+    setRequestedOrgId(organization.id);
+    notify(`Đã tạo tổ chức ${organization.name}`);
+    return organization;
+  };
+
+  const inviteOrgMember = (organizationId: string, accountId: string, role: UserRole) => {
+    if (!PermissionService.hasPermission(currentAccount, "MANAGE_STAFF", { organizationId, memberships: state.organizationMemberships })) {
+      notify("Bạn không có quyền mời thành viên vào tổ chức này.", "error");
+      return;
+    }
+    const mem = OrganizationService.inviteMember({
+      organizationId,
+      accountId,
+      role,
+      invitedBy: currentAccount.name,
+    });
+    setState((prev) => ({
+      ...prev,
+      organizationMemberships: [mem, ...(prev.organizationMemberships || [])],
+      ...withAudit(prev, "Thêm thành viên tổ chức", `${accountId} (${role})`, {
+        organizationId,
+        entityType: "membership",
+        entityId: mem.id,
+      }),
+    }));
+    notify("Đã thêm thành viên vào tổ chức.");
+  };
+
+  const removeOrgMember = (membershipId: string) => {
+    setState((prev) => ({
+      ...prev,
+      organizationMemberships: (prev.organizationMemberships || []).filter((m) => m.id !== membershipId),
+      ...withAudit(prev, "Xóa thành viên tổ chức", membershipId, { entityType: "membership", entityId: membershipId }),
+    }));
+    notify("Đã gỡ thành viên khỏi tổ chức.", "info");
+  };
+
+  const requestTenantLink = (contractCode: string, phoneLast4: string, tenantName: string) => {
+    const code = contractCode.trim().toUpperCase();
+    const matchedCtr = state.contracts.find((c) => c.code.toUpperCase() === code);
+    if (!code) {
+      return { ok: false, error: "Vui lòng nhập mã hợp đồng." };
+    }
+    const req = {
+      id: `tlr-${Date.now()}`,
+      accountId: currentAccount.id,
+      organizationId: matchedCtr?.organizationId,
+      contractCode: code,
+      phoneLast4: phoneLast4.trim(),
+      tenantName: tenantName.trim() || currentAccount.name,
+      status: "PENDING" as const,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setState((prev) => ({
+      ...prev,
+      tenantLinkRequests: [req, ...(prev.tenantLinkRequests || [])],
+      notifications: [
+        {
+          id: `ntf-${Date.now()}`,
+          organizationId: matchedCtr?.organizationId,
+          title: "Yêu cầu liên kết tài khoản người thuê",
+          body: `${req.tenantName} yêu cầu liên kết hợp đồng ${req.contractCode}.`,
+          type: "contract",
+          read: false,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.notifications,
+      ],
+    }));
+    notify("Đã gửi yêu cầu liên kết — chờ chủ nhà xác nhận.");
+    return { ok: true };
+  };
+
+  const resolveTenantLinkRequest = (requestId: string, decision: "APPROVED" | "REJECTED") => {
+    setState((prev) => {
+      const req = (prev.tenantLinkRequests || []).find((r) => r.id === requestId);
+      if (!req) return prev;
+      const matchedCtr = prev.contracts.find((c) => c.code.toUpperCase() === req.contractCode.toUpperCase());
+      return {
+        ...prev,
+        tenantLinkRequests: (prev.tenantLinkRequests || []).map((r) =>
+          r.id === requestId
+            ? { ...r, status: decision, resolvedAt: new Date().toISOString(), resolvedBy: currentAccount.name }
+            : r
+        ),
+        tenants:
+          decision === "APPROVED" && matchedCtr
+            ? prev.tenants.map((t) =>
+                t.id === matchedCtr.tenantId
+                  ? { ...t, accountId: req.accountId, userId: req.accountId, linkStatus: "LINKED" }
+                  : t
+              )
+            : prev.tenants,
+        ...withAudit(prev, `Duyệt liên kết người thuê: ${decision}`, req.contractCode, {
+          organizationId: matchedCtr?.organizationId,
+          entityType: "tenant_link",
+          entityId: requestId,
+        }),
+      };
+    });
+    notify(decision === "APPROVED" ? "Đã xác nhận liên kết tài khoản người thuê." : "Đã từ chối yêu cầu liên kết.");
   };
 
   const createListing = (input: {
@@ -364,24 +632,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     elecPrice?: number;
     waterPrice?: number | null;
   }): Listing => {
-    const orgId = input.organizationId || currentAccount.organizationId || "org-1";
+    const orgId = input.organizationId || activeOrganization?.id || "";
     const roomId = `rm-new-${Date.now()}`;
     const listingId = `lst-new-${Date.now()}`;
     const now = new Date().toISOString();
-    const bld = state.buildings.find((b) => b.organizationId === orgId) || state.buildings[0];
+    const bld =
+      state.buildings.find((b) => orgId && b.organizationId === orgId) || state.buildings[0];
+    const resolvedOrgId = orgId || bld.organizationId;
 
     const newRoom: Room = {
       id: roomId,
       buildingId: bld.id,
-      organizationId: orgId,
+      organizationId: resolvedOrgId,
       code: `N${String(state.rooms.length + 1).padStart(2, "0")}`,
       floor: 2,
       roomType: input.category,
       area: input.area,
       maxOccupants: input.maxOccupants,
+      rentalMode: input.category === "ky-tuc-xa" ? "per_bed" : "whole_room",
       baseRent: input.baseRent,
       depositAmount: input.depositAmount,
       status: "AVAILABLE",
+      operationalStatus: "ACTIVE",
+      occupancyState: "VACANT",
+      reservationStatus: "NONE",
       availableFrom: now.slice(0, 10),
       lastConfirmedAt: now,
       confirmationSource: "host_one_tap",
@@ -392,7 +666,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       slug: `${slugifyVi(input.title)}-${Date.now().toString().slice(-4)}`,
       roomId,
       buildingId: bld.id,
-      organizationId: orgId,
+      organizationId: resolvedOrgId,
       category: input.category,
       title: input.title,
       city: input.city,
@@ -410,6 +684,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       availableFrom: now.slice(0, 10),
       minLeaseMonths: 6,
       status: "AVAILABLE",
+      listingStatus: "PUBLISHED",
       lastConfirmedAt: now,
       publisherType: "owner",
       isVerified: false,
@@ -420,11 +695,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       images: [input.image],
       amenities: input.amenities,
       feeRules: [
-        { id: "fe", key: "electricity", label: "Điện sinh hoạt", unit: "vnd_kwh", amount: input.elecPrice ?? 3800, confirmed: true },
-        { id: "fw", key: "water", label: "Nước sinh hoạt", unit: input.waterPrice === null ? "unknown" : "vnd_person", amount: input.waterPrice === undefined ? 100000 : input.waterPrice, confirmed: input.waterPrice !== null },
+        { id: "fe", key: "electricity", label: "Điện sinh hoạt", unit: "vnd_kwh", amount: input.elecPrice ?? null, confirmed: input.elecPrice !== undefined },
+        { id: "fw", key: "water", label: "Nước sinh hoạt", unit: input.waterPrice === null || input.waterPrice === undefined ? "unknown" : "vnd_person", amount: input.waterPrice ?? null, confirmed: input.waterPrice !== null && input.waterPrice !== undefined },
         { id: "fi", key: "internet", label: "Internet / Wifi", unit: "included", amount: 0, confirmed: true },
-        { id: "fp", key: "parking", label: "Gửi xe máy", unit: "vnd_vehicle", amount: 100000, confirmed: true },
-        { id: "fm", key: "management", label: "Phí quản lý & rác", unit: "vnd_room", amount: 100000, confirmed: true },
+        { id: "fp", key: "parking", label: "Gửi xe máy", unit: "unknown", amount: null, confirmed: false },
       ],
       description: input.description,
       houseRules: ["Thanh toán tiền thuê đúng hạn", "Giữ vệ sinh khu vực chung"],
@@ -444,8 +718,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         { id: `vr-${Date.now()}`, listingId, title: input.title, type: "Xác thực địa chỉ & ảnh thực tế", status: "PENDING", submittedAt: now.slice(0, 10) },
         ...prev.verificationRequests,
       ],
-      ...addAudit(prev, "Đăng tin mới", input.title),
+      ...withAudit(prev, "Đăng tin mới", input.title, { organizationId: resolvedOrgId, entityType: "listing", entityId: listingId }),
     }));
+    emitSync("LISTING_CREATED", resolvedOrgId, listingId);
     notify("Đã đăng tin thành công và đưa vào danh sách chờ xác thực!");
     return newListing;
   };
@@ -467,7 +742,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       roommates: prev.roommates.map((r) => {
         if (r.id !== profileId) return r;
         const liked = !r.liked;
-        const matched = liked; // Simulated mutual match in demo
+        const matched = liked;
         notify(matched ? `Đã tương hợp (Demo) với ${r.nickname}!` : `Đã bỏ thích ${r.nickname}`, "info");
         return { ...r, liked, matched };
       }),
@@ -480,29 +755,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       serviceOrders: [
-        {
-          id: `so-${Date.now()}`,
-          serviceId,
-          title: svc.title,
-          customerName,
-          scheduledDate,
-          status: "REQUESTED",
-          amount: svc.priceFrom,
-        },
+        { id: `so-${Date.now()}`, serviceId, title: svc.title, customerName, scheduledDate, status: "REQUESTED", amount: svc.priceFrom },
         ...prev.serviceOrders,
       ],
-      ...addAudit(prev, "Đặt dịch vụ sinh hoạt", svc.title),
+      ...withAudit(prev, "Đặt dịch vụ sinh hoạt", svc.title),
     }));
     notify(`Đã gửi yêu cầu đặt dịch vụ: ${svc.title}`);
   };
 
   const confirmRoomAvailable = (roomId: string) => {
     const now = new Date().toISOString();
+    const rm = state.rooms.find((r) => r.id === roomId);
     setState((prev) => ({
       ...prev,
       rooms: prev.rooms.map((r) =>
         r.id === roomId
-          ? { ...r, status: r.status === "UNCONFIRMED" ? "AVAILABLE" : r.status, lastConfirmedAt: now, confirmationSource: "host_one_tap" }
+          ? {
+              ...r,
+              status: r.status === "UNCONFIRMED" ? "AVAILABLE" : r.status,
+              operationalStatus: r.operationalStatus === "INACTIVE" ? "INACTIVE" : r.operationalStatus || "ACTIVE",
+              lastConfirmedAt: now,
+              confirmationSource: "host_one_tap",
+            }
           : r
       ),
       listings: prev.listings.map((l) =>
@@ -510,58 +784,109 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ? { ...l, status: l.status === "UNCONFIRMED" ? "AVAILABLE" : l.status, lastConfirmedAt: now }
           : l
       ),
-      ...addAudit(prev, "Xác nhận còn phòng (1 chạm)", roomId),
+      ...withAudit(prev, "Xác nhận còn phòng (1 chạm)", rm?.code || roomId, { organizationId: rm?.organizationId, entityType: "room", entityId: roomId }),
     }));
+    emitSync("ROOM_AVAILABLE", rm?.organizationId, roomId);
     notify("Đã xác nhận tình trạng phòng mới nhất.");
   };
 
   const updateRoomStatus = (roomId: string, status: OccupancyStatus) => {
     const now = new Date().toISOString();
+    const rm = state.rooms.find((r) => r.id === roomId);
+    const operationalStatus = status === "MAINTENANCE" ? "MAINTENANCE" : status === "INACTIVE" ? "INACTIVE" : "ACTIVE";
+    const occupancyState = status === "OCCUPIED" ? "OCCUPIED" : status === "AVAILABLE_SOON" ? "MOVE_OUT_PENDING" : "VACANT";
     setState((prev) => ({
       ...prev,
-      rooms: prev.rooms.map((r) => (r.id === roomId ? { ...r, status, lastConfirmedAt: now } : r)),
-      listings: prev.listings.map((l) => (l.roomId === roomId ? { ...l, status, lastConfirmedAt: now } : l)),
-      ...addAudit(prev, `Đổi trạng thái phòng → ${status}`, roomId),
+      rooms: prev.rooms.map((r) =>
+        r.id === roomId
+          ? {
+              ...r,
+              status,
+              operationalStatus,
+              occupancyState,
+              lastConfirmedAt: now,
+              statusHistory: [
+                {
+                  id: `rsh-${Date.now()}`,
+                  timestamp: now,
+                  actor: currentAccount.name,
+                  field: "displayStatus",
+                  previousValue: r.status,
+                  newValue: status,
+                },
+                ...(r.statusHistory || []),
+              ],
+            }
+          : r
+      ),
+      listings: prev.listings.map((l) =>
+        l.roomId === roomId ? { ...l, status, lastConfirmedAt: now } : l
+      ),
+      ...withAudit(prev, `Đổi trạng thái phòng → ${status}`, rm?.code || roomId, {
+        organizationId: rm?.organizationId,
+        entityType: "room",
+        entityId: roomId,
+        previousValue: rm?.status,
+        newValue: status,
+      }),
     }));
+    emitSync("ROOM_UPDATED", rm?.organizationId, roomId);
     notify("Đã cập nhật trạng thái phòng.");
   };
 
   const updateRoomRent = (roomId: string, newRent: number) => {
+    if (!Number.isFinite(newRent) || newRent <= 0) {
+      notify("Giá thuê phải lớn hơn 0.", "error");
+      return;
+    }
     const today = new Date().toISOString().slice(0, 10);
+    const rm = state.rooms.find((r) => r.id === roomId);
     setState((prev) => ({
       ...prev,
-      rooms: prev.rooms.map((r) => (r.id === roomId ? { ...r, baseRent: newRent } : r)),
+      rooms: prev.rooms.map((r) => (r.id === roomId ? { ...r, baseRent: Math.round(newRent) } : r)),
       listings: prev.listings.map((l) =>
         l.roomId === roomId
-          ? { ...l, baseRent: newRent, priceHistory: [...l.priceHistory, { date: today, price: newRent }] }
+          ? { ...l, baseRent: Math.round(newRent), priceHistory: [...l.priceHistory, { date: today, price: Math.round(newRent) }] }
           : l
       ),
-      ...addAudit(prev, "Cập nhật giá thuê", `${roomId} → ${newRent.toLocaleString("vi-VN")} đ`),
+      ...withAudit(prev, "Cập nhật giá thuê", `${rm?.code || roomId} → ${newRent.toLocaleString("vi-VN")} đ`, {
+        organizationId: rm?.organizationId,
+        entityType: "room",
+        entityId: roomId,
+        previousValue: rm?.baseRent,
+        newValue: Math.round(newRent),
+      }),
     }));
+    emitSync("PRICE_CHANGED", rm?.organizationId, roomId);
     notify("Đã cập nhật giá thuê và đồng bộ Marketplace + lịch sử giá.");
   };
 
   const addRoom = (room: Omit<Room, "id" | "lastConfirmedAt" | "confirmationSource">) => {
+    const now = new Date().toISOString();
     const newRoom: Room = {
       ...room,
       id: `rm-${Date.now()}`,
-      lastConfirmedAt: new Date().toISOString(),
+      operationalStatus: room.operationalStatus || "ACTIVE",
+      occupancyState: room.occupancyState || "VACANT",
+      reservationStatus: room.reservationStatus || "NONE",
+      lastConfirmedAt: now,
       confirmationSource: "host_one_tap",
     };
     setState((prev) => ({
       ...prev,
       rooms: [newRoom, ...prev.rooms],
-      ...addAudit(prev, "Thêm phòng mới", room.code),
+      ...withAudit(prev, "Thêm phòng mới", room.code, { organizationId: room.organizationId, entityType: "room", entityId: newRoom.id }),
     }));
+    emitSync("ROOM_CREATED", room.organizationId, newRoom.id);
     notify(`Đã thêm phòng ${room.code}`);
   };
 
   const addTenant = (tenant: Omit<Tenant, "id">): Tenant => {
-    const newTenant: Tenant = { ...tenant, id: `ten-${Date.now()}` };
+    const newTenant: Tenant = { ...tenant, id: `ten-${Date.now()}`, linkStatus: tenant.accountId ? "LINKED" : "UNLINKED" };
     setState((prev) => ({
       ...prev,
       tenants: [newTenant, ...prev.tenants],
-      ...addAudit(prev, "Thêm khách thuê", tenant.fullName),
+      ...withAudit(prev, "Thêm khách thuê", tenant.fullName, { organizationId: tenant.organizationId, entityType: "tenant", entityId: newTenant.id }),
     }));
     notify(`Đã thêm hồ sơ khách thuê ${tenant.fullName}`);
     return newTenant;
@@ -575,149 +900,360 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     depositAmount: number;
     startDate: string;
     endDate: string;
+    mode?: "draft" | "confirmed";
   }) => {
-    // Prevent overlapping active contracts on the same room
-    const overlap = state.contracts.some(
-      (c) =>
-        c.roomId === input.roomId &&
-        ["ACTIVE", "EXPIRING_SOON"].includes(c.status) &&
-        !(input.endDate < c.startDate || input.startDate > c.endDate)
+    const room = state.rooms.find((r) => r.id === input.roomId);
+    const tenant = state.tenants.find((t) => t.id === input.tenantId);
+    const res = ContractService.createContract(
+      {
+        organizationId: input.organizationId,
+        room: room!,
+        tenant: tenant!,
+        monthlyRent: input.monthlyRent,
+        depositAmount: input.depositAmount,
+        startDate: input.startDate,
+        endDate: input.endDate,
+        mode: input.mode ?? "draft",
+      },
+      state.contracts,
+      state.reservations
     );
-    if (overlap) {
-      notify("Phòng này đã có hợp đồng hiệu lực trùng khoảng thời gian.", "error");
-      return { ok: false, error: "Trùng thời hạn hợp đồng trên cùng một phòng." };
+    if (!res.ok || !res.contract) {
+      notify(res.error || "Không thể tạo hợp đồng.", "error");
+      return { ok: false, error: res.error };
     }
-    const newContract: Contract = {
-      id: `ctr-${Date.now()}`,
-      code: `HD-2026-${String(state.contracts.length + 1).padStart(3, "0")}`,
+
+    const newContract = res.contract;
+    // CRITICAL V1.1 FIX: Deposit starts at receivedAmount = 0 until an actual RECEIPT transaction!
+    const pendingDeposit = DepositService.createPendingDeposit({
       organizationId: input.organizationId,
+      contractId: newContract.id,
       roomId: input.roomId,
       tenantId: input.tenantId,
-      monthlyRent: input.monthlyRent,
-      depositAmount: input.depositAmount,
-      startDate: input.startDate,
-      endDate: input.endDate,
-      paymentDay: 5,
-      status: "ACTIVE",
-      version: 1,
-      signatureType: "demo_simulated",
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
+      requiredAmount: input.depositAmount,
+    });
+
+    const isActiveNow = newContract.status === "ACTIVE";
     setState((prev) => ({
       ...prev,
       contracts: [newContract, ...prev.contracts],
-      rooms: prev.rooms.map((r) =>
-        r.id === input.roomId ? { ...r, status: "OCCUPIED", currentTenantId: input.tenantId, lastConfirmedAt: new Date().toISOString() } : r
-      ),
-      listings: prev.listings.map((l) =>
-        l.roomId === input.roomId ? { ...l, status: "OCCUPIED" } : l
-      ),
-      deposits: [
-        {
-          id: `dep-${Date.now()}`,
-          organizationId: input.organizationId,
-          roomId: input.roomId,
-          tenantId: input.tenantId,
-          requiredAmount: input.depositAmount,
-          receivedAmount: input.depositAmount,
-          refundedAmount: 0,
-          deductionAmount: 0,
-          status: "held",
-          receivedAt: input.startDate,
-        },
-        ...prev.deposits,
-      ],
-      ...addAudit(prev, "Tạo hợp đồng hiệu lực (tự chuyển OCCUPIED)", newContract.code),
+      deposits: [pendingDeposit, ...prev.deposits],
+      // Only mark room OCCUPIED if contract is ACTIVE right now (NOT for DRAFT or SCHEDULED future contracts!)
+      rooms: isActiveNow
+        ? prev.rooms.map((r) =>
+            r.id === input.roomId
+              ? { ...r, status: "OCCUPIED", occupancyState: "OCCUPIED", currentTenantId: input.tenantId, lastConfirmedAt: new Date().toISOString() }
+              : r
+          )
+        : prev.rooms,
+      listings: isActiveNow
+        ? prev.listings.map((l) => (l.roomId === input.roomId ? { ...l, status: "OCCUPIED" } : l))
+        : prev.listings,
+      ...withAudit(prev, `Tạo hợp đồng (${newContract.status})`, newContract.code, {
+        organizationId: input.organizationId,
+        entityType: "contract",
+        entityId: newContract.id,
+        newValue: { status: newContract.status, rent: newContract.monthlyRent, depositRequired: newContract.depositAmount, depositReceived: 0 },
+      }),
     }));
-    notify(`Đã tạo hợp đồng ${newContract.code} và chuyển phòng sang Đang thuê.`);
+    emitSync("CONTRACT_CREATED", input.organizationId, newContract.id);
+    notify(`Đã tạo HĐ ${newContract.code} (${newContract.status === "DRAFT" ? "Bản nháp" : newContract.status === "SCHEDULED" ? "Đã lên lịch tương lai" : "Đang hiệu lực"}) — Cọc chờ thu.`);
     return { ok: true };
+  };
+
+  const updateContractStatus = (contractId: string, status: AppStateData["contracts"][number]["status"]) => {
+    const ctr = state.contracts.find((c) => c.id === contractId);
+    if (!ctr) return;
+    setState((prev) => ({
+      ...prev,
+      contracts: prev.contracts.map((c) => (c.id === contractId ? { ...c, status } : c)),
+      rooms:
+        status === "ACTIVE"
+          ? prev.rooms.map((r) =>
+              r.id === ctr.roomId ? { ...r, status: "OCCUPIED", occupancyState: "OCCUPIED", currentTenantId: ctr.tenantId } : r
+            )
+          : prev.rooms,
+      listings:
+        status === "ACTIVE"
+          ? prev.listings.map((l) => (l.roomId === ctr.roomId ? { ...l, status: "OCCUPIED" } : l))
+          : prev.listings,
+      ...withAudit(prev, `Cập nhật trạng thái HĐ → ${status}`, ctr.code, {
+        organizationId: ctr.organizationId,
+        entityType: "contract",
+        entityId: ctr.id,
+        previousValue: ctr.status,
+        newValue: status,
+      }),
+    }));
+    emitSync(status === "ACTIVE" ? "CONTRACT_ACTIVATED" : "CONTRACT_SIGNED", ctr.organizationId, contractId);
+    notify(`Đã chuyển hợp đồng ${ctr.code} sang ${status}.`);
+  };
+
+  const performMoveIn = (input: {
+    contractId: string;
+    occupantsCount: number;
+    vehiclesCount: number;
+    startElecReading?: number;
+    startWaterReading?: number;
+    depositChecked: boolean;
+    assetsInventoryNote?: string;
+    keysHandedOver: boolean;
+  }) => {
+    const ctr = state.contracts.find((c) => c.id === input.contractId);
+    const rm = ctr ? state.rooms.find((r) => r.id === ctr.roomId) : undefined;
+    if (!ctr || !rm) return { ok: false, error: "Không tìm thấy hợp đồng hoặc phòng." };
+    const res = OccupancyService.performMoveIn({
+      ...input,
+      contract: ctr,
+      room: rm,
+      confirmedBy: currentAccount.name,
+    });
+    if (!res.ok || !res.occupancy || !res.updatedRoom || !res.updatedContract) {
+      notify(res.error || "Không thể hoàn tất nhận phòng.", "error");
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      occupancies: [res.occupancy!, ...(prev.occupancies || [])],
+      rooms: prev.rooms.map((r) => (r.id === rm.id ? res.updatedRoom! : r)),
+      listings: prev.listings.map((l) => (l.roomId === rm.id ? { ...l, status: "OCCUPIED" } : l)),
+      contracts: prev.contracts.map((c) => (c.id === ctr.id ? res.updatedContract! : c)),
+      ...withAudit(prev, "Xác nhận nhận phòng (Move-in)", `${rm.code} — ${ctr.code}`, {
+        organizationId: ctr.organizationId,
+        entityType: "occupancy",
+        entityId: res.occupancy!.id,
+      }),
+    }));
+    emitSync("TENANT_MOVED_IN", ctr.organizationId, res.occupancy.id);
+    notify(`Đã hoàn tất nhận phòng ${rm.code} và đồng bộ Marketplace.`);
+    return { ok: true };
+  };
+
+  const performMoveOut = (input: {
+    contractId: string;
+    endElecReading?: number;
+    endWaterReading?: number;
+    assetsChecked: boolean;
+    damageDeductionAmount?: number;
+    damageNote?: string;
+  }) => {
+    const ctr = state.contracts.find((c) => c.id === input.contractId);
+    const rm = ctr ? state.rooms.find((r) => r.id === ctr.roomId) : undefined;
+    if (!ctr || !rm) return { ok: false, error: "Không tìm thấy hợp đồng hoặc phòng." };
+    const occ = (state.occupancies || []).find((o) => o.contractId === ctr.id && o.status !== "COMPLETED") || {
+      id: `occ-temp-${ctr.id}`,
+      organizationId: ctr.organizationId,
+      buildingId: rm.buildingId,
+      roomId: rm.id,
+      contractId: ctr.id,
+      tenantId: ctr.tenantId,
+      moveInDate: ctr.startDate,
+      occupantsCount: 1,
+      vehiclesCount: 0,
+      status: "ACTIVE" as const,
+    };
+    const res = OccupancyService.performMoveOut(
+      { ...input, occupancy: occ, completedBy: currentAccount.name },
+      rm,
+      ctr
+    );
+    if (!res.ok || !res.updatedOccupancy || !res.updatedRoom || !res.updatedContract) {
+      notify(res.error || "Không thể hoàn tất trả phòng.", "error");
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      occupancies: (prev.occupancies || []).some((o) => o.id === occ.id)
+        ? (prev.occupancies || []).map((o) => (o.id === occ.id ? res.updatedOccupancy! : o))
+        : [res.updatedOccupancy!, ...(prev.occupancies || [])],
+      rooms: prev.rooms.map((r) => (r.id === rm.id ? res.updatedRoom! : r)),
+      listings: prev.listings.map((l) => (l.roomId === rm.id ? { ...l, status: "UNCONFIRMED" } : l)),
+      contracts: prev.contracts.map((c) => (c.id === ctr.id ? res.updatedContract! : c)),
+      ...withAudit(prev, "Hoàn tất trả phòng (Move-out)", `${rm.code} — ${ctr.code}`, {
+        organizationId: ctr.organizationId,
+        entityType: "occupancy",
+        entityId: occ.id,
+        reason: input.damageNote || "Thanh lý hợp đồng",
+      }),
+    }));
+    emitSync("TENANT_MOVED_OUT", ctr.organizationId, occ.id);
+    notify(`Đã trả phòng ${rm.code}. Vui lòng xử lý hoàn/khấu trừ cọc trong Sổ Tiền Cọc và xác nhận trước khi đăng lại.`);
+    return { ok: true };
+  };
+
+  const recordDepositTransaction = (
+    depositId: string,
+    input: { type: DepositTransactionType; amount: number; reason: string; referenceCode?: string }
+  ) => {
+    const dep = state.deposits.find((d) => d.id === depositId);
+    if (!dep) return { ok: false, error: "Không tìm thấy hồ sơ tiền cọc." };
+    if (!PermissionService.canPerformFinancialAction(currentAccount, dep.organizationId, "MANAGE_DEPOSIT", state.organizationMemberships)) {
+      notify("Bạn không có quyền thao tác sổ tiền cọc.", "error");
+      return { ok: false, error: "Không đủ quyền." };
+    }
+    const res = DepositService.applyTransaction(dep, {
+      ...input,
+      performedBy: currentAccount.name,
+    });
+    if (!res.ok || !res.record) {
+      notify(res.error || "Giao dịch cọc không hợp lệ.", "error");
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      deposits: prev.deposits.map((d) => (d.id === depositId ? res.record! : d)),
+      ...withAudit(prev, `Giao dịch cọc: ${input.type}`, `${depositId} (${input.amount.toLocaleString("vi-VN")} đ)`, {
+        organizationId: dep.organizationId,
+        entityType: "deposit",
+        entityId: depositId,
+        reason: input.reason,
+      }),
+    }));
+    emitSync(input.type === "REFUND" ? "DEPOSIT_REFUNDED" : "DEPOSIT_RECEIVED", dep.organizationId, depositId);
+    notify(`Đã ghi nhận giao dịch cọc (${input.type}): ${input.amount.toLocaleString("vi-VN")} đ.`);
+    return { ok: true };
+  };
+
+  const upsertPricingRule = (rule: Omit<PricingRule, "id" | "version"> & { id?: string }) => {
+    setState((prev) => {
+      const existing = rule.id ? (prev.pricingRules || []).find((r) => r.id === rule.id) : undefined;
+      const saved: PricingRule = existing
+        ? { ...existing, ...rule, id: existing.id, version: existing.version + 1 }
+        : { ...rule, id: `pr-${Date.now()}`, version: 1 };
+      const next = existing
+        ? (prev.pricingRules || []).map((r) => (r.id === existing.id ? saved : r))
+        : [saved, ...(prev.pricingRules || [])];
+      return {
+        ...prev,
+        pricingRules: next,
+        ...withAudit(prev, existing ? "Cập nhật biểu phí" : "Thêm biểu phí", saved.label, {
+          organizationId: saved.organizationId,
+          entityType: "pricing_rule",
+          entityId: saved.id,
+        }),
+      };
+    });
+    notify("Đã lưu quy tắc biểu phí.");
+  };
+
+  const togglePricingRuleStatus = (ruleId: string) => {
+    setState((prev) => ({
+      ...prev,
+      pricingRules: (prev.pricingRules || []).map((r) =>
+        r.id === ruleId ? { ...r, status: r.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" } : r
+      ),
+    }));
+    notify("Đã cập nhật trạng thái quy tắc phí.");
+  };
+
+  const copyPricingRulesToBuilding = (orgId: string, fromBuildingId: string | undefined, toBuildingId: string) => {
+    const source = (state.pricingRules || []).filter(
+      (r) => r.organizationId === orgId && (fromBuildingId ? r.buildingId === fromBuildingId : !r.buildingId) && r.status === "ACTIVE"
+    );
+    if (source.length === 0) {
+      notify("Không có quy tắc phí nguồn để sao chép.", "warning");
+      return;
+    }
+    const clones: PricingRule[] = source.map((s, idx) => ({
+      ...s,
+      id: `pr-copy-${Date.now()}-${idx}`,
+      buildingId: toBuildingId,
+      roomId: undefined,
+      contractId: undefined,
+      version: 1,
+    }));
+    setState((prev) => ({
+      ...prev,
+      pricingRules: [...clones, ...(prev.pricingRules || [])],
+      ...withAudit(prev, "Sao chép bảng phí sang tòa nhà", `${clones.length} quy tắc → ${toBuildingId}`, { organizationId: orgId }),
+    }));
+    notify(`Đã sao chép ${clones.length} quy tắc phí sang tòa nhà mới.`);
   };
 
   const recordMeterReading = (input: {
     roomId: string;
-    type: "electricity" | "water";
+    type: MeterType;
     previousReading: number;
     currentReading: number;
     unitPrice: number;
     period: string;
+    meterReplaced?: boolean;
+    replacementReason?: string;
   }) => {
-    if (input.currentReading < input.previousReading) {
-      notify("Cảnh báo: Chỉ số mới nhỏ hơn chỉ số cũ!", "error");
-      return { ok: false, error: "Chỉ số mới không được nhỏ hơn chỉ số cũ." };
-    }
     const rm = state.rooms.find((r) => r.id === input.roomId);
     if (!rm) return { ok: false, error: "Không tìm thấy phòng." };
-    const consumption = input.currentReading - input.previousReading;
-    const amount = Math.round(consumption * input.unitPrice);
-    const reading: MeterReading = {
-      id: `mtr-${Date.now()}`,
-      organizationId: rm.organizationId,
-      roomId: input.roomId,
-      period: input.period,
-      type: input.type,
-      previousReading: input.previousReading,
-      currentReading: input.currentReading,
-      consumption,
-      unitPrice: input.unitPrice,
-      amount,
-      recordedAt: new Date().toISOString().slice(0, 10),
-      status: "approved",
-    };
+    const res = UtilityService.createReading(
+      rm,
+      { ...input, recordedBy: currentAccount.name },
+      state.meterReadings
+    );
+    if (!res.ok || !res.reading) {
+      notify(res.error || "Chỉ số công tơ không hợp lệ.", "error");
+      return { ok: false, error: res.error };
+    }
     setState((prev) => ({
       ...prev,
-      meterReadings: [reading, ...prev.meterReadings],
-      ...addAudit(prev, `Ghi chỉ số ${input.type === "electricity" ? "điện" : "nước"}`, `${rm.code} (${consumption} đơn vị)`),
+      meterReadings: [res.reading!, ...prev.meterReadings],
+      ...withAudit(prev, `Ghi chỉ số ${input.type}`, `${rm.code} (${res.reading!.consumption} đơn vị)`, {
+        organizationId: rm.organizationId,
+        entityType: "meter_reading",
+        entityId: res.reading!.id,
+      }),
     }));
-    notify(`Đã ghi nhận ${consumption} ${input.type === "electricity" ? "kWh" : "m³"} (${amount.toLocaleString("vi-VN")} đ).`);
-    return { ok: true };
+    emitSync("METER_READING_CREATED", rm.organizationId, res.reading.id);
+    if (res.warning) {
+      notify(res.warning, "warning");
+    } else {
+      notify(`Đã ghi nhận ${res.reading.consumption} (${res.reading.amount.toLocaleString("vi-VN")} đ).`);
+    }
+    return { ok: true, warning: res.warning };
   };
 
   const generateMonthlyInvoices = (organizationId: string, period: string) => {
-    let createdCount = 0;
-    const newInvoices: Invoice[] = [];
-    const activeContracts = state.contracts.filter(
-      (c) => c.organizationId === organizationId && ["ACTIVE", "EXPIRING_SOON"].includes(c.status)
-    );
-    for (const ctr of activeContracts) {
-      const exists = state.invoices.some((inv) => inv.contractId === ctr.id && inv.period === period);
-      if (exists) continue;
-      const elec = state.meterReadings.find((m) => m.roomId === ctr.roomId && m.type === "electricity" && m.period === period);
-      const water = state.meterReadings.find((m) => m.roomId === ctr.roomId && m.type === "water" && m.period === period);
-      const items: Invoice["items"] = [
-        { label: "Tiền thuê phòng", amount: ctr.monthlyRent, category: "rent" },
-        { label: "Điện sinh hoạt", amount: elec?.amount ?? 0, category: "electricity" },
-        { label: "Nước sinh hoạt", amount: water?.amount ?? 100000, category: "water" },
-        { label: "Phí quản lý & rác", amount: 150000, category: "service" },
-      ];
-      const total = items.reduce((sum, i) => sum + i.amount, 0);
-      newInvoices.push({
-        id: `inv-${Date.now()}-${createdCount}`,
-        code: `PT-${period.replace("-", "")}-${String(state.invoices.length + createdCount + 1).padStart(3, "0")}`,
-        organizationId,
-        roomId: ctr.roomId,
-        tenantId: ctr.tenantId,
-        contractId: ctr.id,
-        period,
-        dueDate: `${period}-25`,
-        items,
-        totalAmount: total,
-        paidAmount: 0,
-        status: "ISSUED",
-        issuedAt: new Date().toISOString().slice(0, 10),
-      });
-      createdCount++;
-    }
-    if (createdCount === 0) {
+    const res = BillingService.generateBatchInvoices({
+      organizationId,
+      period,
+      contracts: state.contracts,
+      rooms: state.rooms,
+      tenants: state.tenants,
+      pricingRules: state.pricingRules || [],
+      meterReadings: state.meterReadings,
+      existingInvoices: state.invoices,
+    });
+    if (res.created.length === 0) {
       notify(`Tất cả hợp đồng kỳ ${period} đã có hóa đơn (chống trùng kỳ).`, "info");
       return 0;
     }
     setState((prev) => ({
       ...prev,
-      invoices: [...newInvoices, ...prev.invoices],
-      ...addAudit(prev, "Lập hóa đơn hàng loạt", `${createdCount} hóa đơn kỳ ${period}`),
+      invoices: [...res.created, ...prev.invoices],
+      ...withAudit(prev, "Lập hóa đơn hàng loạt", `${res.created.length} hóa đơn kỳ ${period}`, {
+        organizationId,
+        entityType: "invoice_batch",
+        entityId: period,
+      }),
     }));
-    notify(`Đã phát hành ${createdCount} hóa đơn mới cho kỳ ${period}.`);
-    return createdCount;
+    emitSync("INVOICE_ISSUED", organizationId);
+    notify(
+      `Đã tạo ${res.created.length} hóa đơn kỳ ${period}${
+        res.pendingDataCount > 0 ? ` (${res.pendingDataCount} hóa đơn thiếu chỉ số → PENDING_DATA)` : ""
+      }.`
+    );
+    return res.created.length;
+  };
+
+  const cancelInvoice = (invoiceId: string, reason: string) => {
+    const inv = state.invoices.find((i) => i.id === invoiceId);
+    if (!inv) return { ok: false, error: "Không tìm thấy hóa đơn." };
+    if (!reason.trim()) return { ok: false, error: "Bắt buộc nhập lý do hủy hóa đơn." };
+    if (inv.paidAmount > 0) return { ok: false, error: "Không thể hủy hóa đơn đã thu tiền. Hãy đảo giao dịch trước." };
+    setState((prev) => ({
+      ...prev,
+      invoices: prev.invoices.map((i) => (i.id === invoiceId ? { ...i, status: "CANCELLED", cancelReason: reason.trim() } : i)),
+      ...withAudit(prev, "Hủy hóa đơn", inv.code, { organizationId: inv.organizationId, entityType: "invoice", entityId: inv.id, reason }),
+    }));
+    notify(`Đã hủy hóa đơn ${inv.code}.`);
+    return { ok: true };
   };
 
   const recordInvoicePayment = (
@@ -727,36 +1263,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   ) => {
     const inv = state.invoices.find((i) => i.id === invoiceId);
     if (!inv) return { ok: false, error: "Không tìm thấy hóa đơn." };
-    const remaining = inv.totalAmount - inv.paidAmount;
-    if (remaining <= 0) {
-      notify("Hóa đơn này đã thanh toán đủ (chống ghi trùng).", "warning");
-      return { ok: false, error: "Đã thanh toán đủ." };
+    const res = PaymentService.recordPayment(inv, state.payments, {
+      amount,
+      method,
+      collectedBy: currentAccount.name,
+    });
+    if (!res.ok || !res.payment || !res.updatedInvoice) {
+      notify(res.error || "Không thể ghi nhận thanh toán.", "warning");
+      return { ok: false, error: res.error };
     }
-    const applied = Math.min(Math.max(1, Math.round(amount)), remaining);
-    const newPaid = inv.paidAmount + applied;
-    const newStatus: Invoice["status"] = newPaid >= inv.totalAmount ? "PAID" : "PARTIALLY_PAID";
     setState((prev) => ({
       ...prev,
-      invoices: prev.invoices.map((i) =>
-        i.id === invoiceId ? { ...i, paidAmount: newPaid, status: newStatus } : i
-      ),
-      payments: [
-        {
-          id: `pay-${Date.now()}`,
-          invoiceId,
-          organizationId: inv.organizationId,
-          amount: applied,
-          method,
-          paidAt: new Date().toISOString().slice(0, 10),
-          reference: `DEMO-${Date.now().toString().slice(-6)}`,
-          idempotencyKey: `idem-${invoiceId}-${newPaid}`,
-        },
-        ...prev.payments,
-      ],
-      ...addAudit(prev, "Ghi nhận thanh toán", `${inv.code}: +${applied.toLocaleString("vi-VN")} đ`),
+      invoices: prev.invoices.map((i) => (i.id === invoiceId ? res.updatedInvoice! : i)),
+      payments: [res.payment!, ...prev.payments],
+      ...withAudit(prev, "Ghi nhận thanh toán", `${inv.code}: +${res.payment!.amount.toLocaleString("vi-VN")} đ`, {
+        organizationId: inv.organizationId,
+        entityType: "payment",
+        entityId: res.payment!.id,
+      }),
     }));
-    notify(`Đã thu ${applied.toLocaleString("vi-VN")} đ (${newStatus === "PAID" ? "Đã thanh toán đủ" : "Thu một phần"}).`);
+    emitSync("PAYMENT_CONFIRMED", inv.organizationId, res.payment.id);
+    notify(`Đã thu ${res.payment.amount.toLocaleString("vi-VN")} đ (${res.updatedInvoice.status === "PAID" ? "Đã thanh toán đủ" : "Thu một phần"}).`);
     return { ok: true };
+  };
+
+  const reversePayment = (paymentId: string, reason: string) => {
+    const pay = state.payments.find((p) => p.id === paymentId);
+    const inv = pay ? state.invoices.find((i) => i.id === pay.invoiceId) : undefined;
+    if (!pay || !inv) return { ok: false, error: "Không tìm thấy giao dịch hoặc hóa đơn." };
+    const res = PaymentService.reversePayment(pay, inv, reason);
+    if (!res.ok || !res.updatedPayment || !res.updatedInvoice) {
+      notify(res.error || "Không thể đảo giao dịch.", "error");
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      payments: prev.payments.map((p) => (p.id === paymentId ? res.updatedPayment! : p)),
+      invoices: prev.invoices.map((i) => (i.id === inv.id ? res.updatedInvoice! : i)),
+      ...withAudit(prev, "Đảo giao dịch thanh toán", pay.reference, {
+        organizationId: pay.organizationId,
+        entityType: "payment",
+        entityId: pay.id,
+        reason,
+      }),
+    }));
+    emitSync("PAYMENT_REVERSED", pay.organizationId, pay.id);
+    notify(`Đã đảo giao dịch ${pay.reference} và cập nhật lại công nợ.`);
+    return { ok: true };
+  };
+
+  const addExpense = (input: Omit<ExpenseRecord, "id" | "createdBy">) => {
+    const exp: ExpenseRecord = { ...input, id: `exp-${Date.now()}`, createdBy: currentAccount.name };
+    setState((prev) => ({
+      ...prev,
+      expenses: [exp, ...(prev.expenses || [])],
+      ...withAudit(prev, "Ghi nhận chi phí vận hành", `${exp.description}: ${exp.amount.toLocaleString("vi-VN")} đ`, {
+        organizationId: exp.organizationId,
+        entityType: "expense",
+        entityId: exp.id,
+      }),
+    }));
+    notify("Đã ghi nhận khoản chi phí.");
   };
 
   const createMaintenanceTicket = (
@@ -773,19 +1340,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       maintenanceTickets: [ticket, ...prev.maintenanceTickets],
-      ...addAudit(prev, "Tạo yêu cầu bảo trì", `${ticket.code} - ${ticket.title}`),
+      ...withAudit(prev, "Tạo yêu cầu bảo trì", `${ticket.code} - ${ticket.title}`, {
+        organizationId: ticket.organizationId,
+        entityType: "maintenance",
+        entityId: ticket.id,
+      }),
     }));
+    emitSync("MAINTENANCE_CREATED", ticket.organizationId, ticket.id);
     notify(`Đã tạo phiếu bảo trì ${ticket.code}`);
   };
 
-  const updateMaintenanceStatus = (ticketId: string, status: MaintenanceStatus) => {
+  const updateMaintenanceStatus = (ticketId: string, status: MaintenanceStatus, actualCost?: number) => {
+    const tk = state.maintenanceTickets.find((t) => t.id === ticketId);
     setState((prev) => ({
       ...prev,
       maintenanceTickets: prev.maintenanceTickets.map((t) =>
-        t.id === ticketId ? { ...t, status } : t
+        t.id === ticketId
+          ? {
+              ...t,
+              status,
+              actualCost: actualCost !== undefined ? Math.max(0, Math.round(actualCost)) : t.actualCost,
+              resolvedAt: status === "RESOLVED" || status === "CLOSED" ? new Date().toISOString().slice(0, 10) : t.resolvedAt,
+            }
+          : t
       ),
-      ...addAudit(prev, `Cập nhật bảo trì → ${status}`, ticketId),
+      ...withAudit(prev, `Cập nhật bảo trì → ${status}`, tk?.code || ticketId, {
+        organizationId: tk?.organizationId,
+        entityType: "maintenance",
+        entityId: ticketId,
+      }),
     }));
+    if (status === "RESOLVED") emitSync("MAINTENANCE_RESOLVED", tk?.organizationId, ticketId);
     notify("Đã cập nhật tiến độ xử lý bảo trì.");
   };
 
@@ -830,7 +1415,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       activePlanByOrg: { ...prev.activePlanByOrg, [orgId]: planId },
-      ...addAudit(prev, "Đổi gói SaaS", `${orgId} → ${planId}`),
+      ...withAudit(prev, "Đổi gói SaaS", `${orgId} → ${planId}`, { organizationId: orgId }),
     }));
     notify("Đã cập nhật gói dịch vụ (dữ liệu hiện có được giữ nguyên).");
   };
@@ -839,7 +1424,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       brandConfig: { ...prev.brandConfig, ...partial },
-      ...addAudit(prev, "Cập nhật nhận diện thương hiệu", partial.brandName || "BrandConfig"),
+      ...withAudit(prev, "Cập nhật nhận diện thương hiệu", partial.brandName || "BrandConfig"),
     }));
     notify("Đã lưu cấu hình thương hiệu NESTRA.");
   };
@@ -848,7 +1433,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       featureFlags: { ...prev.featureFlags, [flag]: !prev.featureFlags[flag] },
-      ...addAudit(prev, "Bật/tắt Feature Flag", flag),
+      ...withAudit(prev, "Bật/tắt Feature Flag", flag),
     }));
     notify(`Đã cập nhật cờ tính năng ${flag}`, "info");
   };
@@ -875,7 +1460,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 : l
             )
           : prev.listings,
-        ...addAudit(prev, `Kiểm duyệt xác thực: ${decision}`, requestId),
+        ...withAudit(prev, `Kiểm duyệt xác thực: ${decision}`, requestId),
       };
     });
     notify(decision === "VERIFIED" ? "Đã phê duyệt xác thực tin đăng." : "Đã từ chối hồ sơ xác thực.");
@@ -887,6 +1472,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       abuseReports: prev.abuseReports.map((r) => (r.id === reportId ? { ...r, status: "RESOLVED" } : r)),
     }));
     notify("Đã đánh dấu xử lý xong báo cáo.");
+  };
+
+  const upsertMasterDataItem = (item: Omit<MasterDataItem, "id" | "createdAt" | "updatedAt"> & { id?: string }) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setState((prev) => {
+      const list = prev.masterDataItems || [];
+      const existing = item.id ? list.find((m) => m.id === item.id) : undefined;
+      if (!existing && list.some((m) => m.group === item.group && m.code.toUpperCase() === item.code.toUpperCase())) {
+        notify(`Mã ${item.code} đã tồn tại trong nhóm ${item.group}.`, "warning");
+        return prev;
+      }
+      const next: MasterDataItem[] = existing
+        ? list.map((m) => (m.id === existing.id ? { ...existing, ...item, updatedAt: today } : m))
+        : [{ ...item, id: `md-${Date.now()}`, createdAt: today, updatedAt: today }, ...list];
+      return {
+        ...prev,
+        masterDataItems: next,
+        ...withAudit(prev, existing ? "Cập nhật Master Data" : "Thêm Master Data", `${item.group}: ${item.code}`),
+      };
+    });
+    notify("Đã lưu danh mục Master Data.");
+  };
+
+  const toggleMasterDataStatus = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      masterDataItems: (prev.masterDataItems || []).map((m) =>
+        m.id === id ? { ...m, status: m.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" } : m
+      ),
+    }));
+    notify("Đã cập nhật trạng thái danh mục.");
   };
 
   const markAllNotificationsRead = () => {
@@ -902,6 +1518,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         state,
         currentAccount,
         switchAccount,
+        activeOrganization,
+        accessibleOrganizations,
+        switchOrganization,
         language,
         setLanguage,
         darkMode,
@@ -910,6 +1529,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         notify,
         dismissToast,
         resetDemoData,
+        exportDemoDataJson,
+        importDemoDataJson,
         toggleFavorite,
         toggleCompare,
         toggleTourPlan,
@@ -920,15 +1541,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         submitAbuseReport,
         toggleRoommateLike,
         createServiceOrder,
+        createOrganization,
+        inviteOrgMember,
+        removeOrgMember,
+        requestTenantLink,
+        resolveTenantLinkRequest,
         confirmRoomAvailable,
         updateRoomStatus,
         updateRoomRent,
         addRoom,
         addTenant,
         createContract,
+        updateContractStatus,
+        performMoveIn,
+        performMoveOut,
+        recordDepositTransaction,
+        upsertPricingRule,
+        togglePricingRuleStatus,
+        copyPricingRulesToBuilding,
         recordMeterReading,
         generateMonthlyInvoices,
+        cancelInvoice,
         recordInvoicePayment,
+        reversePayment,
+        addExpense,
         createMaintenanceTicket,
         updateMaintenanceStatus,
         updateLeadStage,
@@ -940,6 +1576,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleFeatureFlag,
         resolveVerification,
         resolveAbuseReport,
+        upsertMasterDataItem,
+        toggleMasterDataStatus,
         markAllNotificationsRead,
       }}
     >
