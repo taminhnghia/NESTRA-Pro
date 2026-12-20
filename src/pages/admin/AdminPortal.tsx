@@ -396,8 +396,8 @@ export function AdminPortal() {
                 <p className="font-mono font-bold mt-1">{IndexedDBRepository.estimateStorageUsageKB()} KB</p>
               </div>
               <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">
-                <p className="text-[#64748B]">Migration gần nhất</p>
-                <p className="font-mono font-bold mt-1">{state.lastMigratedAt ? formatRelativeTimeVi(state.lastMigratedAt) : "—"}</p>
+                <p className="text-[#64748B]">Revision / Lưu cuối</p>
+                <p className="font-mono font-bold mt-1">r{state.revision ?? 1} · {state.lastPersistedAt ? formatRelativeTimeVi(state.lastPersistedAt) : "—"}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-3">

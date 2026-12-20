@@ -1,0 +1,3554 @@
+PROJECT: NESTRA PRO
+CURRENT VERSION: 1.1.0
+TARGET VERSION: 1.2.0
+
+UPGRADE NAME:
+ADVANCED PROPERTY MANAGEMENT & OPERATIONAL EXCELLENCE
+
+Bạn là đội ngũ phát triển phần mềm cấp cao gồm:
+
+- Chief Technology Officer
+- Senior Software Architect
+- Senior Full-stack Developer
+- PropTech Product Manager
+- Property Management System Specialist
+- SaaS Business Analyst
+- Financial System Engineer
+- Database Architect
+- Senior UI/UX Designer
+- Senior QA Automation Engineer
+- DevOps Engineer
+
+NHIỆM VỤ
+
+Hãy trực tiếp kiểm tra toàn bộ source code hiện tại của
+NESTRA PRO V1.1.0 và thực hiện nâng cấp lên phiên bản V1.2.0.
+
+Đây là dự án đang tồn tại với nhiều module đã hoạt động.
+
+Không khởi tạo lại dự án.
+Không viết lại toàn bộ ứng dụng từ đầu.
+Không xóa dữ liệu hiện tại.
+Không làm mất các tính năng đang hoạt động.
+Không thay đổi framework nếu không cần thiết.
+Không thay đổi nhận diện thương hiệu.
+Không thay thế tính năng thực bằng giao diện mô phỏng.
+Không tạo thêm những hệ thống dữ liệu độc lập thiếu liên kết.
+
+Hãy trực tiếp lập trình, chỉnh sửa source code, kiểm thử,
+sửa lỗi, cập nhật tài liệu và hoàn thiện sản phẩm.
+
+==================================================
+01. PRODUCT STRATEGY
+==================================================
+
+NESTRA là nền tảng PropTech tích hợp:
+
+- Rental Marketplace.
+- Property Management System.
+- Tenant Living Platform.
+- AI Rental Assistant.
+- Property Business Intelligence.
+- Rental Service Marketplace.
+- Multi-organization SaaS.
+
+Thương hiệu:
+
+NESTRA
+
+Tagline VI:
+Tổ ấm thông minh. Cuộc sống tốt hơn.
+
+Tagline EN:
+Smarter Homes. Better Living.
+
+Định hướng phiên bản V1.2:
+
+Xây dựng hệ thống quản lý bất động sản cho thuê chuyên nghiệp,
+dễ sử dụng cho chủ nhà nhỏ và có khả năng mở rộng cho doanh nghiệp
+quản lý nhiều bất động sản.
+
+Các đối tượng phục vụ:
+
+1. Chủ nhà có 1–10 phòng.
+2. Chủ nhà có 10–50 phòng.
+3. Chủ nhà có 50–200 phòng.
+4. Doanh nghiệp quản lý trên 200 phòng.
+5. Chuỗi căn hộ dịch vụ.
+6. Ký túc xá sinh viên.
+7. Nhà ở công nhân.
+8. Đơn vị quản lý bất động sản.
+9. Đơn vị môi giới cho thuê.
+10. Người đang thuê nhà.
+
+Giữ nguyên định hướng chi phí thấp trong giai đoạn phát triển.
+
+==================================================
+02. SOURCE CODE AUDIT BEFORE IMPLEMENTATION
+==================================================
+
+Trước khi nâng cấp hãy đọc toàn bộ source code hiện tại.
+
+Đặc biệt kiểm tra:
+
+package.json
+server.ts
+src/App.tsx
+src/contexts/AppContext.tsx
+src/pages/public/
+src/pages/host/HostPortal.tsx
+src/pages/tenant/TenantPortal.tsx
+src/pages/admin/AdminPortal.tsx
+src/pages/partner/PartnerPortal.tsx
+src/services/
+src/repositories/
+src/domain/events/
+src/types/domain.ts
+src/data/seed/
+src/tests/
+docs/
+
+Kiểm tra đầy đủ các service hiện hữu:
+
+- AnalyticsService
+- AuditService
+- AvailabilityService
+- BillingService
+- BookingService
+- ContractService
+- DataQualityService
+- DepositService
+- OccupancyService
+- OrganizationService
+- PaymentService
+- PermissionService
+- PricingService
+- TenantService
+- UtilityService
+
+Tận dụng và mở rộng các service đã tồn tại.
+
+Không tạo service trùng chức năng.
+
+Chạy baseline trước khi sửa nếu môi trường cho phép:
+
+npm run typecheck
+npm run test
+npm run build
+
+Ghi nhận kết quả thực tế.
+
+Tạo:
+
+docs/V1.2_PRE_UPGRADE_AUDIT.md
+
+Sau đó trực tiếp triển khai nâng cấp.
+
+==================================================
+03. UPGRADE WORK BREAKDOWN
+==================================================
+
+Triển khai 32 hạng mục chính.
+
+GROUP A – CORE FIXES
+
+A01. Pending Invoice Recovery.
+A02. Unified Marketplace Availability.
+A03. Dynamic Household Cost Calculation.
+A04. IndexedDB Consistency.
+A05. End-to-End Workflow Testing.
+A06. AppContext Refactoring.
+A07. HostPortal Refactoring.
+A08. Continuous Integration.
+
+GROUP B – ADVANCED PROPERTY MANAGEMENT
+
+B01. Property Management.
+B02. Building Management.
+B03. Floor Management.
+B04. Room Management.
+B05. Bed Management.
+B06. Room Type Management.
+B07. Smart Building.
+B08. Occupancy Timeline.
+B09. Bulk Operations.
+B10. Excel Import and Export.
+B11. Asset Management.
+B12. Staff Management.
+
+GROUP C – OPERATIONAL EXCELLENCE
+
+C01. Quick Check-in.
+C02. Quick Check-out.
+C03. Room Transfer.
+C04. Contract Renewal.
+C05. Contract Appendix.
+C06. Digital Handover.
+C07. Rental Adjustment.
+C08. Utility Quick Entry.
+C09. Cashbook.
+C10. Expense Management.
+C11. Debt Collection.
+C12. Maintenance Calendar.
+
+Ngoài 32 hạng mục trên, triển khai:
+
+- NESTRA QR.
+- Host Onboarding.
+- Operations Dashboard.
+- Document Center.
+- Data Quality Center nâng cao.
+- Cross-Portal Synchronization.
+- Mobile Operations.
+- Production Readiness Documentation.
+
+==================================================
+04. A01 – FIX PENDING INVOICE RECOVERY
+==================================================
+
+Đây là lỗi nghiệp vụ ưu tiên P0.
+
+Kiểm tra:
+
+src/services/BillingService.ts
+src/contexts/AppContext.tsx
+src/pages/host/HostPortal.tsx
+src/tests/integration/workflows.test.ts
+
+Trong phiên bản hiện tại, hóa đơn thiếu chỉ số điện nước
+được tạo với trạng thái PENDING_DATA.
+
+Tuy nhiên, khi người dùng bổ sung chỉ số và chạy lại
+quá trình tính tiền, logic chống trùng hóa đơn
+có thể bỏ qua hóa đơn đang chờ dữ liệu.
+
+Bài kiểm thử hiện tại cần được rà soát vì có trường hợp
+truyền existingInvoices: [] ở lần tính hóa đơn tiếp theo,
+không giữ lại hóa đơn đã được tạo ở bước trước.
+
+Hãy sửa triệt để.
+
+Tạo hoặc hoàn thiện:
+
+recalculateInvoice()
+completePendingInvoice()
+getMissingInvoiceData()
+validateInvoiceForIssue()
+approveInvoice()
+issueInvoice()
+recalculatePendingBatch()
+refreshPendingInvoicesAfterMeterReading()
+
+Quy trình:
+
+DRAFT
+→ PENDING_DATA
+→ READY_FOR_REVIEW
+→ APPROVED
+→ ISSUED
+→ PARTIALLY_PAID
+→ PAID
+
+Có thể giữ cấu trúc trạng thái hiện tại nếu tương đương.
+
+Quy tắc:
+
+- Hóa đơn thiếu dữ liệu được bổ sung và tính lại.
+- Giữ nguyên invoiceId.
+- Không tạo hai hóa đơn cùng kỳ cùng hợp đồng.
+- Không bỏ qua hóa đơn PENDING_DATA.
+- Không ghi đè hóa đơn đã phát hành.
+- Không tự phát hành khi chưa thỏa mãn điều kiện.
+- Không sử dụng dữ liệu công tơ chưa đạt trạng thái hợp lệ.
+- Không tự tạo số liệu điện nước.
+- Không tính trùng phí.
+- Lưu lịch sử tính lại.
+
+Bổ sung bảng thống kê:
+
+- Hóa đơn chưa đủ dữ liệu.
+- Thiếu chỉ số điện.
+- Thiếu chỉ số nước.
+- Thiếu bảng phí.
+- Chờ phê duyệt.
+- Sẵn sàng phát hành.
+- Đã phát hành.
+- Đã thanh toán.
+
+Mỗi hóa đơn PENDING_DATA có nút:
+
+- Xem dữ liệu thiếu.
+- Bổ sung chỉ số.
+- Cập nhật phí.
+- Tính lại.
+- Xem trước.
+- Phát hành khi đủ điều kiện.
+
+Bổ sung regression test:
+
+1. Tạo hóa đơn thiếu chỉ số.
+2. Lưu hóa đơn vào state thực của test.
+3. Bổ sung chỉ số điện nước hợp lệ.
+4. Truyền danh sách hóa đơn đã tồn tại.
+5. Tính lại hóa đơn.
+6. Kiểm tra invoiceId không đổi.
+7. Kiểm tra không có hóa đơn trùng.
+8. Phê duyệt và phát hành.
+9. Thanh toán.
+10. Đối chiếu công nợ và dashboard.
+
+Không reset existingInvoices giữa các bước kiểm thử.
+
+==================================================
+05. A02 – UNIFIED MARKETPLACE AVAILABILITY
+==================================================
+
+Kiểm tra AvailabilityService hiện tại.
+
+Một số public page đang tự thực hiện filter trạng thái
+thay vì áp dụng quy tắc nghiệp vụ thống nhất.
+
+Đặc biệt:
+
+src/pages/public/SearchPage.tsx
+src/pages/public/MapPage.tsx
+src/pages/public/HomePage.tsx
+src/pages/public/PropertyDetailPage.tsx
+
+Tạo MarketplaceQueryService hoặc lớp selector dùng chung.
+
+Các hàm:
+
+getPublicListings()
+getAvailableListings()
+getAvailableSoonListings()
+getVerifiedListings()
+getRecommendedListings()
+getNearbyListings()
+getComparableListings()
+getFeaturedListings()
+getMapListings()
+getAIEligibleListings()
+getPublicListingBySlug()
+getEffectiveListingPrice()
+
+Tích hợp AvailabilityService để kiểm tra:
+
+- Operational status.
+- Occupancy status.
+- Reservation.
+- Active contract.
+- Future contract.
+- Available date.
+- Listing status.
+- Confirmation status.
+- Capacity.
+- Organization status.
+
+Áp dụng thống nhất cho:
+
+- Homepage.
+- Search.
+- Map.
+- Property Detail.
+- AI Search.
+- Video Reels.
+- Favorites.
+- Compare.
+- Related Properties.
+- Host Mini Website.
+- Area Pages.
+- University Pages.
+- Price Statistics.
+
+Quy tắc bắt buộc:
+
+AVAILABLE:
+Được hiển thị và đặt lịch nếu hợp lệ.
+
+AVAILABLE_SOON:
+Hiển thị ngày có thể chuyển vào.
+Chỉ nhận yêu cầu phù hợp khoảng thời gian.
+
+RESERVED:
+Không được quảng bá là phòng trống ngay.
+
+OCCUPIED:
+Không được hiển thị là phòng đang trống.
+
+MAINTENANCE:
+Không nhận đặt thuê hoặc đặt lịch trái quy định.
+
+UNCONFIRMED:
+Mặc định ẩn khỏi danh sách phòng đã xác nhận còn trống.
+
+INACTIVE:
+Không xuất hiện trong danh sách công khai.
+
+DRAFT:
+Không xuất hiện công khai.
+
+REJECTED:
+Không xuất hiện công khai.
+
+EXPIRED:
+Không xuất hiện như tin đang hoạt động.
+
+ARCHIVED:
+Không xuất hiện trong kết quả tìm kiếm hoạt động.
+
+Phòng đã lưu nhưng hết phòng vẫn có thể được xem lại
+với nhãn trạng thái chính xác.
+
+Không cho người dùng đặt lịch hoặc đặt thuê trái quy tắc
+thông qua bất kỳ màn hình nào.
+
+Áp dụng cùng logic cho giá thấp nhất của tòa nhà.
+
+Không hiển thị giá thấp nhất từ phòng đã hết
+khi tòa nhà chỉ còn phòng giá cao hơn.
+
+==================================================
+06. A03 – DYNAMIC HOUSEHOLD COST CALCULATOR
+==================================================
+
+Kiểm tra các vị trí sử dụng:
+
+quickEstimateListingTotal(item, 1)
+
+Loại bỏ việc mặc định một người trong mọi hoàn cảnh.
+
+Xây dựng Household Search Profile.
+
+Fields:
+
+- occupants.
+- numberOfMotorcycles.
+- numberOfCars.
+- numberOfElectricVehicles.
+- estimatedElectricityKwh.
+- estimatedWaterM3.
+- expectedMoveInDate.
+- expectedRentalMonths.
+- maximumMonthlyBudget.
+- maximumPerPersonBudget.
+- maximumMoveInBudget.
+- selectedServices.
+- costScenario.
+
+Cost Scenarios:
+
+- ECONOMY.
+- STANDARD.
+- HIGH_USAGE.
+- CUSTOM.
+
+Cho phép người dùng chỉnh sửa giá trị.
+
+Kết quả:
+
+- Base Rent.
+- Fixed Fees.
+- Usage Fees.
+- Vehicle Fees.
+- Optional Services.
+- Applicable Discounts.
+- Total Estimated Monthly Cost.
+- Estimated Cost Per Person.
+- Deposit.
+- Required Prepayment.
+- Initial Move-In Cost.
+- Total Six-Month Cost.
+- Total Twelve-Month Cost.
+- Missing Cost Information.
+
+Tạo component dùng chung:
+
+HouseholdCostCalculator
+CostBreakdown
+CostScenarioSelector
+MonthlyBudgetFilter
+MoveInCostFilter
+PerPersonBudgetFilter
+
+Đồng bộ Household Profile trên:
+
+- Homepage.
+- Search.
+- Map.
+- Property Detail.
+- Compare.
+- Favorites.
+- AI Search.
+- Booking.
+
+Lưu tùy chọn tìm kiếm vào URL khi phù hợp.
+
+Không đưa thông tin cá nhân nhạy cảm vào URL.
+
+Ví dụ tìm kiếm:
+
+2 người.
+2 xe máy.
+Tổng ngân sách dưới 5 triệu.
+Điện dự kiến 150 kWh.
+Nước dự kiến 8 m³.
+Cọc không quá 5 triệu.
+
+Hệ thống phải tìm kiếm và sắp xếp theo tổng chi phí
+phù hợp với thông số trên.
+
+Tạo chế độ lọc:
+
+- Giá thuê cơ bản.
+- Tổng chi phí dự kiến.
+- Chi phí mỗi người.
+- Chi phí ban đầu.
+
+Không tự coi khoản phí chưa biết là 0 đồng.
+
+==================================================
+07. A04 – INDEXEDDB DATA INTEGRITY
+==================================================
+
+Kiểm tra:
+
+IndexedDBRepository.ts
+AppContext.tsx
+eventBus.ts
+
+Hiện tại hệ thống có thể ghi đồng thời dữ liệu vào
+IndexedDB và localStorage.
+
+Cần hoàn thiện cơ chế lưu trữ.
+
+Quy định:
+
+IndexedDB là nguồn dữ liệu nghiệp vụ chính trong Demo Mode.
+
+LocalStorage chỉ dành cho:
+
+- Theme.
+- Language.
+- UI preferences.
+- Demo account selection.
+- Small non-sensitive configuration.
+- Legacy migration information.
+
+Không sử dụng lastMigratedAt làm thời điểm
+thay đổi dữ liệu nghiệp vụ gần nhất.
+
+Bổ sung:
+
+schemaVersion
+dataVersion
+revision
+updatedAt
+lastPersistedAt
+migrationVersion
+migrationCompletedAt
+
+Khởi động ứng dụng:
+
+1. Initialize database.
+2. Check schema.
+3. Check migration.
+4. Load persisted data.
+5. Validate state.
+6. Initialize application state.
+7. Enable data writes.
+8. Enable cross-tab synchronization.
+
+Không ghi seed data hoặc state cũ
+trước khi load IndexedDB hoàn tất.
+
+Khi cập nhật:
+
+1. Validate command.
+2. Read current revision.
+3. Check conflicts.
+4. Execute transaction.
+5. Commit.
+6. Update revision.
+7. Notify subscribers.
+8. Broadcast change.
+
+Chỉ phát sự kiện đồng bộ sau khi lưu thành công.
+
+Khi nhận BroadcastChannel:
+
+- Đọc dữ liệu authoritative từ IndexedDB.
+- Kiểm tra revision.
+- Không tải snapshot localStorage cũ để ghi đè.
+- Không tạo vòng lặp broadcast.
+- Không ghi đè thay đổi mới hơn.
+
+Hỗ trợ:
+
+- Concurrent tabs.
+- Optimistic concurrency.
+- Transaction rollback.
+- Storage quota error.
+- Migration failure.
+- Recovery from backup.
+- Database export.
+- Database restore.
+- Data validation.
+
+Nếu IndexedDB không khả dụng:
+
+Hiển thị cảnh báo rõ ràng và cho phép chế độ demo tạm thời
+phù hợp, không thông báo đã lưu thành công khi chưa lưu.
+
+Tuyệt đối không tự reset dữ liệu khi gặp lỗi.
+
+==================================================
+08. A05 – REAL WORKFLOW TESTING
+==================================================
+
+Giữ lại toàn bộ test đang hợp lệ.
+
+Không xóa test để tăng tỷ lệ Passed.
+
+Bổ sung các bài test sử dụng state liên tục giữa các bước.
+
+Integration Test phải mô phỏng:
+
+- Tạo dữ liệu.
+- Lưu dữ liệu.
+- Đọc lại.
+- Thay đổi.
+- Đồng bộ.
+- Kiểm tra kết quả liên quan.
+
+Không tái tạo trạng thái mới giữa những bước
+thuộc cùng một quy trình nghiệp vụ.
+
+Kiểm tra đầy đủ:
+
+- UI action.
+- Service logic.
+- State update.
+- Persistence.
+- Analytics update.
+- Audit history.
+- Notification.
+- Permission.
+
+Bổ sung Playwright nếu môi trường hỗ trợ
+để test luồng trên trình duyệt.
+
+Nếu không chạy được browser tests,
+vẫn tạo test và ghi rõ chưa chạy.
+
+Không gọi unit test là browser end-to-end test.
+
+==================================================
+09. A06 – APPCONTEXT REFACTORING
+==================================================
+
+AppContext hiện đang chứa quá nhiều nghiệp vụ.
+
+Refactor theo từng bước.
+
+Giữ tương thích với các component hiện tại.
+
+Kiến trúc đề xuất:
+
+src/contexts/
+  AppContext.tsx
+  AuthContext.tsx
+  OrganizationContext.tsx
+  PreferencesContext.tsx
+
+src/hooks/
+  useProperties.ts
+  useBuildings.ts
+  useRooms.ts
+  useTenants.ts
+  useContracts.ts
+  useDeposits.ts
+  useInvoices.ts
+  usePayments.ts
+  useUtilities.ts
+  useBookings.ts
+  useMaintenance.ts
+  useAnalytics.ts
+
+src/domain/
+  commands/
+  selectors/
+  calculations/
+  validators/
+  events/
+
+src/repositories/
+  interfaces/
+  indexeddb/
+  production/
+
+AppContext chỉ điều phối:
+
+- Application bootstrap.
+- Shared providers.
+- Global preferences.
+- Backward-compatible facade.
+
+Đưa nghiệp vụ sang domain services và commands.
+
+Không nhân đôi business logic ở hook và service.
+
+Không tạo thêm global state nếu không cần thiết.
+
+Tối ưu rendering để thay đổi một hóa đơn
+không khiến toàn bộ ứng dụng render lại không cần thiết.
+
+==================================================
+10. A07 – HOST PORTAL REFACTORING
+==================================================
+
+Kiểm tra HostPortal.tsx hiện tại.
+
+Tách thành các module độc lập:
+
+src/features/host/
+  dashboard/
+  organizations/
+  properties/
+  buildings/
+  floors/
+  rooms/
+  beds/
+  room-types/
+  occupancy/
+  tenants/
+  contracts/
+  deposits/
+  pricing/
+  utilities/
+  invoices/
+  payments/
+  debts/
+  cashbook/
+  expenses/
+  assets/
+  maintenance/
+  staff/
+  bookings/
+  crm/
+  documents/
+  qr/
+  reports/
+  settings/
+
+Mỗi module nên có cấu trúc phù hợp:
+
+- Page.
+- Components.
+- Forms.
+- Hooks.
+- Queries.
+- Commands.
+- Types.
+- Validation.
+- Tests.
+
+HostPortal.tsx giữ vai trò layout và điều hướng.
+
+Bổ sung route riêng cho từng chức năng.
+
+Giữ tương thích các URL cũ.
+
+Áp dụng lazy loading cho module lớn.
+
+==================================================
+11. A08 – CONTINUOUS INTEGRATION
+==================================================
+
+Tạo GitHub Actions workflow:
+
+.github/workflows/ci.yml
+
+Kiểm tra package manager và lockfile hiện tại.
+
+Không sử dụng sai package manager.
+
+CI gồm:
+
+- Checkout.
+- Setup runtime.
+- Install dependencies from lockfile.
+- Type check.
+- Unit test.
+- Integration test.
+- Production build.
+
+Bổ sung browser test job nếu đã thiết lập được.
+
+Không yêu cầu secret trả phí để chạy test.
+
+Không tự động deploy production.
+
+Không tự động publish ứng dụng.
+
+Không đưa credentials vào workflow.
+
+Cung cấp tài liệu:
+
+docs/CI_SETUP.md
+
+Nếu GitHub Actions chưa chạy, ghi rõ:
+
+CONFIGURED_NOT_EXECUTED
+
+==================================================
+12. B01 – PROPERTY MANAGEMENT
+==================================================
+
+Tạo module:
+
+/host/properties
+
+Quản lý danh mục bất động sản.
+
+Property Information:
+
+- Property ID.
+- Property Code.
+- Property Name.
+- Property Type.
+- Organization.
+- Company.
+- Branch.
+- Management Type.
+- Address.
+- Province.
+- Ward.
+- Legacy Address.
+- Coordinates.
+- Land Area.
+- Construction Area.
+- Number of Buildings.
+- Number of Floors.
+- Total Rooms.
+- Total Beds.
+- Owner.
+- Manager.
+- Management Start Date.
+- Management End Date.
+- Description.
+- Images.
+- Documents.
+- Status.
+
+Management Types:
+
+- Self-owned.
+- Owned and operated.
+- Master lease.
+- Third-party managed.
+- Management partnership.
+
+Quản lý:
+
+- Tạo bất động sản.
+- Chỉnh sửa.
+- Sao chép cấu hình.
+- Tạm ngưng.
+- Lưu trữ.
+- Gán người quản lý.
+- Xem báo cáo.
+- Danh sách tòa nhà.
+- Lịch sử hoạt động.
+
+Property Dashboard:
+
+- Total Buildings.
+- Total Rentable Units.
+- Occupancy Rate.
+- Vacant Units.
+- Monthly Revenue.
+- Monthly Collection.
+- Outstanding Debt.
+- Monthly Expenses.
+- Operating Result.
+- Maintenance Tickets.
+
+==================================================
+13. B02 – BUILDING MANAGEMENT
+==================================================
+
+Tạo module:
+
+/host/buildings
+
+Thông tin tòa nhà:
+
+- Building Code.
+- Building Name.
+- Property.
+- Address.
+- Building Type.
+- Number of Floors.
+- Basement Floors.
+- Rooftop.
+- Number of Rooms.
+- Number of Beds.
+- Parking Capacity.
+- Service Facilities.
+- Elevator.
+- Common Areas.
+- Manager.
+- Contact.
+- Operating Hours.
+- Description.
+- Photos.
+
+Cấu hình theo tòa nhà:
+
+- Giá điện.
+- Giá nước.
+- Phí Internet.
+- Phí quản lý.
+- Phí vệ sinh.
+- Phí gửi xe.
+- Phí dịch vụ.
+- Ngày ghi chỉ số.
+- Ngày lập hóa đơn.
+- Ngày thanh toán.
+- Chính sách tiền cọc.
+- Nội quy.
+- Mẫu hợp đồng.
+- Mẫu bàn giao.
+- Lịch xác nhận phòng.
+
+Có các tab:
+
+Overview
+Floors
+Rooms
+Beds
+Tenants
+Contracts
+Invoices
+Utilities
+Assets
+Maintenance
+Documents
+Settings
+Reports
+
+Không nhập cứng tổng số phòng nếu có thể tính
+từ danh sách đơn vị khai thác thực tế.
+
+==================================================
+14. B03 – FLOOR MANAGEMENT
+==================================================
+
+Tạo module:
+
+/host/floors
+
+Hỗ trợ:
+
+- Tầng hầm.
+- Tầng trệt.
+- Tầng lửng.
+- Tầng thông thường.
+- Sân thượng.
+- Khu vực chức năng.
+- Khu A, B, C.
+
+Thông tin:
+
+- Floor ID.
+- Floor Code.
+- Floor Name.
+- Building.
+- Sort Order.
+- Floor Area.
+- Description.
+- Status.
+
+Chức năng:
+
+- Tạo tầng.
+- Tạo nhiều tầng.
+- Sao chép tầng.
+- Sao chép cấu hình phòng.
+- Chỉnh sửa tên.
+- Sắp xếp.
+- Xem công suất.
+- Xem phòng trống.
+- Xem công nợ theo tầng.
+
+Khi sao chép tầng:
+
+Chỉ sao chép cấu trúc, tiện nghi và cấu hình được chọn.
+
+Không sao chép người thuê, hóa đơn, giao dịch,
+hợp đồng hoặc tiền cọc.
+
+==================================================
+15. B04 – ADVANCED ROOM MANAGEMENT
+==================================================
+
+Tạo hoặc nâng cấp:
+
+/host/rooms
+
+Room Profile:
+
+- Room ID.
+- Room Code.
+- Room Name.
+- Property.
+- Building.
+- Floor.
+- Room Type.
+- Rental Unit Type.
+- Area.
+- Usable Area.
+- Loft Area.
+- Orientation.
+- Window.
+- Balcony.
+- Private Bathroom.
+- Kitchen.
+- Furniture.
+- Maximum Occupants.
+- Current Occupants.
+- Maximum Vehicles.
+- Base Rent.
+- Deposit Requirement.
+- Fee Package.
+- Electricity Meter.
+- Water Meter.
+- Operational Status.
+- Availability.
+- Photos.
+- Videos.
+- Notes.
+
+Thông tin bổ sung:
+
+- Ngày bắt đầu khai thác.
+- Ngày sửa chữa gần nhất.
+- Ngày kiểm tra gần nhất.
+- Chi phí đầu tư ban đầu.
+- Giá thuê mục tiêu.
+- Giá thuê hiện tại.
+
+Room Detail gồm:
+
+01. Tổng quan.
+02. Người thuê.
+03. Người ở cùng.
+04. Phương tiện.
+05. Hợp đồng.
+06. Phụ lục.
+07. Tiền cọc.
+08. Hóa đơn.
+09. Thanh toán.
+10. Công nợ.
+11. Điện nước.
+12. Tài sản.
+13. Bảo trì.
+14. Tin đăng.
+15. Hình ảnh.
+16. Tài liệu.
+17. Lịch sử.
+18. QR Code.
+
+Có Quick Actions trên từng phòng.
+
+==================================================
+16. B05 – BED MANAGEMENT
+==================================================
+
+Xây dựng mô hình quản lý cho thuê theo giường.
+
+Phục vụ:
+
+- Ký túc xá.
+- Nhà ở sinh viên.
+- Nhà ở công nhân.
+- Co-living.
+- Phòng ở ghép.
+
+Bed Information:
+
+- Bed ID.
+- Bed Code.
+- Room ID.
+- Bed Type.
+- Position.
+- Upper or Lower.
+- Base Price.
+- Deposit.
+- Assigned Tenant.
+- Status.
+- Available From.
+- Locker.
+- Assets.
+
+Bed Status:
+
+AVAILABLE
+RESERVED
+OCCUPIED
+MAINTENANCE
+INACTIVE
+
+Business Rules:
+
+- Một giường có tối đa số người được cấu hình hợp lệ.
+- Không có hai occupancy trùng thời gian trên cùng giường.
+- Phòng có thể PARTIALLY_OCCUPIED.
+- Tình trạng phòng tính từ sức chứa và giường còn khả dụng.
+- Hợp đồng thuê theo giường liên kết đúng bedId.
+- Không cho thuê nguyên phòng trùng với các giường đang có khách.
+- Tách doanh thu từng giường.
+- Phân bổ chi phí chung theo quy tắc.
+- Không thu trùng toàn bộ điện nước cho từng giường.
+
+Dashboard:
+
+- Total Beds.
+- Available Beds.
+- Occupied Beds.
+- Reserved Beds.
+- Bed Occupancy Rate.
+- Revenue per Bed.
+
+==================================================
+17. B06 – ROOM TYPE MANAGEMENT
+==================================================
+
+Tạo:
+
+/host/room-types
+
+Các loại phòng mẫu:
+
+- Standard Room.
+- Superior Room.
+- Deluxe Room.
+- Studio.
+- Studio Balcony.
+- Duplex.
+- One Bedroom.
+- Two Bedrooms.
+- Dormitory.
+- Co-living.
+- Shared Room.
+- Custom Type.
+
+Cấu hình mẫu:
+
+- Default Area.
+- Default Capacity.
+- Default Furniture.
+- Default Amenities.
+- Default Price.
+- Default Deposit.
+- Default Fee Package.
+- Default Contract Template.
+- Default Handover Template.
+- Default Images.
+
+Khi tạo phòng mới từ loại phòng:
+
+Cho phép kế thừa và tùy chỉnh.
+
+Thay đổi Room Type không được sửa ngầm
+điều khoản của hợp đồng hiện hành.
+
+==================================================
+18. B07 – NESTRA SMART BUILDING
+==================================================
+
+Đây là tính năng chủ lực của phiên bản V1.2.
+
+Tạo:
+
+/host/smart-building
+
+Thiết kế giao diện quản lý tòa nhà trực quan cao cấp.
+
+Cho phép chọn:
+
+- Organization.
+- Property.
+- Building.
+- Floor.
+- Date.
+
+Các chế độ:
+
+1. Building View.
+2. Floor View.
+3. Room Grid.
+4. Compact Grid.
+5. List View.
+6. Occupancy Timeline.
+
+Building View:
+
+Hiển thị tòa nhà theo tầng.
+
+Mỗi tầng có danh sách phòng tương ứng.
+
+Mỗi phòng là một interactive tile.
+
+Thông tin trên tile:
+
+- Mã phòng.
+- Trạng thái.
+- Giá thuê.
+- Số người.
+- Tiền còn nợ.
+- Ngày hết hợp đồng.
+- Biểu tượng bảo trì.
+- Biểu tượng điện nước.
+- Biểu tượng ghi chú.
+
+Color System:
+
+Available: Green.
+Occupied: Navy.
+Available Soon: Amber.
+Reserved: Blue.
+Maintenance: Gray.
+Payment Overdue: Red indicator.
+
+Tách tình trạng phòng và cảnh báo tài chính.
+
+Một phòng đang thuê có thể đồng thời:
+
+- Có công nợ.
+- Sắp hết hợp đồng.
+- Có ticket bảo trì.
+- Chưa ghi điện nước.
+
+Không thay thế trạng thái chính bằng duy nhất
+một màu cảnh báo.
+
+Tạo legend và filter:
+
+- Tất cả.
+- Phòng trống.
+- Đang thuê.
+- Sắp trả.
+- Sắp hết hợp đồng.
+- Đã đặt trước.
+- Đang bảo trì.
+- Quá hạn thanh toán.
+- Chưa ghi điện.
+- Chưa ghi nước.
+- Chưa lập hóa đơn.
+- Có sự cố.
+
+Click phòng:
+
+Mở Room Detail Drawer.
+
+Quick Actions:
+
+- Check-in.
+- Check-out.
+- Thu tiền.
+- Nhận cọc.
+- Hoàn cọc.
+- Ghi điện.
+- Ghi nước.
+- Tạo hóa đơn.
+- Xem hợp đồng.
+- Gia hạn.
+- Chuyển phòng.
+- Báo bảo trì.
+- Quản lý tài sản.
+- Đăng tin.
+- Xác nhận phòng.
+- In QR.
+
+Mọi thao tác phải liên kết với service thực tế
+của Demo Mode.
+
+Hỗ trợ:
+
+- Zoom.
+- Compact view.
+- Full screen.
+- Search by room code.
+- Keyboard navigation.
+- Mobile layout.
+- Bulk selection.
+
+Tối ưu để quản lý hàng trăm phòng.
+
+==================================================
+19. B08 – OCCUPANCY TIMELINE
+==================================================
+
+Tạo:
+
+/host/occupancy
+
+Xây dựng lịch khai thác dạng Gantt Timeline.
+
+Trục ngang:
+
+- Ngày.
+- Tuần.
+- Tháng.
+- Quý.
+
+Trục dọc:
+
+- Tòa nhà.
+- Tầng.
+- Phòng.
+- Giường.
+
+Hiển thị:
+
+- Thời gian thuê.
+- Thời gian trống.
+- Giữ chỗ.
+- Hợp đồng tương lai.
+- Kỳ bảo trì.
+- Ngày nhận phòng.
+- Ngày dự kiến trả.
+- Ngày hết hợp đồng.
+- Thời gian chuẩn bị phòng.
+
+Có bộ lọc theo tòa nhà, trạng thái và thời gian.
+
+Khi click một khoảng thời gian:
+
+- Xem chi tiết hợp đồng.
+- Xem người thuê nếu được cấp quyền.
+- Tạo booking.
+- Xem khoảng trống khả dụng.
+- Lên lịch bảo trì.
+- Tạo yêu cầu thuê mới.
+
+Không cho thay đổi thời hạn hợp đồng đã ký
+chỉ bằng thao tác kéo thả.
+
+Nếu hỗ trợ kéo thả, phải mở bản xem trước thay đổi
+và thực hiện quy trình xác nhận phù hợp.
+
+==================================================
+20. B09 – BULK OPERATIONS
+==================================================
+
+Xây dựng Bulk Operation Center.
+
+Chức năng:
+
+- Tạo nhiều tầng.
+- Tạo nhiều phòng.
+- Tạo nhiều giường.
+- Áp dụng tiện ích.
+- Áp dụng loại phòng.
+- Áp dụng bảng phí.
+- Điều chỉnh giá phòng trống.
+- Chuẩn bị điều chỉnh giá tương lai.
+- Xác nhận phòng trống.
+- Tạo tin đăng.
+- Ghi điện nước.
+- Tạo hóa đơn.
+- In hóa đơn.
+- In QR.
+- Xuất báo cáo.
+
+Ví dụ tạo tòa nhà:
+
+5 tầng.
+Mỗi tầng 10 phòng.
+Mã phòng 101–110, 201–210...
+Tổng 50 phòng.
+
+Cho phép tùy chỉnh:
+
+- Prefix.
+- Starting Number.
+- Number Padding.
+- Excluded Room Numbers.
+- Different Floor Patterns.
+
+Trước khi thực hiện:
+
+- Preview.
+- Validate.
+- Detect duplicates.
+- Display errors.
+- Show affected records.
+- Confirm operation.
+
+Sau khi thực hiện:
+
+- Success count.
+- Failed count.
+- Skipped count.
+- Download error report.
+- Audit log.
+
+Các thao tác tài chính hàng loạt phải có xác nhận
+và cơ chế transaction phù hợp.
+
+==================================================
+21. B10 – EXCEL IMPORT AND EXPORT
+==================================================
+
+Tạo Data Import Center:
+
+/host/import
+/host/export
+
+Hỗ trợ:
+
+- XLSX.
+- CSV.
+- JSON backup khi phù hợp.
+
+Chọn thư viện tương thích với dự án,
+ví dụ ExcelJS hoặc giải pháp phù hợp.
+
+Tạo template Excel tải xuống cho:
+
+01. Properties.
+02. Buildings.
+03. Floors.
+04. Rooms.
+05. Beds.
+06. Tenants.
+07. Occupants.
+08. Vehicles.
+09. Contracts.
+10. Deposit Opening Balances.
+11. Opening Debt.
+12. Electricity Readings.
+13. Water Readings.
+14. Fee Rules.
+15. Assets.
+16. Expenses.
+17. Staff.
+18. Maintenance Records.
+
+Mỗi template gồm:
+
+- Instructions.
+- Data Sheet.
+- Reference Data.
+- Required Columns.
+- Sample Rows.
+- Data Validation khi phù hợp.
+
+Import Workflow:
+
+Upload
+→ Read file
+→ Select sheet
+→ Map columns
+→ Validate
+→ Preview
+→ Resolve conflicts
+→ Confirm
+→ Import
+→ Report
+
+Validation:
+
+- Missing fields.
+- Duplicate codes.
+- Invalid dates.
+- Invalid numeric values.
+- Invalid currency.
+- Invalid organization.
+- Invalid room.
+- Invalid relationships.
+- Overlapping contracts.
+- Invalid meter values.
+- Invalid outstanding balances.
+
+Không tự động ghi đè dữ liệu hiện có.
+
+Cho phép lựa chọn:
+
+- Create Only.
+- Update Existing.
+- Skip Existing.
+- Reviewed Merge.
+
+Các số dư đầu kỳ phải có nguồn và thời điểm rõ ràng.
+
+Không tự ý tạo giao dịch thu tiền mới
+khi import số dư lịch sử.
+
+Bảo vệ file export trước công thức bảng tính
+được nhập từ nội dung người dùng.
+
+Hỗ trợ tiếng Việt đầy đủ.
+
+==================================================
+22. B11 – ASSET MANAGEMENT
+==================================================
+
+Tạo:
+
+/host/assets
+
+Asset Categories:
+
+- Máy lạnh.
+- Tủ lạnh.
+- Máy giặt.
+- Máy nước nóng.
+- Giường.
+- Nệm.
+- Tủ quần áo.
+- Bàn.
+- Ghế.
+- Bếp.
+- Quạt.
+- Tivi.
+- Router Wifi.
+- Camera.
+- Khóa cửa.
+- Thiết bị điện.
+- Thiết bị nước.
+- Máy bơm.
+- Thiết bị dùng chung.
+- Tài sản khác.
+
+Asset Information:
+
+- Asset ID.
+- Asset Code.
+- QR Code.
+- Name.
+- Category.
+- Brand.
+- Model.
+- Serial Number.
+- Supplier.
+- Purchase Date.
+- Purchase Price.
+- Warranty End Date.
+- Useful Life.
+- Property.
+- Building.
+- Floor.
+- Room.
+- Assigned Tenant nếu phù hợp.
+- Condition.
+- Status.
+- Images.
+- Documents.
+- Notes.
+
+Asset Status:
+
+IN_STOCK
+IN_USE
+MAINTENANCE
+DAMAGED
+LOST
+RETIRED
+
+Chức năng:
+
+- Nhập tài sản.
+- Gán tài sản cho phòng.
+- Chuyển tài sản.
+- Thu hồi.
+- Kiểm kê.
+- Báo hỏng.
+- Lịch sử sửa chữa.
+- Theo dõi bảo hành.
+- Thanh lý.
+- In tem QR.
+- Xuất danh sách.
+
+Báo cáo:
+
+- Tổng giá trị tài sản.
+- Tài sản theo tòa nhà.
+- Tài sản theo phòng.
+- Chi phí sửa chữa.
+- Tài sản sắp hết bảo hành.
+- Tài sản đang hỏng.
+- Tài sản cần thay thế.
+
+Chuẩn bị mapping để tích hợp NEXO ERP Asset Management.
+
+==================================================
+23. B12 – STAFF MANAGEMENT
+==================================================
+
+Tạo:
+
+/host/staff
+
+Hỗ trợ:
+
+- Owner.
+- General Manager.
+- Property Manager.
+- Building Manager.
+- Accountant.
+- Cashier.
+- Receptionist.
+- Sales.
+- Maintenance.
+- Security.
+- Housekeeping.
+- Custom Role.
+
+Staff Profile:
+
+- Employee Code.
+- Name.
+- Contact.
+- Organization.
+- Assigned Properties.
+- Assigned Buildings.
+- Assigned Floors.
+- Position.
+- Role.
+- Start Date.
+- Status.
+
+Quản lý:
+
+- Thêm nhân viên.
+- Gửi lời mời.
+- Phân công.
+- Phân quyền.
+- Thu hồi quyền.
+- Lịch làm việc.
+- Danh sách nhiệm vụ.
+- Lịch sử xử lý.
+- Nhật ký thu tiền.
+- Báo cáo hoạt động.
+
+Ví dụ:
+
+Nhân viên ghi điện chỉ có quyền:
+
+- Xem phòng được giao.
+- Xem công tơ.
+- Ghi chỉ số.
+- Upload ảnh.
+
+Không được xem toàn bộ doanh thu,
+hồ sơ cá nhân hoặc tiền cọc nếu không có quyền.
+
+Kế toán có thể:
+
+- Lập hóa đơn.
+- Ghi nhận thanh toán.
+- Đối chiếu.
+- Xuất báo cáo.
+
+Các quyền hoàn tiền và xử lý cọc
+cần được cấp riêng.
+
+==================================================
+24. C01 – QUICK CHECK-IN
+==================================================
+
+Tạo quy trình nhận phòng nhanh dạng Wizard.
+
+Bước 1:
+Chọn tòa nhà và phòng.
+
+Bước 2:
+Kiểm tra tình trạng phòng và thời gian thuê.
+
+Bước 3:
+Chọn người thuê hiện có hoặc tạo mới.
+
+Bước 4:
+Thêm người ở cùng.
+
+Bước 5:
+Thêm phương tiện.
+
+Bước 6:
+Cấu hình giá thuê và bảng phí.
+
+Bước 7:
+Thiết lập tiền cọc.
+
+Bước 8:
+Tạo hoặc chọn hợp đồng phù hợp.
+
+Bước 9:
+Ghi nhận số tiền thực tế đã nhận.
+
+Bước 10:
+Ghi chỉ số điện nước đầu kỳ.
+
+Bước 11:
+Kiểm kê tài sản.
+
+Bước 12:
+Chụp ảnh hiện trạng.
+
+Bước 13:
+Tạo biên bản bàn giao.
+
+Bước 14:
+Xem trước và xác nhận.
+
+Sau khi hoàn thành:
+
+- Tạo hoặc liên kết tenant.
+- Cập nhật contract.
+- Tạo occupancy.
+- Cập nhật trạng thái phòng.
+- Cập nhật listing.
+- Cập nhật dashboard.
+- Tạo audit history.
+- Gửi thông báo demo.
+
+Hỗ trợ Save Draft và Resume.
+
+Không tự tạo thanh toán nếu chủ nhà
+chưa xác nhận đã nhận tiền.
+
+==================================================
+25. C02 – QUICK CHECK-OUT
+==================================================
+
+Tạo quy trình trả phòng chuyên nghiệp.
+
+Các bước:
+
+1. Chọn hợp đồng.
+2. Kiểm tra ngày trả.
+3. Kiểm tra điều kiện kết thúc.
+4. Chốt điện nước.
+5. Tính tiền thuê cuối kỳ.
+6. Kiểm kê tài sản.
+7. Đối chiếu hiện trạng.
+8. Ghi nhận chi phí được xác nhận.
+9. Tổng hợp công nợ.
+10. Đối chiếu tiền cọc.
+11. Ghi nhận khoản cấn trừ được phép.
+12. Xác định số tiền cần hoàn.
+13. Ghi nhận hoàn tiền thực tế.
+14. Thanh lý hợp đồng khi đủ điều kiện.
+15. Kết thúc occupancy.
+16. Cập nhật trạng thái phòng.
+17. Lập biên bản trả phòng.
+18. Đề nghị đánh giá.
+
+Hiển thị bảng Settlement Summary:
+
+- Tiền thuê còn lại.
+- Điện.
+- Nước.
+- Dịch vụ.
+- Công nợ cũ.
+- Chi phí bổ sung.
+- Tổng nghĩa vụ.
+- Số dư tiền cọc.
+- Khoản khấu trừ hợp lệ.
+- Số cần hoàn.
+- Số còn phải thu.
+
+Không tự động cấn trừ hoặc hoàn tiền
+khi chưa có xác nhận phù hợp.
+
+Không cho ghi nhận hoàn tiền trùng.
+
+==================================================
+26. C03 – ROOM TRANSFER
+==================================================
+
+Tạo chức năng chuyển phòng:
+
+/host/room-transfer
+
+Hỗ trợ:
+
+- Cùng tầng.
+- Khác tầng.
+- Khác tòa nhà trong cùng phạm vi hợp lệ.
+- Chuyển giường.
+- Chuyển từ thuê giường sang thuê nguyên phòng.
+
+Quy trình:
+
+1. Chọn khách thuê.
+2. Chọn phòng hiện tại.
+3. Chọn phòng mới.
+4. Chọn ngày chuyển.
+5. Kiểm tra khả dụng.
+6. Chốt chỉ số phòng cũ.
+7. Bàn giao tài sản phòng cũ.
+8. Ghi chỉ số phòng mới.
+9. Cấu hình giá thuê mới.
+10. Đối chiếu tiền cọc.
+11. Đối chiếu chi phí.
+12. Tạo phụ lục hoặc hợp đồng mới theo nghiệp vụ.
+13. Xem trước.
+14. Xác nhận.
+
+Phải bảo đảm:
+
+- Không mất lịch sử phòng cũ.
+- Không tạo hai occupancy trùng nhau ngoài ý muốn.
+- Không tính trùng tiền thuê.
+- Không tạo trùng tiền cọc.
+- Không làm mất công nợ.
+- Không chuyển dữ liệu trái quyền tổ chức.
+- Giao dịch nhiều bước được rollback nếu có lỗi.
+
+==================================================
+27. C04 – CONTRACT RENEWAL
+==================================================
+
+Tạo Renewal Center:
+
+/host/renewals
+
+Danh sách:
+
+- Hợp đồng hết hạn trong 90 ngày.
+- 60 ngày.
+- 30 ngày.
+- 15 ngày.
+- 7 ngày.
+- Hôm nay.
+- Đã hết hạn.
+
+Chức năng:
+
+- Đề nghị gia hạn.
+- Gửi đề xuất giá.
+- Chọn thời hạn mới.
+- Điều chỉnh bảng phí tương lai.
+- Điều chỉnh tiền cọc nếu được thỏa thuận.
+- Người thuê phản hồi.
+- Chấp nhận.
+- Từ chối.
+- Tạo phụ lục.
+- Tạo hợp đồng tiếp theo.
+- Xem lịch sử gia hạn.
+
+Không thay đổi dữ liệu lịch sử của hợp đồng cũ.
+
+Liên kết:
+
+previousContractId
+renewedContractId
+renewalSequence
+
+Không cho tạo hai kỳ gia hạn chồng lấn.
+
+==================================================
+28. C05 – CONTRACT APPENDIX
+==================================================
+
+Tạo hệ thống quản lý phụ lục hợp đồng.
+
+Các loại:
+
+- Điều chỉnh giá.
+- Gia hạn.
+- Thêm người ở.
+- Giảm người ở.
+- Thay đổi phương tiện.
+- Chuyển phòng.
+- Điều chỉnh dịch vụ.
+- Bổ sung tài sản.
+- Thay đổi điều khoản.
+- Phụ lục khác.
+
+Appendix Model:
+
+- Appendix ID.
+- Appendix Number.
+- Contract ID.
+- Version.
+- Type.
+- Previous Terms.
+- New Terms.
+- Effective Date.
+- Created By.
+- Approval Status.
+- Signature Status.
+- Supporting Documents.
+
+Trước khi xác nhận:
+
+Hiển thị bảng so sánh trước và sau.
+
+Phụ lục chỉ ảnh hưởng các kỳ phù hợp
+từ ngày có hiệu lực.
+
+Không thay đổi hóa đơn đã phát hành trong quá khứ.
+
+==================================================
+29. C06 – DIGITAL HANDOVER
+==================================================
+
+Tạo:
+
+/host/handovers
+
+Hỗ trợ:
+
+- Move-in Handover.
+- Move-out Handover.
+- Room Transfer Handover.
+- Asset Handover.
+- Key Handover.
+
+Thông tin:
+
+- Property.
+- Building.
+- Room.
+- Tenant.
+- Contract.
+- Date.
+- Handover Type.
+- Staff.
+- Meter Readings.
+- Keys.
+- Access Cards.
+- Asset Checklist.
+- Room Condition.
+- Existing Damage.
+- Photos.
+- Notes.
+- Confirmation.
+
+Checklist tình trạng:
+
+- Tường.
+- Trần.
+- Sàn.
+- Cửa.
+- Khóa.
+- Cửa sổ.
+- Ban công.
+- Thiết bị điện.
+- Thiết bị nước.
+- Nhà vệ sinh.
+- Nội thất.
+- Máy lạnh.
+- Bếp.
+- Thiết bị khác.
+
+Condition:
+
+NEW
+GOOD
+NORMAL
+DAMAGED
+MISSING
+NOT_APPLICABLE
+
+Cho phép:
+
+- Chụp ảnh bằng điện thoại khi được cấp quyền.
+- Upload ảnh.
+- Xem ảnh trước và sau.
+- Ghi chú từng hạng mục.
+- So sánh biên bản nhận và trả phòng.
+- Xác nhận hai bên trong Demo Mode.
+- Export PDF.
+- In A4.
+
+Khi chưa tích hợp ký điện tử:
+
+Hiển thị rõ xác nhận mô phỏng.
+Không tuyên bố chữ ký điện tử đã được xác thực pháp lý.
+
+==================================================
+30. C07 – RENTAL ADJUSTMENT
+==================================================
+
+Tạo Rental Adjustment Center.
+
+Hỗ trợ:
+
+- Điều chỉnh giá riêng từng phòng.
+- Điều chỉnh theo loại phòng.
+- Điều chỉnh hàng loạt.
+- Điều chỉnh theo tỷ lệ phần trăm.
+- Điều chỉnh theo số tiền cố định.
+- Điều chỉnh theo ngày hiệu lực.
+- Giá theo mùa.
+- Khuyến mãi.
+- Giá dành cho hợp đồng dài hạn.
+
+Phân biệt:
+
+- Giá niêm yết.
+- Giá đang cho thuê.
+- Giá theo hợp đồng.
+- Giá đề xuất.
+- Giá mới trong tương lai.
+
+Không tự động thay đổi giá hợp đồng đang hiệu lực
+nếu chưa có căn cứ nghiệp vụ và xác nhận cần thiết.
+
+Tạo Price History:
+
+- Old Price.
+- New Price.
+- Effective Date.
+- Reason.
+- Approved By.
+- Source.
+
+Tạo công cụ mô phỏng:
+
+Nếu tăng giá 5%:
+
+- Doanh thu tiềm năng.
+- Chênh lệch mỗi tháng.
+- Chênh lệch mỗi năm.
+- Số phòng chịu ảnh hưởng.
+- Các hợp đồng cần gia hạn.
+
+Ghi rõ đây là dự báo theo giả định,
+không phải doanh thu chắc chắn.
+
+==================================================
+31. C08 – UTILITY QUICK ENTRY
+==================================================
+
+Tạo giao diện đặc biệt cho điện thoại:
+
+/host/utilities/quick-entry
+
+Chọn:
+
+- Tòa nhà.
+- Tầng.
+- Kỳ.
+- Loại công tơ.
+
+Hiển thị danh sách phòng dạng nhập liên tục.
+
+Các cột:
+
+- Mã phòng.
+- Chỉ số cũ.
+- Chỉ số mới.
+- Tiêu thụ.
+- Đơn giá.
+- Thành tiền.
+- Ảnh.
+- Trạng thái.
+
+Tính năng:
+
+- Numeric keyboard.
+- Auto next field.
+- Enter để chuyển phòng.
+- Auto calculate.
+- Save Draft.
+- Batch Save.
+- Scan Meter QR.
+- Upload Reading Photo.
+- Show Previous Photo.
+- Show Previous 3 Months.
+- Highlight Abnormal Consumption.
+- Missing Reading Filter.
+- Progress Indicator.
+
+Ví dụ:
+
+Đã ghi 36/50 phòng.
+Còn 14 phòng.
+3 phòng có chỉ số bất thường.
+
+Khi hoàn thành:
+
+- Xem trước.
+- Xác nhận.
+- Phê duyệt theo quyền.
+- Cập nhật hóa đơn đang chờ dữ liệu phù hợp.
+- Không sửa hóa đơn đã phát hành.
+
+==================================================
+32. C09 – CASHBOOK
+==================================================
+
+Tạo module:
+
+/host/cashbook
+
+Quản lý:
+
+- Quỹ tiền mặt.
+- Tài khoản ngân hàng.
+- Số dư đầu kỳ.
+- Phiếu thu.
+- Phiếu chi.
+- Chuyển quỹ.
+- Đối chiếu.
+- Tạm ứng nếu được cấu hình.
+- Số dư cuối kỳ.
+
+Cash Transaction:
+
+- Transaction ID.
+- Voucher Number.
+- Organization.
+- Account.
+- Transaction Type.
+- Category.
+- Amount.
+- Date.
+- Counterparty.
+- Payment Method.
+- Reference Type.
+- Reference ID.
+- Description.
+- Attachment.
+- Created By.
+- Approved By.
+- Status.
+
+Công thức:
+
+ClosingBalance =
+OpeningBalance
++ ConfirmedReceipts
+- ConfirmedPayments
++ TransfersIn
+- TransfersOut
+
+Chuyển quỹ không được tính thành doanh thu
+hoặc chi phí hoạt động.
+
+Thu tiền thuê tạo liên kết với Payment Record.
+
+Thu tiền cọc tạo liên kết với Deposit Transaction.
+
+Không ghi trùng dòng tiền khi cùng một giao dịch
+xuất hiện trong nhiều module.
+
+Hỗ trợ:
+
+- Sổ quỹ ngày.
+- Sổ quỹ tháng.
+- Sổ quỹ theo tòa nhà.
+- Sổ quỹ theo nhân viên.
+- Phiếu thu.
+- Phiếu chi.
+- Export Excel.
+- Print PDF.
+- Audit history.
+
+Đây là module quản trị nội bộ trong Demo Mode,
+chuẩn bị mapping cho NEXO ERP.
+
+==================================================
+33. C10 – EXPENSE MANAGEMENT
+==================================================
+
+Tạo:
+
+/host/expenses
+
+Nhóm chi phí:
+
+01. Tiền thuê bất động sản đầu vào.
+02. Điện.
+03. Nước.
+04. Internet.
+05. Vệ sinh.
+06. Thu gom rác.
+07. Bảo vệ.
+08. Nhân viên.
+09. Sửa chữa.
+10. Bảo trì.
+11. Mua tài sản.
+12. Nội thất.
+13. Marketing.
+14. Hoa hồng môi giới.
+15. Chi phí ngân hàng.
+16. Chi phí hành chính.
+17. Chi phí dịch vụ.
+18. Chi phí khác.
+
+Phân loại:
+
+- Operating Expense.
+- Capital Expenditure.
+- Reimbursable Expense.
+- Shared Expense.
+- One-time Expense.
+- Recurring Expense.
+
+Cho phép:
+
+- Ghi nhận chi phí.
+- Upload chứng từ.
+- Phân bổ chi phí.
+- Duyệt chi.
+- Ghi nhận thanh toán.
+- Hủy có lý do.
+- Theo dõi chi phí định kỳ.
+- Theo dõi nhà cung cấp.
+
+Phân bổ:
+
+- Theo tòa nhà.
+- Theo phòng.
+- Theo số người.
+- Theo diện tích.
+- Theo tỷ lệ tùy chỉnh.
+
+Không tự tính toàn bộ chi đầu tư tài sản
+thành chi phí vận hành trong báo cáo tháng.
+
+Tách giá trị phát sinh và dòng tiền thực chi.
+
+==================================================
+34. C11 – DEBT COLLECTION CENTER
+==================================================
+
+Tạo:
+
+/host/debt-collection
+
+Dashboard:
+
+- Tổng phải thu.
+- Tổng đã thu.
+- Tổng còn nợ.
+- Đến hạn hôm nay.
+- Quá hạn.
+- Cam kết thanh toán.
+- Tỷ lệ thu hồi.
+- Công nợ theo tuổi nợ.
+
+Debt Aging:
+
+- Not Due.
+- Due Today.
+- 1–7 Days.
+- 8–15 Days.
+- 16–30 Days.
+- 31–60 Days.
+- 61–90 Days.
+- Over 90 Days.
+
+Các chức năng:
+
+- Danh sách công nợ.
+- Xem theo phòng.
+- Xem theo khách thuê.
+- Xem theo hợp đồng.
+- Lịch sử thanh toán.
+- Lịch sử nhắc thanh toán.
+- Ghi chú.
+- Cam kết ngày thanh toán.
+- Ghi nhận thanh toán một phần.
+- Ghi nhận thanh toán nhiều hóa đơn.
+- Xuất bảng đối chiếu.
+- In biên nhận.
+
+Tạo template nhắc thanh toán lịch sự.
+
+Không tự động gửi SMS, email hoặc tin nhắn thật
+khi chưa được cấu hình và cho phép.
+
+Không công khai thông tin công nợ cho người khác.
+
+==================================================
+35. C12 – MAINTENANCE CALENDAR
+==================================================
+
+Tạo:
+
+/host/maintenance
+/host/maintenance/calendar
+
+Giao diện:
+
+- List.
+- Kanban.
+- Calendar.
+- Asset View.
+- Building View.
+
+Maintenance Types:
+
+- Corrective.
+- Preventive.
+- Inspection.
+- Emergency.
+- Warranty.
+
+Ticket Priority:
+
+LOW
+NORMAL
+HIGH
+URGENT
+
+Ticket Status:
+
+OPEN
+ASSIGNED
+IN_PROGRESS
+WAITING_PARTS
+WAITING_APPROVAL
+RESOLVED
+CONFIRMED
+CLOSED
+CANCELLED
+
+Chức năng:
+
+- Tạo yêu cầu.
+- Gán nhân viên.
+- Gán nhà cung cấp.
+- Liên kết tài sản.
+- Lên lịch.
+- Đính kèm hình ảnh.
+- Báo giá sửa chữa.
+- Phê duyệt chi phí.
+- Ghi nhận chi phí thực tế.
+- Xác nhận hoàn thành.
+- Người thuê phản hồi.
+- Lịch sử bảo trì.
+
+Bảo trì định kỳ:
+
+- Máy lạnh.
+- Máy bơm.
+- Hệ thống điện.
+- Hệ thống nước.
+- Thang máy.
+- Thiết bị dùng chung.
+- Thiết bị an toàn.
+
+Chỉ ghi nhận kết quả kiểm tra khi có người có trách nhiệm
+xác nhận thực tế.
+
+Đồng bộ với Asset Management và Expense Management.
+
+Không ghi trùng chi phí sửa chữa.
+
+==================================================
+36. NESTRA QR MANAGEMENT
+==================================================
+
+Tạo QR Center:
+
+/host/qr
+
+Bổ sung 10 loại QR:
+
+01. Building QR.
+02. Room QR.
+03. Tenant Invitation QR.
+04. Contract QR.
+05. Invoice QR.
+06. Meter QR.
+07. Asset QR.
+08. Maintenance QR.
+09. Booking QR.
+10. Handover QR.
+
+Sử dụng thư viện tạo QR local phù hợp.
+
+Không cần API tạo QR trả phí.
+
+QR Features:
+
+- Generate.
+- Preview.
+- Download SVG.
+- Download PNG.
+- Print.
+- Batch Generate.
+- Batch Print.
+- Copy Link.
+- Regenerate.
+- Revoke.
+- Expiration.
+- Scan with camera when permitted.
+- Manual code entry fallback.
+
+Tạo các template:
+
+- Tem phòng.
+- Tem tài sản.
+- Tem công tơ.
+- Poster A4.
+- Poster A5.
+- Bảng thông tin tòa nhà.
+
+Kích thước in đề xuất:
+
+- 30x30 mm.
+- 40x40 mm.
+- 50x50 mm.
+- 70x70 mm.
+- A5.
+- A4.
+
+QR công khai:
+
+- Building introduction.
+- Public Room Listing.
+
+QR riêng tư:
+
+- Contract.
+- Invoice.
+- Tenant.
+- Meter.
+- Asset.
+- Handover.
+
+QR riêng tư phải kiểm tra quyền khi mở.
+
+Không đưa thông tin cá nhân, số dư, hợp đồng,
+API key hoặc dữ liệu tài chính trực tiếp vào QR.
+
+QR chỉ chứa đường dẫn hoặc mã tham chiếu phù hợp.
+
+Invitation QR sử dụng token có thời hạn,
+một lần khi cần và có cơ chế thu hồi.
+
+Trong Demo Mode nếu dữ liệu chỉ tồn tại cục bộ,
+phải giải thích rõ giới hạn khi quét từ thiết bị khác.
+
+Không giả vờ QR đã hoạt động xuyên thiết bị
+khi chưa có database dùng chung.
+
+==================================================
+37. HOST ONBOARDING WIZARD
+==================================================
+
+Thiết kế quy trình khởi tạo đơn giản cho chủ nhà mới.
+
+Chủ nhà đăng nhập lần đầu sẽ được hỏi:
+
+Bạn đang quản lý loại hình nào?
+
+- Nhà trọ.
+- Căn hộ dịch vụ.
+- Chung cư mini.
+- Ký túc xá.
+- Co-living.
+- Nhà nguyên căn.
+- Khác.
+
+Bước 1:
+Thông tin tổ chức hoặc chủ nhà.
+
+Bước 2:
+Thông tin bất động sản.
+
+Bước 3:
+Tạo tòa nhà.
+
+Bước 4:
+Tạo tầng và phòng hàng loạt.
+
+Bước 5:
+Thiết lập giá thuê.
+
+Bước 6:
+Thiết lập điện nước và phí.
+
+Bước 7:
+Chọn ngày lập hóa đơn.
+
+Bước 8:
+Nhập khách thuê hiện có hoặc import Excel.
+
+Bước 9:
+Khởi tạo tài sản nếu cần.
+
+Bước 10:
+Hoàn tất và mở Dashboard.
+
+Cho phép lựa chọn:
+
+- Khởi tạo từ đầu.
+- Import dữ liệu Excel.
+- Trải nghiệm dữ liệu Demo.
+
+Mục tiêu UX:
+
+Chủ nhà có thể khởi tạo một dãy trọ cơ bản
+trong khoảng 5 phút nếu đã có thông tin cần thiết.
+
+Có checklist tiến độ và Save Draft.
+
+==================================================
+38. HOST OPERATIONS DASHBOARD V3
+==================================================
+
+Thiết kế lại Dashboard chủ nhà theo tư duy
+Management Command Center.
+
+Không thay đổi nhận diện thương hiệu.
+
+HEADER:
+
+- Organization Switcher.
+- Property Switcher.
+- Building Switcher.
+- Date Range.
+- Global Search.
+- Notifications.
+- Quick Create.
+- Profile.
+
+SECTION 1 – TODAY'S WORK
+
+- Hợp đồng cần xử lý.
+- Khách nhận phòng hôm nay.
+- Khách trả phòng hôm nay.
+- Lịch xem hôm nay.
+- Hóa đơn chờ phát hành.
+- Chưa ghi điện nước.
+- Công nợ đến hạn.
+- Yêu cầu bảo trì.
+- Phòng cần xác nhận.
+
+Mỗi chỉ tiêu là một action card có thể click
+để mở danh sách chính xác.
+
+SECTION 2 – PROPERTY OVERVIEW
+
+- Tổng bất động sản.
+- Tổng tòa nhà.
+- Tổng phòng.
+- Tổng giường.
+- Đang thuê.
+- Phòng trống.
+- Sắp trả.
+- Đặt trước.
+- Bảo trì.
+- Tỷ lệ lấp đầy.
+
+SECTION 3 – FINANCE
+
+- Doanh thu phát sinh.
+- Tổng đã lập phiếu.
+- Tổng thực thu.
+- Công nợ.
+- Tiền cọc đang giữ.
+- Chi phí.
+- Dòng tiền thuần.
+- Kết quả vận hành.
+
+SECTION 4 – CHARTS
+
+- Revenue Trend.
+- Collections.
+- Expenses.
+- Cash Flow.
+- Occupancy.
+- Vacancy Days.
+- Debt Aging.
+- Revenue by Building.
+- Maintenance Cost.
+
+SECTION 5 – SMART BUILDING PREVIEW
+
+Sơ đồ tòa nhà thu gọn.
+
+SECTION 6 – UPCOMING EVENTS
+
+- Hợp đồng sắp hết hạn.
+- Lịch nhận/trả phòng.
+- Bảo trì.
+- Lịch thanh toán.
+
+SECTION 7 – AI INSIGHTS
+
+Tạo báo cáo dựa trên số liệu thực trong demo:
+
+Ví dụ:
+
+"Có 4 phòng trống trên 30 ngày."
+
+"3 hợp đồng sẽ hết hạn trong 15 ngày tới."
+
+"5 hóa đơn còn thiếu chỉ số điện nước."
+
+"Chi phí bảo trì tháng này tăng so với tháng trước."
+
+Chỉ hiển thị khi dữ liệu thực sự hỗ trợ kết luận.
+
+Không hardcode số liệu.
+
+==================================================
+39. DOCUMENT CENTER
+==================================================
+
+Tạo:
+
+/host/documents
+
+Quản lý tài liệu:
+
+- Hợp đồng.
+- Phụ lục.
+- Phiếu thu.
+- Phiếu chi.
+- Phiếu tính tiền.
+- Biên nhận.
+- Biên bản bàn giao.
+- Biên bản trả phòng.
+- Biên bản chuyển phòng.
+- Biên bản đối chiếu công nợ.
+- Bảng giá.
+- Nội quy.
+- Hồ sơ tài sản.
+- Hồ sơ bảo trì.
+
+Chức năng:
+
+- Template management.
+- Preview.
+- Print.
+- Export PDF.
+- Version history.
+- Search.
+- Filter.
+- Download.
+- Archive.
+- Access control.
+
+Tạo template PDF A4 chuyên nghiệp.
+
+Hỗ trợ tiếng Việt đầy đủ.
+
+Bao gồm:
+
+- Logo tổ chức.
+- Tên tổ chức.
+- Thông tin liên hệ.
+- Mã chứng từ.
+- Ngày.
+- Thông tin liên quan.
+- Bảng chi tiết.
+- Tổng tiền.
+- Số tiền bằng chữ khi phù hợp.
+- Ghi chú.
+- Vùng xác nhận.
+- QR tra cứu khi phù hợp.
+
+Tài liệu demo cần có nhãn DEMO.
+
+Không tự thêm thông tin pháp nhân hoặc chữ ký giả.
+
+==================================================
+40. DATA QUALITY CENTER V2
+==================================================
+
+Mở rộng DataQualityService hiện có.
+
+Bổ sung kiểm tra:
+
+01. Phòng không thuộc tòa nhà.
+02. Tầng không thuộc tòa nhà.
+03. Giường không thuộc phòng.
+04. Trùng mã phòng trong cùng phạm vi.
+05. Người thuê thiếu liên kết.
+06. Hợp đồng trùng thời gian.
+07. Hợp đồng hết hạn còn occupancy không hợp lệ.
+08. Phòng trống nhưng có occupancy đang hoạt động.
+09. Phòng bảo trì vẫn có tin đang cho thuê.
+10. Phòng đã thuê vẫn xuất hiện như còn trống.
+11. Tiền cọc âm.
+12. Hoàn cọc vượt số dư.
+13. Thanh toán trùng.
+14. Thanh toán chưa phân bổ.
+15. Hóa đơn trùng kỳ.
+16. Hóa đơn thiếu dữ liệu.
+17. Hóa đơn không liên kết hợp đồng.
+18. Công nợ không khớp.
+19. Chỉ số công tơ trùng.
+20. Chỉ số công tơ bất thường.
+21. Bảng phí hết hiệu lực.
+22. Tài sản gán nhiều nơi cùng thời gian.
+23. Nhân viên không thuộc tổ chức.
+24. Tin đăng chưa xác nhận.
+25. Thu tiền không liên kết dòng tiền.
+26. Chi phí ghi nhận trùng.
+27. Dữ liệu khác organizationId trái phép.
+28. Số người vượt sức chứa.
+29. Giường bị thuê trùng.
+30. Hóa đơn PENDING_DATA đã đủ dữ liệu nhưng chưa xử lý.
+
+Phân loại:
+
+CRITICAL
+HIGH
+MEDIUM
+LOW
+INFO
+
+Không coi dữ liệu hợp lệ nhưng hiếm gặp là lỗi chắc chắn.
+
+Có:
+
+- Scan.
+- Filter.
+- View Record.
+- Suggested Action.
+- Preview Repair.
+- Authorized Repair.
+- Export Report.
+- Repair History.
+
+Không tự động sửa giao dịch tài chính.
+
+==================================================
+41. MOBILE-FIRST OPERATIONS
+==================================================
+
+Chủ nhà và quản lý nhà trọ thường xuyên sử dụng điện thoại.
+
+Tối ưu toàn bộ nghiệp vụ chính trên mobile.
+
+Mobile Host Bottom Navigation:
+
+- Tổng quan.
+- Phòng.
+- Thao tác.
+- Tài chính.
+- Thêm.
+
+Nút Thao tác mở Quick Action Sheet:
+
+- Thu tiền.
+- Ghi điện.
+- Ghi nước.
+- Thêm khách.
+- Tạo hợp đồng.
+- Nhận phòng.
+- Trả phòng.
+- Chuyển phòng.
+- Ghi chi phí.
+- Báo bảo trì.
+- Quét QR.
+- Đăng tin.
+
+Yêu cầu:
+
+- Một tay sử dụng thuận tiện.
+- Numeric keyboard cho tiền và chỉ số.
+- Sticky Save Button.
+- Bottom Sheet.
+- Large Touch Targets.
+- Không tràn màn hình.
+- Không che nội dung bởi bàn phím.
+- Có trạng thái loading.
+- Có cảnh báo chưa lưu.
+- Có khả năng quay lại bước trước.
+- Hỗ trợ camera khi được cho phép.
+
+Test kích thước:
+
+360px
+390px
+430px
+768px
+1024px
+1280px
+1440px
+1920px
+
+==================================================
+42. CROSS-PORTAL BUSINESS INTEGRATION
+==================================================
+
+Mọi module phải đồng bộ với dữ liệu chung.
+
+Luồng 1:
+
+Host tạo phòng
+→ Listing
+→ Marketplace
+→ Seeker
+→ Booking
+→ Host CRM
+→ Contract
+→ Tenant
+→ Occupancy.
+
+Luồng 2:
+
+Host ghi chỉ số
+→ Utility
+→ Pricing
+→ Billing
+→ Tenant Invoice
+→ Payment
+→ Debt
+→ Cashbook
+→ Analytics.
+
+Luồng 3:
+
+Tenant báo sự cố
+→ Maintenance Ticket
+→ Staff Assignment
+→ Asset
+→ Cost Approval
+→ Expense
+→ Cashbook
+→ Dashboard.
+
+Luồng 4:
+
+Tenant báo trả phòng
+→ Check-out
+→ Meter Reading
+→ Settlement
+→ Deposit
+→ Handover
+→ Availability
+→ Listing Confirmation
+→ Marketplace.
+
+Luồng 5:
+
+Chuyển phòng
+→ Chốt dữ liệu phòng cũ
+→ Cập nhật hợp đồng hoặc phụ lục
+→ Bàn giao phòng mới
+→ Occupancy
+→ Deposit Mapping
+→ Billing
+→ Availability.
+
+Luồng 6:
+
+Đăng thuê theo giường
+→ Booking
+→ Bed Contract
+→ Bed Occupancy
+→ Room Capacity
+→ Shared Utility Allocation
+→ Billing.
+
+Không cần nhập lại dữ liệu đã có nếu người dùng
+có quyền sử dụng dữ liệu đó.
+
+==================================================
+43. PREMIUM UI SYSTEM
+==================================================
+
+Duy trì nhận diện NESTRA.
+
+Primary Navy: #102A43
+Emerald: #00A982
+Dark Emerald: #007F64
+Mint: #E5F8F2
+Coral: #FF6846
+Cloud: #F5F7FA
+White: #FFFFFF
+Slate: #64748B
+
+Không sử dụng gradient cho logo.
+
+Typography:
+
+Be Vietnam Pro hoặc Inter hỗ trợ tiếng Việt.
+
+Thiết kế SaaS chuyên nghiệp:
+
+- Clean Sidebar.
+- Collapsible Menu.
+- Consistent Header.
+- Breadcrumb.
+- Global Search.
+- Command Palette.
+- Data Table.
+- Detail Drawer.
+- Filter Drawer.
+- Inline Edit phù hợp.
+- Quick Actions.
+- Modal.
+- Timeline.
+- Stepper.
+- Status Badge.
+- Notification Center.
+- Skeleton.
+- Empty State.
+- Error State.
+
+Bổ sung Global Search cho Host:
+
+Tìm theo:
+
+- Mã phòng.
+- Tên khách thuê.
+- Số hợp đồng.
+- Số hóa đơn.
+- Mã tài sản.
+- Mã công tơ.
+- Mã booking.
+- Mã chứng từ.
+
+Kết quả tìm kiếm phải giới hạn trong quyền truy cập.
+
+Bổ sung keyboard shortcut:
+
+Ctrl + K hoặc Cmd + K.
+
+Không lạm dụng hiệu ứng.
+Không sử dụng quá nhiều card lồng nhau.
+Không tạo bảng quá dày đặc khó đọc.
+
+==================================================
+44. DEMO DATA V1.2
+==================================================
+
+Tạo thêm bộ dữ liệu trải nghiệm có kiểm soát.
+
+Không ghi đè dữ liệu hiện tại.
+
+Bổ sung các mô hình:
+
+DEMO 01 – NHÀ TRỌ GIA ĐÌNH
+
+- 1 tòa nhà.
+- 3 tầng.
+- 15 phòng.
+- Giá thuê đa dạng.
+- Phí điện nước theo công tơ.
+- Một chủ nhà.
+
+DEMO 02 – NESTRA RESIDENCE
+
+- 1 tổ chức.
+- 3 tòa nhà.
+- 150 phòng.
+- Nhiều loại phòng.
+- Nhiều nhân viên.
+- Các bảng phí khác nhau.
+
+DEMO 03 – STUDENT DORMITORY
+
+- 1 tòa nhà.
+- 5 tầng.
+- 30 phòng.
+- 6 giường/phòng.
+- Tổng 180 giường.
+- Quản lý theo giường.
+
+DEMO 04 – SERVICED APARTMENTS
+
+- 50 căn hộ.
+- Studio.
+- Duplex.
+- One Bedroom.
+- Two Bedrooms.
+- Nội thất và tài sản đầy đủ.
+
+DEMO 05 – MULTI-PROPERTY OPERATOR
+
+- Nhiều bất động sản.
+- Nhiều người quản lý.
+- Phân quyền kế toán.
+- Nhân viên bảo trì.
+- Doanh thu và chi phí đa dạng.
+
+Các tình huống dữ liệu:
+
+- Phòng trống.
+- Phòng có khách.
+- Phòng sắp trả.
+- Phòng giữ chỗ.
+- Phòng đang sửa.
+- Hợp đồng tương lai.
+- Tiền cọc chưa đủ.
+- Hóa đơn thiếu chỉ số.
+- Hóa đơn quá hạn.
+- Thanh toán một phần.
+- Chuyển phòng.
+- Tài sản hư hỏng.
+- Bảo trì định kỳ.
+- Hoàn cọc.
+- Gia hạn hợp đồng.
+
+Tạo deterministic seed generator.
+
+Tạo tùy chọn chọn bộ dữ liệu mẫu.
+
+Không tự động tải toàn bộ bộ dữ liệu lớn
+nếu có thể ảnh hưởng hiệu năng trên thiết bị yếu.
+
+==================================================
+45. AUTOMATED TESTING V1.2
+==================================================
+
+Giữ toàn bộ test hợp lệ của V1.1.
+
+Bổ sung các test sau.
+
+A. INVOICE AND PRICING
+
+01. PENDING_DATA được tính lại đúng cùng invoiceId.
+02. Không tạo invoice trùng sau khi bổ sung chỉ số.
+03. Hóa đơn đã phát hành không bị sửa tự động.
+04. Hóa đơn thiếu dữ liệu không được phát hành.
+05. Tính giá 2 người.
+06. Tính giá 3 người.
+07. Tính giá nhiều phương tiện.
+08. Không tính phí đã bao gồm.
+09. Không coi phí chưa biết là 0.
+10. Bảng giá thay đổi không làm sai snapshot cũ.
+
+B. AVAILABILITY
+
+11. Search không hiển thị phòng đang thuê như còn trống.
+12. Map không hiển thị phòng bảo trì như còn trống.
+13. AI không đề xuất phòng không đủ điều kiện.
+14. Homepage chỉ hiển thị trạng thái chính xác.
+15. Phòng đã lưu hiển thị đúng trạng thái mới.
+16. Hợp đồng tương lai không sai trạng thái hiện tại.
+17. Hợp đồng trùng kỳ bị chặn.
+18. Phòng hết hạn xác nhận được xử lý đúng.
+19. Tin nháp không xuất hiện công khai.
+20. Giá tòa nhà lấy từ đơn vị còn khả dụng.
+
+C. PROPERTY MANAGEMENT
+
+21. Tạo tòa nhà.
+22. Tạo tầng hàng loạt.
+23. Tạo 50 phòng đúng quy tắc.
+24. Không tạo room code trùng.
+25. Sao chép tầng không sao chép khách thuê.
+26. Tạo giường.
+27. Thuê một giường trong phòng sáu giường.
+28. Không cho thuê cùng giường trùng thời gian.
+29. Không cho thuê nguyên phòng khi có giường đang thuê.
+30. Tỷ lệ lấp đầy theo giường chính xác.
+
+D. OPERATION
+
+31. Quick Check-in hoàn chỉnh.
+32. Check-out có công nợ.
+33. Check-out có hoàn cọc.
+34. Không hoàn cọc trùng.
+35. Chuyển phòng.
+36. Chuyển phòng không tạo trùng tiền thuê.
+37. Gia hạn hợp đồng.
+38. Không gia hạn chồng lấn.
+39. Phụ lục điều chỉnh đúng ngày hiệu lực.
+40. Bàn giao tài sản đúng phòng.
+
+E. FINANCE
+
+41. Phiếu thu liên kết thanh toán.
+42. Thu tiền cọc không tăng doanh thu.
+43. Chuyển quỹ không tăng doanh thu.
+44. Ghi nhận chi phí.
+45. Chi phí sửa chữa không ghi trùng.
+46. Công nợ khớp hóa đơn.
+47. Thanh toán nhiều hóa đơn.
+48. Hoàn tiền cập nhật số dư.
+49. Sổ quỹ khớp giao dịch.
+50. Số dư cuối kỳ chính xác.
+
+F. DATA AND PERMISSION
+
+51. IndexedDB không bị state cũ ghi đè khi khởi động.
+52. Đồng bộ nhiều tab theo revision.
+53. Migration không mất dữ liệu.
+54. Import không nhân đôi dữ liệu.
+55. Import sai quan hệ bị cảnh báo.
+56. QR riêng tư kiểm tra quyền.
+57. Nhân viên không xem dữ liệu ngoài phạm vi.
+58. Tenant không xem dữ liệu người khác.
+59. Không xuất dữ liệu trái quyền.
+60. Backup và restore giữ nguyên tổng tiền.
+
+Tạo ít nhất các kịch bản kiểm thử trên
+với assertions có ý nghĩa nghiệp vụ.
+
+Không tạo test hình thức.
+
+Không yêu cầu đạt số lượng bằng cách nhân bản
+những test giống nhau.
+
+==================================================
+46. BROWSER END-TO-END ACCEPTANCE
+==================================================
+
+Nếu môi trường hỗ trợ Playwright hoặc công cụ tương đương,
+thực hiện các workflow sau qua giao diện trình duyệt.
+
+E2E-01:
+Chủ nhà mới tạo tòa nhà 5 tầng, 50 phòng.
+
+E2E-02:
+Chủ nhà cấu hình bảng phí và đăng phòng.
+
+E2E-03:
+Người tìm phòng nhập 2 người, 2 xe,
+tổng ngân sách 5 triệu và đặt lịch.
+
+E2E-04:
+Chủ nhà nhận lịch, tạo hợp đồng,
+thu cọc một phần và nhận phòng.
+
+E2E-05:
+Chủ nhà lập hóa đơn thiếu chỉ số,
+bổ sung chỉ số và phát hành lại.
+
+E2E-06:
+Người thuê xem hóa đơn và thanh toán hai lần
+để hoàn tất công nợ.
+
+E2E-07:
+Người thuê yêu cầu bảo trì,
+nhân viên xử lý và ghi nhận chi phí.
+
+E2E-08:
+Người thuê chuyển sang phòng khác.
+
+E2E-09:
+Người thuê trả phòng, đối chiếu và hoàn cọc.
+
+E2E-10:
+Chủ nhà xuất Excel, PDF, in QR,
+reload và kiểm tra dữ liệu.
+
+Trường hợp không có khả năng chạy browser tests:
+
+Ghi rõ NOT EXECUTED.
+Không thay thế bằng kết quả suy đoán.
+
+==================================================
+47. PRODUCTION ADAPTERS
+==================================================
+
+Tiếp tục duy trì Demo Mode hoạt động độc lập.
+
+Chưa bắt buộc:
+
+- Supabase.
+- Gemini API.
+- Google Maps API.
+- Payment Gateway.
+- SMS.
+- Email.
+- eKYC.
+- Electronic Signature.
+- Cloud Storage.
+- n8n.
+- NEXO ERP.
+- VinaOffice.
+
+Không tự đăng ký dịch vụ.
+
+Không kích hoạt thanh toán thật.
+
+Không gửi email thật.
+
+Không phát sinh chi phí ngoài ý muốn.
+
+Chuẩn bị các interface để tích hợp sau:
+
+DatabaseProvider
+AuthenticationProvider
+StorageProvider
+AIProvider
+MapProvider
+RoutingProvider
+PaymentProvider
+NotificationProvider
+SignatureProvider
+IdentityProvider
+ERPProvider
+
+Trong Integration Center ghi rõ:
+
+NOT_CONFIGURED
+DEMO
+CONFIGURED
+CONNECTED
+ERROR
+DISABLED
+
+Không hiển thị Connected nếu chưa xác minh.
+
+Production Mode không được tự chuyển sang Demo Mode
+khi xác thực hoặc database gặp lỗi.
+
+==================================================
+48. PROJECT MASTER MODULE TRACKER
+==================================================
+
+Tạo file bắt buộc:
+
+docs/MASTER_MODULE_TRACKER.md
+
+Giữ nguyên mã module từ Master Prompt ban đầu.
+
+M01. Public Homepage.
+M02. Property Categories.
+M03. Advanced Search.
+M04. Listing Card.
+M05. Property Detail.
+M06. Live Availability.
+M07. True Cost Calculator.
+M08. AI Rental Assistant.
+M09. Smart Maps.
+M10. Compare and Favorites.
+M11. Video Reels and Virtual Tour.
+M12. Roommate Matching.
+M13. Booking and Room Tour.
+M14. Trust and Verification.
+M15. Create and Manage Listings.
+M16. Host Property Management.
+M17. Landlord Dashboard.
+M18. Tenant Management.
+M19. Contract Management.
+M20. Deposit and Move-in/Move-out.
+M21. Electricity Water Utilities.
+M22. Billing Payment Debt.
+M23. Finance and Profitability.
+M24. Asset and Maintenance.
+M25. CRM and Lead Management.
+M26. Tenant Living Portal.
+M27. Messaging and Notification.
+M28. Verified Reviews.
+M29. Living Service Marketplace.
+M30. Broker and Partner.
+M31. Host Mini Website.
+M32. SaaS Subscription.
+M33. Market Insights.
+M34. AI for Landlord.
+M35. Super Admin.
+M36. CMS and SEO.
+M37. Marketing and Growth.
+M38. Master Data.
+
+Bổ sung:
+
+M39. Smart Building.
+M40. NESTRA QR.
+M41. NESTRA Budget.
+M42. NESTRA Campus.
+M43. NESTRA Work.
+M44. NESTRA Move.
+M45. Smart Pricing.
+M46. Digital Handover.
+M47. Business Intelligence.
+M48. NESTRA Community.
+
+Không thay thế danh sách 48 module trên
+bằng danh sách các task riêng của V1.2.
+
+Mỗi module cần có:
+
+- Module ID.
+- Name.
+- Business Purpose.
+- Public Route.
+- Portal.
+- Status.
+- Implemented Features.
+- Missing Features.
+- Source Files.
+- Test Evidence.
+- Production Dependencies.
+- Priority.
+- Target Version.
+
+Status:
+
+NOT_STARTED
+PLANNED
+PARTIAL
+FUNCTIONAL_DEMO
+IMPLEMENTED
+REQUIRES_CONFIGURATION
+BLOCKED
+PRODUCTION_VERIFIED
+
+Không ghi PRODUCTION_VERIFIED
+nếu chưa thực sự kiểm thử môi trường production.
+
+Các module chưa thuộc phạm vi V1.2
+vẫn cần ghi nhận hiện trạng chính xác.
+
+==================================================
+49. DOCUMENTATION DELIVERABLES
+==================================================
+
+Tạo hoặc cập nhật:
+
+README.md
+CHANGELOG.md
+.env.example
+
+docs/V1.2_PRE_UPGRADE_AUDIT.md
+docs/V1.2_IMPLEMENTATION_STATUS.md
+docs/V1.2_ARCHITECTURE.md
+docs/V1.2_BUSINESS_RULES.md
+docs/V1.2_PROPERTY_MANAGEMENT.md
+docs/V1.2_SMART_BUILDING.md
+docs/V1.2_OCCUPANCY.md
+docs/V1.2_BED_MANAGEMENT.md
+docs/V1.2_ROOM_TRANSFER.md
+docs/V1.2_HANDOVER.md
+docs/V1.2_QR_MANAGEMENT.md
+docs/V1.2_FINANCIAL_RULES.md
+docs/V1.2_IMPORT_EXPORT.md
+docs/V1.2_DATA_MIGRATION.md
+docs/V1.2_DEMO_GUIDE.md
+docs/V1.2_TEST_RESULTS.md
+docs/V1.2_BROWSER_TESTS.md
+docs/V1.2_KNOWN_LIMITATIONS.md
+docs/V1.2_PRODUCTION_CHECKLIST.md
+docs/V1.2_NEXT_ROADMAP.md
+docs/MASTER_MODULE_TRACKER.md
+docs/CI_SETUP.md
+
+Cập nhật version:
+
+package.json version = 1.2.0
+
+Đồng bộ lockfile hiện có nếu cần.
+
+==================================================
+50. IMPLEMENTATION ORDER
+==================================================
+
+Thực hiện theo thứ tự:
+
+PHASE 1 – AUDIT AND BASELINE
+
+- Read existing source.
+- Inspect architecture.
+- Check existing tests.
+- Verify baseline build.
+- Identify data risks.
+
+PHASE 2 – CRITICAL FIXES
+
+- Pending Invoice.
+- Marketplace Availability.
+- Household Cost.
+- IndexedDB consistency.
+
+PHASE 3 – ARCHITECTURE
+
+- AppContext refactoring.
+- HostPortal splitting.
+- Queries and selectors.
+- Service normalization.
+
+PHASE 4 – ADVANCED PROPERTY MANAGEMENT
+
+- Properties.
+- Buildings.
+- Floors.
+- Rooms.
+- Beds.
+- Room Types.
+- Bulk Operations.
+- Smart Building.
+- Timeline.
+
+PHASE 5 – OPERATIONS
+
+- Check-in.
+- Check-out.
+- Room Transfer.
+- Contract Renewal.
+- Appendix.
+- Handover.
+- Rental Adjustment.
+- Utility Quick Entry.
+
+PHASE 6 – FINANCE
+
+- Cashbook.
+- Expenses.
+- Debt Collection.
+- Financial reconciliation.
+
+PHASE 7 – MANAGEMENT TOOLS
+
+- Assets.
+- Staff.
+- QR Center.
+- Excel Import Export.
+- Document Center.
+- Maintenance Calendar.
+
+PHASE 8 – USER EXPERIENCE
+
+- Onboarding.
+- Operations Dashboard.
+- Mobile Optimization.
+- Global Search.
+- Cross-portal integration.
+
+PHASE 9 – QUALITY ASSURANCE
+
+- Regression tests.
+- Integration tests.
+- Browser tests.
+- Typecheck.
+- Build.
+- CI configuration.
+- Documentation.
+
+Không dừng lại sau khi lập kế hoạch.
+
+Tiếp tục triển khai các phase trong khả năng thực tế
+của môi trường hiện tại.
+
+Nếu không thể hoàn tất toàn bộ trong một lượt:
+
+- Ưu tiên hoàn thành Phase 1 và Phase 2.
+- Giữ source code build được.
+- Giữ các chức năng hiện hữu.
+- Không tạo placeholder chỉ để đủ số lượng.
+- Ghi lại chính xác các phần còn thiếu.
+- Tiếp tục những phần khả thi mà không cần hỏi lại.
+
+==================================================
+51. FINAL QUALITY CONTROL
+==================================================
+
+Kiểm tra:
+
+- Không có TypeScript errors chưa xử lý.
+- Không có import lỗi.
+- Không có dependency không tồn tại.
+- Không có route trống.
+- Không có button giả.
+- Không có thao tác lưu dữ liệu giả.
+- Không có lỗi hóa đơn trùng.
+- Không có khoản thu cọc tự động.
+- Không có khoản tiền hardcode trong business logic.
+- Không có dữ liệu tenant sai tài khoản.
+- Không có fallback sang tổ chức khác.
+- Không có dữ liệu bị mất sau migration.
+- Không có trạng thái phòng sai giữa các portal.
+- Không có báo cáo doanh thu cộng trùng tiền cọc.
+- Không có thông báo lưu thành công nếu lưu thất bại.
+- Không có dữ liệu cá nhân trong QR công khai.
+- Không có layout tràn trên mobile.
+
+Chạy:
+
+Type checking.
+Unit tests.
+Integration tests.
+Production build.
+Browser tests khi hỗ trợ.
+
+Sửa các lỗi thực tế phát hiện.
+
+Không vô hiệu hóa TypeScript hoặc bỏ qua lỗi
+chỉ để build thành công.
+
+==================================================
+52. FINAL DELIVERY REPORT
+==================================================
+
+Sau khi triển khai hãy trả báo cáo bằng tiếng Việt:
+
+01. Phiên bản trước nâng cấp.
+02. Phiên bản sau nâng cấp.
+03. Kết quả baseline.
+04. Danh sách lỗi V1.1 phát hiện.
+05. Danh sách lỗi đã sửa.
+06. Tiến độ từng hạng mục A01–A08.
+07. Tiến độ từng hạng mục B01–B12.
+08. Tiến độ từng hạng mục C01–C12.
+09. Tiến độ Smart Building.
+10. Tiến độ NESTRA QR.
+11. Tiến độ Excel Import Export.
+12. Tiến độ Digital Handover.
+13. Danh sách file mới.
+14. Danh sách file đã sửa.
+15. Kết quả migration.
+16. Số test đã viết.
+17. Số test đã chạy.
+18. Số test Passed.
+19. Số test Failed.
+20. Số test chưa chạy.
+21. Kết quả TypeScript.
+22. Kết quả build.
+23. Kết quả browser test.
+24. Tình trạng GitHub Actions.
+25. Các dịch vụ chưa kích hoạt.
+26. Các chức năng còn thiếu.
+27. Các giới hạn kỹ thuật.
+28. Các bước cần thực hiện trước production.
+29. Đề xuất phiên bản tiếp theo.
+
+Báo cáo phải phản ánh source code và kết quả thực tế.
+
+Không tự bịa kết quả.
+
+Không tuyên bố tất cả module DONE
+khi chỉ hoàn thành giao diện hoặc tài liệu.
+
+==================================================
+53. EXECUTE NOW
+==================================================
+
+Hãy bắt đầu trực tiếp nâng cấp source code hiện tại.
+
+PROJECT: NESTRA PRO
+
+TARGET VERSION: 1.2.0
+
+UPGRADE:
+ADVANCED PROPERTY MANAGEMENT
+& OPERATIONAL EXCELLENCE
+
+PRIORITIES:
+
+1. FIX EXISTING BUSINESS DEFECTS.
+2. PRESERVE ALL EXISTING DATA.
+3. ENSURE CROSS-PORTAL CONSISTENCY.
+4. BUILD ADVANCED PROPERTY MANAGEMENT.
+5. BUILD SMART BUILDING.
+6. BUILD NESTRA QR.
+7. IMPROVE FINANCIAL INTEGRITY.
+8. IMPROVE MOBILE OPERATIONS.
+9. KEEP FUNCTIONAL DEMO AVAILABLE.
+10. TEST AND DOCUMENT EVERYTHING.
+
+NO PAID SERVICES REQUIRED.
+NO PRODUCTION DEPLOYMENT REQUIRED.
+NO EXTERNAL ACCOUNT REGISTRATION REQUIRED.
+
+KEEP THE APPLICATION RUNNING.
+
+Do not spend the entire response explaining the plan.
+
+Inspect the current project, modify the source code,
+run the available tests, fix the defects and deliver
+the upgraded application.
+
+START IMPLEMENTATION NOW.

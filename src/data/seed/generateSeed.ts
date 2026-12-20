@@ -971,14 +971,84 @@ export function generateInitialDemoState(): AppStateData {
     { id: "md-8", group: "Lý do trả phòng", code: "RELOCATE", nameVi: "Chuyển nơi làm việc / học tập", nameEn: "Relocation", description: "Báo trước đúng hạn hợp đồng", status: "ACTIVE", sortOrder: 1, effectiveDate: "2025-01-01", createdAt: nowIso, updatedAt: nowIso },
   ];
 
+  const seedAssets = [
+    { id: "ast-1", code: "TS-P101-AC", name: "Máy lạnh Daikin Inverter 1HP", category: "Máy lạnh", brand: "Daikin", purchaseDate: "2024-06-01", purchasePrice: 8900000, warrantyEndDate: "2027-06-01", organizationId: "org-1", buildingId: "bld-1", roomId: "rm-101", condition: "GOOD" as const, status: "IN_USE" as const },
+    { id: "ast-2", code: "TS-P101-FR", name: "Tủ lạnh Aqua 180L", category: "Tủ lạnh", brand: "Aqua", purchaseDate: "2024-06-01", purchasePrice: 4800000, warrantyEndDate: "2026-12-31", organizationId: "org-1", buildingId: "bld-1", roomId: "rm-101", condition: "GOOD" as const, status: "IN_USE" as const },
+    { id: "ast-3", code: "TS-P102-WM", name: "Máy nước nóng Ferroli", category: "Máy nước nóng", brand: "Ferroli", purchaseDate: "2023-08-15", purchasePrice: 2600000, warrantyEndDate: "2026-08-15", organizationId: "org-1", buildingId: "bld-1", roomId: "rm-102", condition: "NORMAL" as const, status: "MAINTENANCE" as const },
+    { id: "ast-4", code: "TS-P202-AC", name: "Máy lạnh Panasonic 1.5HP", category: "Máy lạnh", brand: "Panasonic", purchaseDate: "2025-01-10", purchasePrice: 10500000, warrantyEndDate: "2028-01-10", organizationId: "org-1", buildingId: "bld-1", roomId: "rm-202", condition: "NEW" as const, status: "IN_USE" as const },
+  ];
+
+  const seedStaff = [
+    { id: "stf-1", employeeCode: "NV-001", organizationId: "org-1", name: "Anh Khoa", email: "host@nestra-demo.vn", phoneMasked: "0903***111", position: "Chủ nhà / Quản lý", role: "org_owner" as const, assignedBuildingIds: ["bld-1", "bld-2"], startDate: "2024-01-01", status: "ACTIVE" as const },
+    { id: "stf-2", employeeCode: "NV-002", organizationId: "org-1", name: "Ngọc Linh", email: "accountant@nestra-demo.vn", phoneMasked: "0908***222", position: "Kế toán thu chi", role: "accountant" as const, assignedBuildingIds: ["bld-1", "bld-2"], startDate: "2024-06-01", status: "ACTIVE" as const },
+    { id: "stf-3", employeeCode: "NV-003", organizationId: "org-1", name: "Minh Tuấn", email: "tech@nestra-demo.vn", phoneMasked: "0912***333", position: "Kỹ thuật & Ghi điện", role: "maintenance" as const, assignedBuildingIds: ["bld-1"], startDate: "2025-02-01", status: "ACTIVE" as const },
+  ];
+
+  const seedProperties = buildings.map((b, idx) => ({
+    id: `prop-${b.id}`,
+    code: `BDS-${String(idx + 1).padStart(3, "0")}`,
+    name: b.name,
+    propertyType: "boarding_house",
+    organizationId: b.organizationId,
+    managementType: "owned_operated" as const,
+    province: b.city,
+    ward: b.ward,
+    addressDisplay: b.streetAddress,
+    legacyAddress: b.legacyArea,
+    lat: b.lat,
+    lng: b.lng,
+    images: b.image ? [b.image] : [],
+    status: "ACTIVE" as const,
+    createdAt: nowIso,
+  }));
+
+  const seenFloorKeys = new Set<string>();
+  const seedFloors: NonNullable<AppStateData["floors"]> = [];
+  for (const r of rooms) {
+    const k = `${r.buildingId}-F${r.floor}`;
+    if (seenFloorKeys.has(k)) continue;
+    seenFloorKeys.add(k);
+    seedFloors.push({
+      id: `flr-${r.buildingId}-${r.floor}`,
+      code: r.floor === 0 ? "G" : `F${r.floor}`,
+      name: r.floor === 0 ? "Tầng trệt" : `Tầng ${r.floor}`,
+      buildingId: r.buildingId,
+      organizationId: r.organizationId,
+      floorType: r.floor === 0 ? "ground" : "standard",
+      sortOrder: r.floor,
+      status: "ACTIVE",
+    });
+  }
+
+  const seedCashAccounts = organizations.flatMap((o) => [
+    { id: `ca-cash-${o.id}`, organizationId: o.id, name: "Quỹ tiền mặt", type: "cash" as const, openingBalance: o.id === "org-1" ? 12_000_000 : 5_000_000 },
+    { id: `ca-bank-${o.id}`, organizationId: o.id, name: "TK Ngân hàng (Demo)", type: "bank" as const, accountNumberMasked: "****8888", openingBalance: o.id === "org-1" ? 45_000_000 : 20_000_000 },
+  ]);
+
+  const seedRoomTypeTemplates = [
+    { id: "rtt-std-org-1", organizationId: "org-1", code: "STANDARD", name: "Phòng trọ tiêu chuẩn", defaultArea: 22, defaultCapacity: 2, defaultRent: 3_500_000, defaultDeposit: 3_500_000, defaultAmenities: ["wifi", "window", "ac"], defaultFurniture: ["Giường", "Tủ đồ"], status: "ACTIVE" as const },
+    { id: "rtt-stu-org-1", organizationId: "org-1", code: "STUDIO", name: "Studio ban công", defaultArea: 30, defaultCapacity: 2, defaultRent: 5_500_000, defaultDeposit: 5_500_000, defaultAmenities: ["wifi", "ac", "balcony", "kitchen"], defaultFurniture: ["Giường", "Tủ lạnh", "Máy lạnh", "Bếp"], status: "ACTIVE" as const },
+    { id: "rtt-dup-org-1", organizationId: "org-1", code: "DUPLEX", name: "Duplex gác lửng", defaultArea: 38, defaultCapacity: 3, defaultRent: 6_800_000, defaultDeposit: 6_800_000, defaultAmenities: ["wifi", "ac", "kitchen", "washer"], defaultFurniture: ["Sofa", "Giường", "Máy lạnh"], status: "ACTIVE" as const },
+  ];
+
+  const nowFullIso = new Date().toISOString();
+
   return {
-    schemaVersion: "1.1.0",
-    seedVersion: "1.1.0",
-    lastMigratedAt: new Date().toISOString(),
+    schemaVersion: "1.2.0",
+    dataVersion: 2,
+    revision: 1,
+    seedVersion: "1.2.0",
+    updatedAt: nowFullIso,
+    migrationVersion: "1.2.0",
+    migrationCompletedAt: nowFullIso,
+    lastMigratedAt: nowFullIso,
     organizations,
     organizationMemberships,
     branches,
+    properties: seedProperties,
     buildings,
+    floors: seedFloors,
+    roomTypeTemplates: seedRoomTypeTemplates,
     beds: [],
     rooms,
     reservations: [],
@@ -988,11 +1058,19 @@ export function generateInitialDemoState(): AppStateData {
     tenantLinkRequests: [],
     contracts,
     pricingRules,
+    priceHistory: [],
     meterReadings,
     invoices,
     payments,
     deposits,
+    cashAccounts: seedCashAccounts,
+    cashTransactions: [],
     expenses,
+    debtPromises: [],
+    assets: seedAssets,
+    staffMembers: seedStaff,
+    handovers: [],
+    qrCodes: [],
     bookings,
     maintenanceTickets,
     leads,

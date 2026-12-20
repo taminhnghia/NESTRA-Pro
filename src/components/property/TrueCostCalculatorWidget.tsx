@@ -3,13 +3,17 @@ import { AlertCircle } from "lucide-react";
 import { Listing } from "@/src/types/domain";
 import { calculateTrueCost } from "@/src/utils/calculator";
 import { formatVND } from "@/src/utils/format";
+import { useHousehold } from "@/src/contexts/HouseholdContext";
+import { CostScenarioSelector } from "@/src/components/marketplace/HouseholdCostControls";
 
 export function TrueCostCalculatorWidget({ listing }: { listing: Listing }) {
-  const [occupants, setOccupants] = useState(Math.min(2, listing.maxOccupants));
-  const [vehicles, setVehicles] = useState(1);
-  const [electricityKwh, setElectricityKwh] = useState(100);
-  const [waterM3, setWaterM3] = useState(4);
+  const { profile, updateProfile } = useHousehold();
   const [leaseMonths, setLeaseMonths] = useState(listing.minLeaseMonths || 12);
+
+  const occupants = profile.occupants;
+  const vehicles = profile.numberOfMotorcycles + profile.numberOfCars + profile.numberOfElectricVehicles;
+  const electricityKwh = profile.estimatedElectricityKwh;
+  const waterM3 = profile.estimatedWaterM3;
 
   const result = calculateTrueCost({
     baseRent: listing.baseRent,
@@ -24,23 +28,25 @@ export function TrueCostCalculatorWidget({ listing }: { listing: Listing }) {
   });
 
   return (
-    <div className="bg-[#F5F7FA] dark:bg-slate-900 rounded-2xl p-5 border border-[#E2E8F0] dark:border-slate-800">
-      <div className="flex items-center justify-between gap-2 mb-4">
+    <div className="bg-[#F5F7FA] dark:bg-slate-900 rounded-2xl p-5 border border-[#E2E8F0] dark:border-slate-800 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-[#102A43] dark:text-white">
           Ước tính tổng chi phí thực tế
         </h3>
-        <span className="text-xs text-[#64748B] dark:text-slate-400">Tùy chỉnh mức dùng</span>
+        <span className="text-xs text-[#64748B] dark:text-slate-400">Đồng bộ toàn trang</span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+      <CostScenarioSelector />
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <label className="block">
           <span className="text-xs text-[#64748B] dark:text-slate-400 block mb-1">Số người</span>
           <input
             type="number"
             min={1}
-            max={8}
+            max={12}
             value={occupants}
-            onChange={(e) => setOccupants(Math.max(1, Number(e.target.value) || 1))}
+            onChange={(e) => updateProfile({ occupants: Math.max(1, Number(e.target.value) || 1) })}
             className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-sm font-mono tabular-nums"
           />
         </label>
@@ -49,9 +55,9 @@ export function TrueCostCalculatorWidget({ listing }: { listing: Listing }) {
           <input
             type="number"
             min={0}
-            max={5}
-            value={vehicles}
-            onChange={(e) => setVehicles(Math.max(0, Number(e.target.value) || 0))}
+            max={10}
+            value={profile.numberOfMotorcycles}
+            onChange={(e) => updateProfile({ numberOfMotorcycles: Math.max(0, Number(e.target.value) || 0) })}
             className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-sm font-mono tabular-nums"
           />
         </label>
@@ -62,7 +68,7 @@ export function TrueCostCalculatorWidget({ listing }: { listing: Listing }) {
             min={0}
             step={10}
             value={electricityKwh}
-            onChange={(e) => setElectricityKwh(Math.max(0, Number(e.target.value) || 0))}
+            onChange={(e) => updateProfile({ estimatedElectricityKwh: Math.max(0, Number(e.target.value) || 0) })}
             className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-sm font-mono tabular-nums"
           />
         </label>
@@ -134,7 +140,7 @@ export function TrueCostCalculatorWidget({ listing }: { listing: Listing }) {
         </div>
       </div>
 
-      <input type="hidden" value={waterM3} onChange={(e) => setWaterM3(Number(e.target.value))} />
+      <input type="hidden" value={waterM3} onChange={(e) => updateProfile({ estimatedWaterM3: Math.max(0, Number(e.target.value) || 0) })} />
     </div>
   );
 }

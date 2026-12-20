@@ -5,16 +5,28 @@ import { useApp } from "@/src/contexts/AppContext";
 import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { SafeImage } from "@/src/components/common/SafeImage";
 import { formatVND } from "@/src/utils/format";
-import { quickEstimateListingTotal } from "@/src/utils/calculator";
+import { estimateWithHouseholdProfile } from "@/src/utils/calculator";
+import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
+import { useHousehold } from "@/src/contexts/HouseholdContext";
 
 export function VideoReelsPage() {
   const { state, toggleFavorite, notify } = useApp();
-  const reels = state.listings.filter((l) => l.hasVideo || l.isVerified).slice(0, 6);
+  const { profile } = useHousehold();
+  const reels = MarketplaceQueryService.getPublicListings(state).filter((l) => l.hasVideo || l.isVerified).slice(0, 6);
   const [index, setIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const current = reels[index] || reels[0];
+  if (!current) {
+    return (
+      <PublicLayout>
+        <div className="max-w-[1000px] mx-auto px-4 py-16 text-center text-sm text-[#64748B]">
+          Hiện chưa có video/phòng đang mở để hiển thị.
+        </div>
+      </PublicLayout>
+    );
+  }
   const isFav = state.favorites.includes(current.id);
-  const est = quickEstimateListingTotal(current, 1);
+  const est = estimateWithHouseholdProfile(current, profile);
 
   const prev = () => setIndex((i) => (i > 0 ? i - 1 : reels.length - 1));
   const next = () => setIndex((i) => (i + 1) % reels.length);

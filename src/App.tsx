@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import { AppProvider } from "@/src/contexts/AppContext";
+import { HouseholdProvider } from "@/src/contexts/HouseholdContext";
 import { ToastContainer } from "@/src/components/common/ToastContainer";
 import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { HomePage } from "@/src/pages/public/HomePage";
@@ -41,6 +42,7 @@ function NotFoundPage() {
 export default function App() {
   return (
     <AppProvider>
+      <HouseholdProvider>
       <BrowserRouter>
         <Routes>
           {/* Public Marketplace */}
@@ -88,6 +90,7 @@ export default function App() {
         </Routes>
         <ToastContainer />
       </BrowserRouter>
+      </HouseholdProvider>
     </AppProvider>
   );
 }

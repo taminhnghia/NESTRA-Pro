@@ -171,6 +171,33 @@ export function quickEstimateListingTotal(
   });
 }
 
+export function estimateWithHouseholdProfile(
+  listing: Listing,
+  profile: {
+    occupants: number;
+    numberOfMotorcycles: number;
+    numberOfCars: number;
+    numberOfElectricVehicles: number;
+    estimatedElectricityKwh: number;
+    estimatedWaterM3: number;
+    expectedRentalMonths: number;
+  }
+): CostCalculatorResult {
+  return calculateTrueCost({
+    baseRent: listing.baseRent,
+    depositAmount: listing.depositAmount,
+    feeRules: listing.feeRules,
+    occupants: Math.max(1, profile.occupants),
+    vehicles: Math.max(0, profile.numberOfMotorcycles),
+    cars: Math.max(0, profile.numberOfCars),
+    evVehicles: Math.max(0, profile.numberOfElectricVehicles),
+    electricityKwh: Math.max(0, profile.estimatedElectricityKwh),
+    waterM3: Math.max(0, profile.estimatedWaterM3),
+    leaseMonths: Math.max(1, profile.expectedRentalMonths || listing.minLeaseMonths || 12),
+    prepaidMonths: 1,
+  });
+}
+
 export interface MatchWeights {
   budget: number;
   travelTime: number;

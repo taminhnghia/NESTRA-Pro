@@ -1,6 +1,18 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, X, Sun, Moon, ArrowLeft } from "lucide-react";
+import {
+  Menu,
+  X,
+  Sun,
+  Moon,
+  ArrowLeft,
+  Search,
+  Plus,
+  Building2,
+  Receipt,
+  Zap,
+  LayoutDashboard,
+} from "lucide-react";
 import { NestraLogo } from "@/src/components/common/NestraLogo";
 import { useApp } from "@/src/contexts/AppContext";
 import { DEMO_ACCOUNTS } from "@/src/data/seed/generateSeed";
@@ -24,12 +36,37 @@ export function PortalLayout({
   navItems,
   children,
 }: PortalLayoutProps) {
-  const { darkMode, toggleDarkMode, currentAccount, switchAccount } = useApp();
+  const { darkMode, toggleDarkMode, currentAccount, switchAccount, storageStatus } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [quickSheetOpen, setQuickSheetOpen] = useState(false);
 
+  const isHostPortal = location.pathname.startsWith("/host");
   const activeNav = navItems.find((i) => location.pathname === i.to) || navItems[0];
+
+  // Global Search shortcut: Ctrl+K / Cmd+K
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setSearchOpen(false);
+        setQuickSheetOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return navItems.slice(0, 8);
+    return navItems.filter((item) => item.label.toLowerCase().includes(q) || item.to.toLowerCase().includes(q));
+  }, [navItems, searchQuery]);
 
   const renderSidebar = () => (
     <div className="flex flex-col h-full bg-white dark:bg-[#0F1B2A] border-r border-[#E2E8F0] dark:border-slate-800">
@@ -55,7 +92,7 @@ export function PortalLayout({
         </p>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+      <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = location.pathname === item.to;
@@ -64,9 +101,9 @@ export function PortalLayout({
               key={item.to}
               to={item.to}
               onClick={() => setSidebarOpen(false)}
-              className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
                 active
-                  ? "bg-[#E5F8F2] dark:bg-emerald-950/50 text-[#007F64] dark:text-emerald-400"
+                  ? "bg-[#E5F8F2] dark:bg-emerald-950/50 text-[#007F64] dark:text-emerald-400 font-semibold"
                   : "text-[#64748B] dark:text-slate-400 hover:bg-[#F5F7FA] dark:hover:bg-slate-800 hover:text-[#102A43] dark:hover:text-white"
               }`}
             >
@@ -111,13 +148,13 @@ export function PortalLayout({
   return (
     <div className="min-h-screen flex bg-[#F5F7FA] dark:bg-[#0B1622] text-[#0F172A] dark:text-slate-100">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen print:hidden">
         {renderSidebar()}
       </aside>
 
       {/* Mobile Sidebar */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
           <div className="fixed inset-0 bg-black/45" onClick={() => setSidebarOpen(false)} />
           <aside className="relative w-64 max-w-[80vw] h-full shadow-xl">{renderSidebar()}</aside>
         </div>
@@ -125,7 +162,7 @@ export function PortalLayout({
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0B1622]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0B1622]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -146,8 +183,16 @@ export function PortalLayout({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline text-xs font-medium text-[#64748B] dark:text-slate-400 whitespace-nowrap">
-              Dữ liệu Demo
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-xs text-[#64748B] hover:border-[#00A982]"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Tìm nhanh...</span>
+              <kbd className="font-mono text-[10px] px-1 rounded bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700">Ctrl K</kbd>
+            </button>
+            <span className="hidden md:inline text-[11px] font-medium text-[#64748B] dark:text-slate-400 whitespace-nowrap">
+              {storageStatus.error ? "Lỗi lưu cục bộ" : `Demo · v1.2`}
             </span>
             <button
               onClick={toggleDarkMode}
@@ -159,8 +204,102 @@ export function PortalLayout({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main className={`flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto ${isHostPortal ? "pb-24 lg:pb-6" : ""}`}>
+          {children}
+        </main>
       </div>
+
+      {/* Mobile Bottom Navigation for Host Portal */}
+      {isHostPortal && (
+        <nav className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white dark:bg-[#0F1B2A] border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-5 h-16 px-1 print:hidden">
+          <Link to="/host/dashboard" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/dashboard" ? "text-[#007F64]" : "text-[#64748B]"}`}>
+            <LayoutDashboard className="w-5 h-5" /> Tổng quan
+          </Link>
+          <Link to="/host/smart-building" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/smart-building" ? "text-[#007F64]" : "text-[#64748B]"}`}>
+            <Building2 className="w-5 h-5" /> Sơ đồ
+          </Link>
+          <button
+            type="button"
+            onClick={() => setQuickSheetOpen(true)}
+            aria-label="Thao tác nhanh"
+            className="flex flex-col items-center justify-center"
+          >
+            <span className="w-10 h-10 rounded-full bg-[#00A982] text-white flex items-center justify-center shadow-md">
+              <Plus className="w-5 h-5" />
+            </span>
+          </button>
+          <Link to="/host/utilities/quick-entry" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/utilities/quick-entry" ? "text-[#007F64]" : "text-[#64748B]"}`}>
+            <Zap className="w-5 h-5" /> Điện nước
+          </Link>
+          <Link to="/host/invoices" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/invoices" ? "text-[#007F64]" : "text-[#64748B]"}`}>
+            <Receipt className="w-5 h-5" /> Hóa đơn
+          </Link>
+        </nav>
+      )}
+
+      {/* Quick Action Sheet */}
+      {quickSheetOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex items-end print:hidden">
+          <div className="fixed inset-0 bg-black/45" onClick={() => setQuickSheetOpen(false)} />
+          <div className="relative w-full rounded-t-3xl bg-white dark:bg-[#0F1B2A] p-5 space-y-3 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <p className="font-bold text-sm text-[#102A43] dark:text-white">Thao tác nhanh</p>
+              <button onClick={() => setQuickSheetOpen(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 text-xs font-semibold">
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/utilities/quick-entry"); }} className="p-3 rounded-xl bg-[#E5F8F2] text-[#007F64]">Ghi điện nước</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/invoices"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Lập hóa đơn</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/room-transfer"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Chuyển phòng</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/handovers"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Biên bản bàn giao</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/cashbook"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Ghi sổ thu chi</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/qr"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Tạo mã QR</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Search (Ctrl+K) Modal */}
+      {searchOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 print:hidden">
+          <div className="fixed inset-0 bg-black/45" onClick={() => setSearchOpen(false)} />
+          <div className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-[#0F1B2A] border border-[#E2E8F0] dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
+              <Search className="w-4 h-4 text-[#64748B]" />
+              <input
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm nhanh tính năng, trang quản lý..."
+                className="flex-1 bg-transparent text-sm outline-none"
+              />
+              <button onClick={() => setSearchOpen(false)} className="text-xs text-[#64748B]">ESC</button>
+            </div>
+            <div className="max-h-72 overflow-y-auto p-2">
+              {searchResults.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.to}
+                    onClick={() => {
+                      navigate(item.to);
+                      setSearchOpen(false);
+                      setSearchQuery("");
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs font-medium hover:bg-[#E5F8F2] dark:hover:bg-slate-800"
+                  >
+                    <Icon className="w-4 h-4 text-[#00A982]" />
+                    <span>{item.label}</span>
+                    <span className="ml-auto font-mono text-[10px] text-[#64748B]">{item.to}</span>
+                  </button>
+                );
+              })}
+              {searchResults.length === 0 && (
+                <p className="p-4 text-center text-xs text-[#64748B]">Không tìm thấy mục phù hợp.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

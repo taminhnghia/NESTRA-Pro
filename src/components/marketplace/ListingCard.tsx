@@ -3,7 +3,8 @@ import { Heart, GitCompare, Play, ShieldCheck } from "lucide-react";
 import { Listing } from "@/src/types/domain";
 import { useApp } from "@/src/contexts/AppContext";
 import { formatVND, formatRelativeTimeVi, getStatusLabelVi, hoursSince } from "@/src/utils/format";
-import { quickEstimateListingTotal } from "@/src/utils/calculator";
+import { useHousehold } from "@/src/contexts/HouseholdContext";
+import { estimateWithHouseholdProfile } from "@/src/utils/calculator";
 import { SafeImage } from "@/src/components/common/SafeImage";
 
 interface ListingCardProps {
@@ -15,9 +16,10 @@ interface ListingCardProps {
 
 export function ListingCard({ listing, highlighted, onHover, matchScore }: ListingCardProps) {
   const { state, toggleFavorite, toggleCompare } = useApp();
+  const { profile } = useHousehold();
   const isFav = state.favorites.includes(listing.id);
   const isCompared = state.compareIds.includes(listing.id);
-  const est = quickEstimateListingTotal(listing, 1);
+  const est = estimateWithHouseholdProfile(listing, profile);
   const isStale = hoursSince(listing.lastConfirmedAt) > 168; // > 7 days
 
   return (
@@ -123,7 +125,10 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
               <span className="font-sans text-xs font-normal text-[#64748B] dark:text-slate-400"> /tháng</span>
             </p>
             <p className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums">
-              Tổng dự kiến: <span className="font-medium text-[#0F172A] dark:text-slate-200">{formatVND(est.monthlyEstimatedCost, true)}</span>
+              Tổng ({profile.occupants} người): <span className="font-medium text-[#0F172A] dark:text-slate-200">{formatVND(est.monthlyEstimatedCost, true)}</span>
+              {profile.occupants > 1 && (
+                <span> · {formatVND(Math.round(est.monthlyEstimatedCost / profile.occupants), true)}/người</span>
+              )}
               {est.unknownItems.length > 0 && (
                 <span className="text-amber-600 dark:text-amber-400"> · có phí chưa rõ</span>
               )}

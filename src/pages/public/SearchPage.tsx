@@ -6,10 +6,14 @@ import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { ListingCard } from "@/src/components/marketplace/ListingCard";
 import { PROPERTY_CATEGORIES, AMENITY_LABELS, CITIES_MASTER } from "@/src/data/seed/masterData";
 import { hoursSince, normalizeVi, formatVND } from "@/src/utils/format";
-import { quickEstimateListingTotal } from "@/src/utils/calculator";
+import { estimateWithHouseholdProfile } from "@/src/utils/calculator";
+import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
+import { useHousehold } from "@/src/contexts/HouseholdContext";
+import { HouseholdCostCalculator } from "@/src/components/marketplace/HouseholdCostControls";
 
 export function SearchPage() {
   const { state, saveSearch } = useApp();
+  const { profile } = useHousehold();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [query, setQuery] = useState(searchParams.get("q") || "");
@@ -45,9 +49,10 @@ export function SearchPage() {
   const filteredListings = useMemo(() => {
     const qNorm = normalizeVi(query);
     const maxNum = maxCost ? Number(maxCost) : null;
+    const publicListings = MarketplaceQueryService.getPublicListings(state);
 
-    const list = state.listings.filter((item) => {
-      if (!includeUnconfirmed && (item.status === "UNCONFIRMED" || hoursSince(item.lastConfirmedAt) > 168)) {
+    const list = publicListings.filter((item) => {
+      if (!includeUnconfirmed && (item.status === "UNCONFIRMED" || item.status === "OCCUPIED" || item.status === "MAINTENANCE" || hoursSince(item.lastConfirmedAt) > 168)) {
         return false;
       }
       if (category && item.category !== category) return false;
@@ -57,9 +62,10 @@ export function SearchPage() {
         return false;
       }
       if (maxNum) {
+        const est = estimateWithHouseholdProfile(item, profile);
         const priceToCheck =
           costBasis === "total"
-            ? quickEstimateListingTotal(item, 1).monthlyEstimatedCost
+            ? est.monthlyEstimatedCost
             : item.baseRent;
         if (priceToCheck > maxNum) return false;
       }
@@ -89,8 +95,18 @@ export function SearchPage() {
           return b.baseRent - a.baseRent;
         case "total_asc":
           return (
-            quickEstimateListingTotal(a, 1).monthlyEstimatedCost -
-            quickEstimateListingTotal(b, 1).monthlyEstimatedCost
+            estimateWithHouseholdProfile(a, profile).monthlyEstimatedCost -
+            estimateWithHouseholdProfile(b, profile).monthlyEstimatedCost
+          );
+        case "per_person_asc":
+          return (
+            estimateWithHouseholdProfile(a, profile).monthlyEstimatedCost / Math.max(1, profile.occupants) -
+            estimateWithHouseholdProfile(b, profile).monthlyEstimatedCost / Math.max(1, profile.occupants)
+          );
+        case "move_in_asc":
+          return (
+            estimateWithHouseholdProfile(a, profile).initialMoveInCost -
+            estimateWithHouseholdProfile(b, profile).initialMoveInCost
           );
         case "area_desc":
           return b.area - a.area;
@@ -100,7 +116,7 @@ export function SearchPage() {
           return Number(b.isVerified) - Number(a.isVerified) || (b.rating || 0) - (a.rating || 0);
       }
     });
-  }, [state.listings, query, category, city, maxCost, costBasis, verifiedOnly, includeUnconfirmed, selectedAmenities, sortBy]);
+  }, [state, profile, query, category, city, maxCost, costBasis, verifiedOnly, includeUnconfirmed, selectedAmenities, sortBy]);
 
   const filterPanel = (
     <div className="space-y-6">
@@ -263,6 +279,8 @@ export function SearchPage() {
               <option value="confirmed">Xác nhận gần nhất</option>
               <option value="price_asc">Giá thuê thấp → cao</option>
               <option value="total_asc">Tổng chi phí thấp nhất</option>
+              <option value="per_person_asc">Chi phí / người thấp nhất</option>
+              <option value="move_in_asc">Chi phí dọn vào thấp nhất</option>
               <option value="price_desc">Giá thuê cao → thấp</option>
               <option value="area_desc">Diện tích lớn nhất</option>
             </select>
@@ -305,8 +323,9 @@ export function SearchPage() {
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
           <aside className="hidden lg:block lg:col-span-3">{filterPanel}</aside>
 
-          <section className="lg:col-span-9">
-            <div className="flex items-center justify-between gap-4 mb-5">
+          <section className="lg:col-span-9 space-y-5">
+            <HouseholdCostCalculator compact />
+            <div className="flex items-center justify-between gap-4">
               <p className="text-sm text-[#64748B] dark:text-slate-400 tabular-nums">
                 Tìm thấy <strong className="text-[#0F172A] dark:text-white">{filteredListings.length}</strong> phòng phù hợp
                 {maxCost && ` · tối đa ${formatVND(Number(maxCost), true)} (${costBasis === "total" ? "tổng phí" : "giá thuê"})`}

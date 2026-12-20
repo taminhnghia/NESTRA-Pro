@@ -1,8 +1,9 @@
 import { AppStateData } from "@/src/types/domain";
 import { hoursSince, halfOpenRangesOverlap } from "@/src/utils/format";
 import { DepositService } from "./DepositService";
+import { BillingService } from "./BillingService";
 
-export type DataQualitySeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+export type DataQualitySeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
 
 export interface DataQualityIssue {
   id: string;
@@ -17,7 +18,7 @@ export interface DataQualityIssue {
 
 export const DataQualityService = {
   /**
-   * Scans entire AppStateData for structural, relational, and financial anomalies.
+   * V1.2 Data Quality Center V2 — 20+ structural, relational, occupancy, and financial checks.
    * Never silently mutates financial data.
    */
   scan(state: AppStateData): DataQualityIssue[] {
@@ -28,6 +29,7 @@ export const DataQualityService = {
     const tenantIds = new Set(state.tenants.map((t) => t.id));
     const contractIds = new Set(state.contracts.map((c) => c.id));
     const invoiceIds = new Set(state.invoices.map((i) => i.id));
+    const today = new Date().toISOString().slice(0, 10);
 
     // 1. Rooms missing building or org link
     const orphanRooms = state.rooms.filter((r) => !bldIds.has(r.buildingId) || !orgIds.has(r.organizationId));
@@ -44,7 +46,57 @@ export const DataQualityService = {
       });
     }
 
-    // 2. Overlapping contracts on the same room
+    // 2. Floors missing building
+    const orphanFloors = (state.floors || []).filter((f) => !bldIds.has(f.buildingId));
+    if (orphanFloors.length > 0) {
+      issues.push({
+        id: "dq-orphan-floors",
+        code: "FLR_ORPHAN",
+        severity: "HIGH",
+        category: "Cấu trúc",
+        title: "Tầng không thuộc tòa nhà hợp lệ",
+        description: `${orphanFloors.length} tầng trỏ tới buildingId không tồn tại.`,
+        affectedIds: orphanFloors.map((f) => f.id),
+        suggestedAction: "Gắn lại buildingId đúng hoặc xóa tầng rác.",
+      });
+    }
+
+    // 3. Beds missing room
+    const orphanBeds = (state.beds || []).filter((b) => !roomIds.has(b.roomId));
+    if (orphanBeds.length > 0) {
+      issues.push({
+        id: "dq-orphan-beds",
+        code: "BED_ORPHAN",
+        severity: "HIGH",
+        category: "Giường",
+        title: "Giường không thuộc phòng hợp lệ",
+        description: `${orphanBeds.length} giường thiếu liên kết phòng.`,
+        affectedIds: orphanBeds.map((b) => b.code),
+        suggestedAction: "Gắn lại roomId hoặc dọn giường mồ côi.",
+      });
+    }
+
+    // 4. Duplicate room codes in same building
+    const roomCodeKeys = new Map<string, number>();
+    state.rooms.forEach((r) => {
+      const k = `${r.buildingId}:${r.code.toUpperCase()}`;
+      roomCodeKeys.set(k, (roomCodeKeys.get(k) || 0) + 1);
+    });
+    const dupRooms = Array.from(roomCodeKeys.entries()).filter(([, n]) => n > 1).map(([k]) => k);
+    if (dupRooms.length > 0) {
+      issues.push({
+        id: "dq-dup-room-codes",
+        code: "RM_DUP_CODE",
+        severity: "HIGH",
+        category: "Cấu trúc",
+        title: "Trùng mã phòng trong cùng tòa nhà",
+        description: `Phát hiện ${dupRooms.length} mã phòng bị trùng.`,
+        affectedIds: dupRooms,
+        suggestedAction: "Đổi mã phòng để đảm bảo duy nhất trong từng tòa.",
+      });
+    }
+
+    // 5. Overlapping contracts on the same room/bed
     const overlapPairs: string[] = [];
     const liveContracts = state.contracts.filter((c) =>
       ["ACTIVE", "EXPIRING_SOON", "SCHEDULED", "SIGNED"].includes(c.status)
@@ -53,7 +105,10 @@ export const DataQualityService = {
       for (let j = i + 1; j < liveContracts.length; j++) {
         const a = liveContracts[i];
         const b = liveContracts[j];
-        if (a.roomId === b.roomId && halfOpenRangesOverlap(a.startDate, a.endDate, b.startDate, b.endDate)) {
+        if (a.roomId !== b.roomId) continue;
+        // Different beds in same dorm room are allowed
+        if (a.bedId && b.bedId && a.bedId !== b.bedId) continue;
+        if (halfOpenRangesOverlap(a.startDate, a.endDate, b.startDate, b.endDate)) {
           overlapPairs.push(`${a.code} ↔ ${b.code}`);
         }
       }
@@ -64,14 +119,14 @@ export const DataQualityService = {
         code: "CTR_OVERLAP",
         severity: "CRITICAL",
         category: "Hợp đồng",
-        title: "Hợp đồng trùng thời gian trên cùng phòng",
+        title: "Hợp đồng trùng thời gian trên cùng phòng/giường",
         description: `${overlapPairs.length} cặp hợp đồng giao nhau theo chuẩn [startDate, endDate).`,
         affectedIds: overlapPairs,
         suggestedAction: "Đối chiếu ngày hiệu lực và thanh lý/điều chỉnh hợp đồng trùng.",
       });
     }
 
-    // 3. Contracts missing tenant
+    // 6. Contracts missing tenant
     const missingTenantCtrs = state.contracts.filter((c) => !tenantIds.has(c.tenantId));
     if (missingTenantCtrs.length > 0) {
       issues.push({
@@ -86,7 +141,7 @@ export const DataQualityService = {
       });
     }
 
-    // 4. Invoices missing contract
+    // 7. Invoices missing contract
     const orphanInvoices = state.invoices.filter((i) => !contractIds.has(i.contractId));
     if (orphanInvoices.length > 0) {
       issues.push({
@@ -101,7 +156,7 @@ export const DataQualityService = {
       });
     }
 
-    // 5. Overpaid invoices
+    // 8. Overpaid invoices
     const overpaidInvoices = state.invoices.filter((i) => i.paidAmount > i.totalAmount);
     if (overpaidInvoices.length > 0) {
       issues.push({
@@ -116,7 +171,72 @@ export const DataQualityService = {
       });
     }
 
-    // 6. Unallocated or orphan payments
+    // 9. V1.2 A01 — PENDING_DATA invoices that may now be ready to recalculate
+    const pendingInvs = state.invoices.filter((i) => i.status === "PENDING_DATA");
+    if (pendingInvs.length > 0) {
+      const readyNow = pendingInvs.filter((inv) => {
+        const res = BillingService.recalculateInvoice(
+          inv,
+          {
+            contracts: state.contracts,
+            rooms: state.rooms,
+            tenants: state.tenants,
+            pricingRules: state.pricingRules || [],
+            meterReadings: state.meterReadings,
+            existingInvoices: state.invoices,
+          },
+          "DQ Scan"
+        );
+        return res.ok && res.invoice?.status === "PENDING_APPROVAL";
+      });
+      if (readyNow.length > 0) {
+        issues.push({
+          id: "dq-pending-ready",
+          code: "INV_PENDING_READY",
+          severity: "MEDIUM",
+          category: "Hóa đơn",
+          title: "Hóa đơn PENDING_DATA đã đủ dữ liệu nhưng chưa tính lại",
+          description: `${readyNow.length} hóa đơn có thể tính lại và chuyển sang chờ phát hành.`,
+          affectedIds: readyNow.map((i) => i.code),
+          suggestedAction: "Vào Điện nước & Hóa đơn → bấm Tính lại hóa đơn chờ.",
+        });
+      } else {
+        issues.push({
+          id: "dq-pending-missing",
+          code: "INV_PENDING_DATA",
+          severity: "LOW",
+          category: "Hóa đơn",
+          title: "Hóa đơn đang chờ bổ sung chỉ số/phí",
+          description: `${pendingInvs.length} hóa đơn chưa đủ dữ liệu để phát hành.`,
+          affectedIds: pendingInvs.map((i) => i.code),
+          suggestedAction: "Nhập chỉ số công tơ kỳ tương ứng rồi tính lại.",
+        });
+      }
+    }
+
+    // 10. Duplicate active invoices for same contract & period
+    const invKeys = new Map<string, number>();
+    state.invoices
+      .filter((i) => i.status !== "CANCELLED" && (i.invoiceType || "MONTHLY") === "MONTHLY")
+      .forEach((i) => {
+        const k = `${i.contractId}:${i.period}`;
+        invKeys.set(k, (invKeys.get(k) || 0) + 1);
+      });
+    const dupInvs = Array.from(invKeys.entries()).filter(([, n]) => n > 1).map(([k]) => k);
+    if (dupInvs.length > 0) {
+      issues.push({
+        id: "dq-dup-invoices",
+        code: "INV_DUPLICATE",
+        severity: "CRITICAL",
+        category: "Hóa đơn",
+        title: "Hóa đơn trùng kỳ trên cùng hợp đồng",
+        description: `${dupInvs.length} hợp đồng bị tạo nhiều hơn 1 hóa đơn trong cùng kỳ.`,
+        affectedIds: dupInvs,
+        suggestedAction: "Kiểm tra và hủy hóa đơn trùng có lý do.",
+      });
+    }
+
+    // 11. Orphan payments
     const orphanPayments = state.payments.filter((p) => !invoiceIds.has(p.invoiceId));
     if (orphanPayments.length > 0) {
       issues.push({
@@ -131,7 +251,7 @@ export const DataQualityService = {
       });
     }
 
-    // 7. Negative deposit balance
+    // 12. Negative deposit balance
     const negativeDeposits = state.deposits.filter((d) => {
       const sum = DepositService.computeLedger(d);
       return sum.totalReceipts - sum.totalRefunds - sum.totalDeductions + sum.netAdjustments < 0;
@@ -149,7 +269,7 @@ export const DataQualityService = {
       });
     }
 
-    // 8. Abnormal meter readings
+    // 13. Abnormal meter readings
     const badMeters = state.meterReadings.filter(
       (m) => (!m.meterReplaced && m.currentReading < m.previousReading) || m.anomalyFlag
     );
@@ -162,25 +282,29 @@ export const DataQualityService = {
         title: "Chỉ số công tơ bất thường hoặc giảm ngược",
         description: `${badMeters.length} bản ghi cần đối chiếu ảnh công tơ.`,
         affectedIds: badMeters.map((m) => `${m.roomId}:${m.period}`),
-        suggestedAction: "Mở mục Điện nước để xác minh và lập biên bản điều chỉnh nếu cần.",
+        suggestedAction: "Mở mục Điện nước để xác minh.",
       });
     }
 
-    // 9. Listings without valid room or stale confirmation
-    const orphanListings = state.listings.filter((l) => !roomIds.has(l.roomId));
-    if (orphanListings.length > 0) {
+    // 14. Maintenance room still publicly listed AVAILABLE
+    const maintListed = state.listings.filter((l) => {
+      const r = state.rooms.find((x) => x.id === l.roomId);
+      return r && r.status === "MAINTENANCE" && l.status === "AVAILABLE" && l.listingStatus !== "PAUSED";
+    });
+    if (maintListed.length > 0) {
       issues.push({
-        id: "dq-orphan-listings",
-        code: "LST_NO_ROOM",
+        id: "dq-maint-listed",
+        code: "LST_MAINT_CONFLICT",
         severity: "HIGH",
         category: "Marketplace",
-        title: "Tin đăng không liên kết phòng thực tế",
-        description: `${orphanListings.length} tin đăng thiếu roomId hợp lệ.`,
-        affectedIds: orphanListings.map((l) => l.id),
-        suggestedAction: "Gắn roomId hoặc tạm ẩn tin đăng.",
+        title: "Phòng đang bảo trì nhưng tin đăng ghi còn trống",
+        description: `${maintListed.length} tin đăng lệch trạng thái với phòng.`,
+        affectedIds: maintListed.map((l) => l.title),
+        suggestedAction: "Đồng bộ qua MarketplaceQueryService / tạm dừng tin đăng.",
       });
     }
 
+    // 15. Stale listings
     const staleListings = state.listings.filter(
       (l) => l.status === "AVAILABLE" && hoursSince(l.lastConfirmedAt) > 168
     );
@@ -191,13 +315,28 @@ export const DataQualityService = {
         severity: "MEDIUM",
         category: "Marketplace",
         title: "Tin đăng quá 7 ngày chưa xác nhận lại",
-        description: `${staleListings.length} tin đăng còn trống nhưng quá hạn 168 giờ chưa xác nhận.`,
+        description: `${staleListings.length} tin đăng quá hạn 168 giờ.`,
         affectedIds: staleListings.map((l) => l.id),
-        suggestedAction: "Gửi nhắc xác nhận 1 chạm cho chủ nhà.",
+        suggestedAction: "Nhắc chủ nhà xác nhận một chạm.",
       });
     }
 
-    // 10. Unlinked tenant profiles
+    // 16. Staff belonging to invalid org
+    const badStaff = (state.staffMembers || []).filter((s) => !orgIds.has(s.organizationId));
+    if (badStaff.length > 0) {
+      issues.push({
+        id: "dq-bad-staff",
+        code: "STAFF_BAD_ORG",
+        severity: "HIGH",
+        category: "Nhân sự",
+        title: "Nhân viên không thuộc tổ chức hợp lệ",
+        description: `${badStaff.length} nhân viên có organizationId không tồn tại.`,
+        affectedIds: badStaff.map((s) => s.employeeCode),
+        suggestedAction: "Gắn lại tổ chức hoặc thu hồi quyền.",
+      });
+    }
+
+    // 17. Unlinked tenant profiles
     const unlinkedTenants = state.tenants.filter((t) => !t.accountId);
     if (unlinkedTenants.length > 0) {
       issues.push({
@@ -212,7 +351,7 @@ export const DataQualityService = {
       });
     }
 
-    // 11. Duplicate contract codes
+    // 18. Duplicate contract codes
     const ctrCodeCounts = new Map<string, number>();
     state.contracts.forEach((c) => ctrCodeCounts.set(c.code, (ctrCodeCounts.get(c.code) || 0) + 1));
     const dupCtrCodes = Array.from(ctrCodeCounts.entries()).filter(([, n]) => n > 1).map(([k]) => k);
@@ -229,8 +368,7 @@ export const DataQualityService = {
       });
     }
 
-    // 12. Room status contradiction (room marked AVAILABLE while active contract exists)
-    const today = new Date().toISOString().slice(0, 10);
+    // 19. Room marked AVAILABLE while active contract exists
     const conflictRooms = state.rooms.filter((r) => {
       if (r.status !== "AVAILABLE" || r.rentalMode === "per_bed") return false;
       return state.contracts.some(
@@ -251,6 +389,25 @@ export const DataQualityService = {
         description: `${conflictRooms.length} phòng có mâu thuẫn trạng thái.`,
         affectedIds: conflictRooms.map((r) => r.code),
         suggestedAction: "Đồng bộ lại qua AvailabilityService.",
+      });
+    }
+
+    // 20. Occupants exceeding room capacity
+    const overCap = state.tenants.filter((t) => {
+      if (t.status !== "active") return false;
+      const room = state.rooms.find((r) => r.id === t.roomId);
+      return room && t.occupantsCount > room.maxOccupants;
+    });
+    if (overCap.length > 0) {
+      issues.push({
+        id: "dq-over-capacity",
+        code: "CAP_EXCEEDED",
+        severity: "MEDIUM",
+        category: "Sức chứa",
+        title: "Số người ở vượt quá sức chứa cấu hình",
+        description: `${overCap.length} phòng có số người vượt maxOccupants.`,
+        affectedIds: overCap.map((t) => t.fullName),
+        suggestedAction: "Kiểm tra lại đăng ký tạm trú hoặc điều chỉnh sức chứa phòng.",
       });
     }
 

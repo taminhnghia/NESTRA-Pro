@@ -2,17 +2,19 @@ import { AppStateData } from "@/src/types/domain";
 import { DEFAULT_BRAND_CONFIG } from "@/src/config/brand";
 import { DEFAULT_AVAILABILITY_CONFIG } from "@/src/services/AvailabilityService";
 
-export const SCHEMA_VERSION = "1.1.0";
-export const SEED_VERSION = "1.1.0";
+export const SCHEMA_VERSION = "1.2.0";
+export const SEED_VERSION = "1.2.0";
+export const DATA_VERSION = 2;
+export const MIGRATION_VERSION = "1.2.0";
 
 const DB_NAME = "nestra_pro_db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = "app_state";
 const STATE_RECORD_KEY = "primary_state";
 
 export const STORAGE_KEY = "nestra_demo_state_v1";
 export const LEGACY_STORAGE_KEY = "nesta_demo_state_v1";
-export const BACKUP_KEY = "nestra_backup_pre_v1_1";
+export const BACKUP_KEY = "nestra_backup_pre_v1_2";
 
 export function migrateBrandString(val: string | undefined): string {
   if (!val) return "";
@@ -28,6 +30,8 @@ export interface MigrationReport {
   migratedAt: string;
   recordCounts: {
     organizations: number;
+    properties: number;
+    buildings: number;
     rooms: number;
     tenants: number;
     contracts: number;
@@ -38,13 +42,27 @@ export interface MigrationReport {
   warnings: string[];
 }
 
+export interface SaveStateResult {
+  ok: boolean;
+  revision: number;
+  persistedAt?: string;
+  conflict?: boolean;
+  error?: string;
+  quotaExceeded?: boolean;
+}
+
 /**
- * Idempotent migration from V1.0 (or legacy nesta_*) to V1.1 schema.
- * NEVER loses existing records or duplicates items on re-run.
+ * Idempotent migration from V1.0 / V1.1 (or legacy nesta_*) to V1.2 schema.
+ * NEVER loses existing records, NEVER duplicates items, and NEVER treats lastMigratedAt as business updatedAt.
  */
 export function migrateStateToV11(raw: AppStateData): { state: AppStateData; report: MigrationReport } {
+  return migrateStateToV12(raw);
+}
+
+export function migrateStateToV12(raw: AppStateData): { state: AppStateData; report: MigrationReport } {
   const fromVersion = raw.schemaVersion || "1.0.0";
   const warnings: string[] = [];
+  const nowISO = new Date().toISOString();
   const bc = raw.brandConfig || DEFAULT_BRAND_CONFIG;
   const upgradedBrand =
     bc.brandName === "NESTA"
@@ -94,15 +112,94 @@ export function migrateStateToV11(raw: AppStateData): { state: AppStateData; rep
     emailPublic: migrateBrandString(o.emailPublic),
   }));
 
+  // Derive default PropertyRecords from existing Buildings if missing (non-destructive)
+  const existingProps = raw.properties ?? [];
+  const derivedProps =
+    existingProps.length > 0
+      ? existingProps
+      : (raw.buildings || []).map((b, idx) => ({
+          id: `prop-${b.id}`,
+          code: `BDS-${String(idx + 1).padStart(3, "0")}`,
+          name: b.name,
+          propertyType: "boarding_house",
+          organizationId: b.organizationId,
+          managementType: "owned_operated" as const,
+          province: b.city,
+          ward: b.ward,
+          addressDisplay: b.streetAddress,
+          legacyAddress: b.legacyArea,
+          lat: b.lat,
+          lng: b.lng,
+          images: b.image ? [b.image] : [],
+          status: "ACTIVE" as const,
+          createdAt: nowISO.slice(0, 10),
+        }));
+
+  // Derive FloorRecords from existing rooms if missing
+  const existingFloors = raw.floors ?? [];
+  const derivedFloors = existingFloors.length > 0 ? existingFloors : (() => {
+    const seen = new Set<string>();
+    const list: NonNullable<AppStateData["floors"]> = [];
+    for (const r of rooms) {
+      const key = `${r.buildingId}-F${r.floor}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        id: `flr-${r.buildingId}-${r.floor}`,
+        code: r.floor === 0 ? "G" : `F${r.floor}`,
+        name: r.floor === 0 ? "Tầng trệt" : `Tầng ${r.floor}`,
+        buildingId: r.buildingId,
+        organizationId: r.organizationId,
+        floorType: r.floor === 0 ? "ground" : "standard",
+        sortOrder: r.floor,
+        status: "ACTIVE",
+      });
+    }
+    return list;
+  })();
+
+  // Ensure default cash accounts per organization if missing
+  const existingCashAcc = raw.cashAccounts ?? [];
+  const cashAccounts =
+    existingCashAcc.length > 0
+      ? existingCashAcc
+      : organizations.flatMap((o) => [
+          {
+            id: `ca-cash-${o.id}`,
+            organizationId: o.id,
+            name: "Quỹ tiền mặt",
+            type: "cash" as const,
+            openingBalance: 0,
+          },
+          {
+            id: `ca-bank-${o.id}`,
+            organizationId: o.id,
+            name: "Tài khoản ngân hàng (Demo)",
+            type: "bank" as const,
+            accountNumberMasked: "****8888",
+            openingBalance: 0,
+          },
+        ]);
+
   const migrated: AppStateData = {
     ...raw,
     schemaVersion: SCHEMA_VERSION,
+    dataVersion: DATA_VERSION,
+    revision: typeof raw.revision === "number" && raw.revision > 0 ? raw.revision : 1,
     seedVersion: raw.seedVersion || SEED_VERSION,
-    lastMigratedAt: new Date().toISOString(),
+    updatedAt: raw.updatedAt || nowISO,
+    lastPersistedAt: raw.lastPersistedAt,
+    migrationVersion: MIGRATION_VERSION,
+    migrationCompletedAt: fromVersion !== SCHEMA_VERSION ? nowISO : raw.migrationCompletedAt || nowISO,
+    lastMigratedAt: fromVersion !== SCHEMA_VERSION ? nowISO : raw.lastMigratedAt || nowISO,
     brandConfig: upgradedBrand,
     organizations,
     organizationMemberships: raw.organizationMemberships ?? [],
     branches: raw.branches ?? [],
+    properties: derivedProps,
+    buildings: raw.buildings ?? [],
+    floors: derivedFloors,
+    roomTypeTemplates: raw.roomTypeTemplates ?? [],
     beds: raw.beds ?? [],
     rooms,
     reservations: raw.reservations ?? [],
@@ -110,7 +207,15 @@ export function migrateStateToV11(raw: AppStateData): { state: AppStateData; rep
     tenants,
     tenantLinkRequests: raw.tenantLinkRequests ?? [],
     pricingRules: raw.pricingRules ?? [],
+    priceHistory: raw.priceHistory ?? [],
+    cashAccounts,
+    cashTransactions: raw.cashTransactions ?? [],
     expenses: raw.expenses ?? [],
+    debtPromises: raw.debtPromises ?? [],
+    assets: raw.assets ?? [],
+    staffMembers: raw.staffMembers ?? [],
+    handovers: raw.handovers ?? [],
+    qrCodes: raw.qrCodes ?? [],
     masterDataItems: raw.masterDataItems ?? [],
     availabilityConfig: raw.availabilityConfig ?? DEFAULT_AVAILABILITY_CONFIG,
     deposits,
@@ -125,9 +230,11 @@ export function migrateStateToV11(raw: AppStateData): { state: AppStateData; rep
     report: {
       fromVersion,
       toVersion: SCHEMA_VERSION,
-      migratedAt: migrated.lastMigratedAt!,
+      migratedAt: migrated.migrationCompletedAt!,
       recordCounts: {
         organizations: migrated.organizations.length,
+        properties: migrated.properties?.length ?? 0,
+        buildings: migrated.buildings.length,
         rooms: migrated.rooms.length,
         tenants: migrated.tenants.length,
         contracts: migrated.contracts.length,
@@ -160,20 +267,87 @@ function openDB(): Promise<IDBDatabase | null> {
 }
 
 export const IndexedDBRepository = {
-  async saveState(state: AppStateData): Promise<boolean> {
+  isAvailable(): boolean {
+    return typeof indexedDB !== "undefined";
+  },
+
+  /**
+   * V1.2 A04 — Saves state with optimistic concurrency revision check.
+   * Never reports ok:true if IndexedDB fails or encounters a newer revision.
+   */
+  async saveStateWithRevision(
+    state: AppStateData,
+    expectedRevision?: number
+  ): Promise<SaveStateResult> {
     const db = await openDB();
-    if (!db) return false;
+    if (!db) {
+      return {
+        ok: false,
+        revision: state.revision ?? 1,
+        error: "IndexedDB không khả dụng trên trình duyệt này (chế độ tạm thời).",
+      };
+    }
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_NAME, "readwrite");
         const store = tx.objectStore(STORE_NAME);
-        store.put(state, STATE_RECORD_KEY);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
+        const getReq = store.get(STATE_RECORD_KEY);
+
+        getReq.onsuccess = () => {
+          const current = getReq.result as AppStateData | undefined;
+          const currentRev = current?.revision ?? 0;
+
+          if (
+            expectedRevision !== undefined &&
+            current &&
+            currentRev > expectedRevision
+          ) {
+            tx.abort();
+            resolve({
+              ok: false,
+              revision: currentRev,
+              conflict: true,
+              error: `Xung đột phiên bản dữ liệu (tab khác đang ở revision ${currentRev}). Đã đồng bộ lại.`,
+            });
+            return;
+          }
+
+          const persistedAt = new Date().toISOString();
+          const nextRev = Math.max(currentRev, expectedRevision ?? 0, state.revision ?? 0) + 1;
+          const toStore: AppStateData = {
+            ...state,
+            revision: nextRev,
+            lastPersistedAt: persistedAt,
+          };
+          store.put(toStore, STATE_RECORD_KEY);
+
+          tx.oncomplete = () => resolve({ ok: true, revision: nextRev, persistedAt });
+          tx.onerror = () => {
+            const errName = tx.error?.name || "";
+            resolve({
+              ok: false,
+              revision: currentRev,
+              quotaExceeded: errName === "QuotaExceededError",
+              error:
+                errName === "QuotaExceededError"
+                  ? "Bộ nhớ trình duyệt đã đầy — không thể lưu dữ liệu mới."
+                  : "Lỗi ghi transaction vào IndexedDB.",
+            });
+          };
+        };
+
+        getReq.onerror = () => {
+          resolve({ ok: false, revision: state.revision ?? 1, error: "Không đọc được revision hiện tại." });
+        };
       } catch {
-        resolve(false);
+        resolve({ ok: false, revision: state.revision ?? 1, error: "Không thể mở transaction IndexedDB." });
       }
     });
+  },
+
+  async saveState(state: AppStateData): Promise<boolean> {
+    const res = await this.saveStateWithRevision(state);
+    return res.ok;
   },
 
   async loadState(): Promise<AppStateData | null> {
@@ -184,7 +358,11 @@ export const IndexedDBRepository = {
         const tx = db.transaction(STORE_NAME, "readonly");
         const store = tx.objectStore(STORE_NAME);
         const req = store.get(STATE_RECORD_KEY);
-        req.onsuccess = () => resolve((req.result as AppStateData) ?? null);
+        req.onsuccess = () => {
+          const raw = req.result as AppStateData | undefined;
+          if (!raw) return resolve(null);
+          resolve(migrateStateToV12(raw).state);
+        };
         req.onerror = () => resolve(null);
       } catch {
         resolve(null);
@@ -211,27 +389,34 @@ export const IndexedDBRepository = {
     try {
       localStorage.setItem(BACKUP_KEY, rawJson);
     } catch {
-      // Ignore quota errors on backup copy
+      // Non-critical backup copy
     }
   },
 
-  loadLegacyOrCurrentSync(): AppStateData | null {
+  /**
+   * Used ONLY for one-time migration from legacy localStorage (V1.0/V1.1) into IndexedDB.
+   * LocalStorage is NOT the authoritative primary store in V1.2.
+   */
+  loadLegacyFromLocalStorage(): AppStateData | null {
     if (typeof localStorage === "undefined") return null;
     try {
-      const raw =
-        localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as AppStateData;
       if (parsed && Array.isArray(parsed.listings) && Array.isArray(parsed.rooms)) {
         if (!parsed.schemaVersion || parsed.schemaVersion < SCHEMA_VERSION) {
           this.saveLocalBackup(raw);
         }
-        return migrateStateToV11(parsed).state;
+        return migrateStateToV12(parsed).state;
       }
     } catch {
       return null;
     }
     return null;
+  },
+
+  loadLegacyOrCurrentSync(): AppStateData | null {
+    return this.loadLegacyFromLocalStorage();
   },
 
   estimateStorageUsageKB(): number {
@@ -259,7 +444,7 @@ export const IndexedDBRepository = {
       if (!Array.isArray(parsed.organizations) || !Array.isArray(parsed.rooms) || !Array.isArray(parsed.listings)) {
         return { ok: false, error: "Thiếu dữ liệu bắt buộc (organizations, rooms, listings)." };
       }
-      return { ok: true, data: migrateStateToV11(parsed as AppStateData).state };
+      return { ok: true, data: migrateStateToV12(parsed as AppStateData).state };
     } catch {
       return { ok: false, error: "Không thể giải mã JSON — file backup bị lỗi." };
     }

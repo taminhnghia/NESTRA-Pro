@@ -19,15 +19,18 @@ import { SafeImage } from "@/src/components/common/SafeImage";
 import { AMENITY_LABELS } from "@/src/data/seed/masterData";
 import { formatVND, formatRelativeTimeVi, getStatusLabelVi, formatDateVN, hoursSince } from "@/src/utils/format";
 import { ListingCard } from "@/src/components/marketplace/ListingCard";
+import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
 
 export function PropertyDetailPage() {
   const { slug } = useParams();
   const { state, toggleFavorite, toggleCompare, createBooking, submitAbuseReport } = useApp();
 
-  const listing = state.listings.find((l) => l.slug === slug) || state.listings[0];
+  const enriched = slug ? MarketplaceQueryService.getPublicListingBySlug(state, slug) : null;
+  const fallback = MarketplaceQueryService.getPublicListings(state)[0] || state.listings[0];
+  const listing = enriched?.listing || fallback;
   const org = state.organizations.find((o) => o.id === listing.organizationId);
   const reviews = state.reviews.filter((r) => r.listingId === listing.id);
-  const similar = state.listings
+  const similar = MarketplaceQueryService.getAvailableListings(state)
     .filter((l) => l.id !== listing.id && (l.city === listing.city || l.category === listing.category))
     .slice(0, 3);
 

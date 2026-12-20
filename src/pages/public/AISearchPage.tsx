@@ -3,7 +3,9 @@ import { Sparkles, Send, Sliders, CheckCircle2, AlertCircle } from "lucide-react
 import { useApp } from "@/src/contexts/AppContext";
 import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { ListingCard } from "@/src/components/marketplace/ListingCard";
-import { computeListingScores, DEFAULT_MATCH_WEIGHTS, MatchWeights, quickEstimateListingTotal } from "@/src/utils/calculator";
+import { computeListingScores, DEFAULT_MATCH_WEIGHTS, MatchWeights, estimateWithHouseholdProfile } from "@/src/utils/calculator";
+import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
+import { useHousehold } from "@/src/contexts/HouseholdContext";
 import { formatVND } from "@/src/utils/format";
 
 interface AIResult {
@@ -24,6 +26,7 @@ interface AIResult {
 
 export function AISearchPage() {
   const { state } = useApp();
+  const { profile } = useHousehold();
   const [input, setInput] = useState(
     "Tôi cần phòng cho hai người gần UEH, tổng chi phí không quá 5 triệu, có máy lạnh, cửa sổ, cho nuôi mèo."
   );
@@ -37,8 +40,7 @@ export function AISearchPage() {
     if (!q) return;
     setLoading(true);
     try {
-      const compact = state.listings
-        .filter((l) => l.status !== "UNCONFIRMED")
+      const compact = MarketplaceQueryService.getAIEligibleListings(state)
         .map((l) => ({
           id: l.id,
           title: l.title,
@@ -46,7 +48,7 @@ export function AISearchPage() {
           ward: l.ward,
           category: l.category,
           baseRent: l.baseRent,
-          estimatedTotal: quickEstimateListingTotal(l, 2).monthlyEstimatedCost,
+          estimatedTotal: estimateWithHouseholdProfile(l, profile).monthlyEstimatedCost,
           area: l.area,
           maxOccupants: l.maxOccupants,
           amenities: l.amenities,
@@ -73,8 +75,7 @@ export function AISearchPage() {
     runSearch(input);
   };
 
-  const scoredListings = state.listings
-    .filter((l) => ["AVAILABLE", "AVAILABLE_SOON"].includes(l.status))
+  const scoredListings = MarketplaceQueryService.getAIEligibleListings(state)
     .map((l) => ({
       listing: l,
       ...computeListingScores(

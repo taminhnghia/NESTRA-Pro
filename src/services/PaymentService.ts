@@ -1,18 +1,6 @@
 import { Invoice, PaymentAllocation, PaymentRecord } from "@/src/types/domain";
 import { safeNumber } from "@/src/utils/format";
 
-export interface DebtAgingReport {
-  totalBilled: number;
-  totalCollected: number;
-  totalOutstanding: number;
-  dueToday: number;
-  overdueTotal: number;
-  days1To7: number;
-  days8To30: number;
-  days31To60: number;
-  over60Days: number;
-}
-
 export const PaymentService = {
   /**
    * Records a validated payment with independent PaymentRecord + PaymentAllocation.
@@ -161,6 +149,23 @@ export const PaymentService = {
   },
 };
 
+export interface DebtAgingReport {
+  totalBilled: number;
+  totalCollected: number;
+  totalOutstanding: number;
+  notDue: number;
+  dueToday: number;
+  overdueTotal: number;
+  days1To7: number;
+  days8To15: number;
+  days16To30: number;
+  days8To30: number;
+  days31To60: number;
+  days61To90: number;
+  over60Days: number;
+  over90Days: number;
+}
+
 export const DebtService = {
   computeAgingReport(invoices: Invoice[], referenceDate = new Date().toISOString().slice(0, 10)): DebtAgingReport {
     const valid = invoices.filter((i) => !["CANCELLED", "DRAFT"].includes(i.status));
@@ -169,12 +174,15 @@ export const DebtService = {
     let totalBilled = 0;
     let totalCollected = 0;
     let totalOutstanding = 0;
+    let notDue = 0;
     let dueToday = 0;
     let overdueTotal = 0;
     let days1To7 = 0;
-    let days8To30 = 0;
+    let days8To15 = 0;
+    let days16To30 = 0;
     let days31To60 = 0;
-    let over60Days = 0;
+    let days61To90 = 0;
+    let over90Days = 0;
 
     for (const inv of valid) {
       totalBilled += safeNumber(inv.totalAmount, 0);
@@ -186,13 +194,16 @@ export const DebtService = {
       const dueTs = new Date(inv.dueDate).getTime();
       const diffDays = Number.isFinite(dueTs) ? Math.floor((refTs - dueTs) / (1000 * 60 * 60 * 24)) : 0;
 
-      if (diffDays === 0) dueToday += remain;
-      if (diffDays > 0) {
+      if (diffDays < 0) notDue += remain;
+      else if (diffDays === 0) dueToday += remain;
+      else {
         overdueTotal += remain;
         if (diffDays <= 7) days1To7 += remain;
-        else if (diffDays <= 30) days8To30 += remain;
+        else if (diffDays <= 15) days8To15 += remain;
+        else if (diffDays <= 30) days16To30 += remain;
         else if (diffDays <= 60) days31To60 += remain;
-        else over60Days += remain;
+        else if (diffDays <= 90) days61To90 += remain;
+        else over90Days += remain;
       }
     }
 
@@ -200,12 +211,17 @@ export const DebtService = {
       totalBilled: Math.round(totalBilled),
       totalCollected: Math.round(totalCollected),
       totalOutstanding: Math.round(totalOutstanding),
+      notDue: Math.round(notDue),
       dueToday: Math.round(dueToday),
       overdueTotal: Math.round(overdueTotal),
       days1To7: Math.round(days1To7),
-      days8To30: Math.round(days8To30),
+      days8To15: Math.round(days8To15),
+      days16To30: Math.round(days16To30),
+      days8To30: Math.round(days8To15 + days16To30),
       days31To60: Math.round(days31To60),
-      over60Days: Math.round(over60Days),
+      days61To90: Math.round(days61To90),
+      over60Days: Math.round(days61To90 + over90Days),
+      over90Days: Math.round(over90Days),
     };
   },
 };

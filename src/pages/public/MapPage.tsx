@@ -6,6 +6,8 @@ import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { formatVND, haversineKm } from "@/src/utils/format";
 import { SafeImage } from "@/src/components/common/SafeImage";
 
+import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
+
 const LANDMARKS = [
   { id: "lm-ueh", name: "UEH Cơ sở A", type: "uni", lat: 10.7798, lng: 106.6953 },
   { id: "lm-hutech", name: "HUTECH Điện Biên Phủ", type: "uni", lat: 10.8017, lng: 106.7144 },
@@ -26,14 +28,14 @@ export function MapPage() {
   const anchor = LANDMARKS.find((l) => l.id === anchorLandmarkId) || LANDMARKS[0];
 
   const cityListings = useMemo(() => {
-    return state.listings
+    return MarketplaceQueryService.getMapListings(state)
       .filter((l) => l.city === city && l.status !== "UNCONFIRMED")
       .map((l) => ({
         ...l,
         distanceKm: city === "TP.HCM" ? haversineKm(anchor.lat, anchor.lng, l.lat, l.lng) : null,
       }))
       .filter((l) => (l.distanceKm === null ? true : l.distanceKm <= maxRadiusKm));
-  }, [state.listings, city, anchor, maxRadiusKm]);
+  }, [state, city, anchor, maxRadiusKm]);
 
   // Compute map viewport bounds dynamically so markers always fit cleanly
   const bounds = useMemo(() => {

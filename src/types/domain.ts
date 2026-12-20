@@ -554,6 +554,9 @@ export interface Contract {
   appendices?: ContractAppendix[];
   notes?: string;
   terminationReason?: string;
+  previousContractId?: string;
+  renewedContractId?: string;
+  renewalSequence?: number;
 }
 
 export interface MeterReading {
@@ -594,6 +597,17 @@ export interface InvoiceItem {
   calculationDetails?: string;
 }
 
+export interface InvoiceRecalculationEntry {
+  id: string;
+  at: string;
+  actor: string;
+  previousStatus: InvoiceStatus;
+  newStatus: InvoiceStatus;
+  previousTotal: number;
+  newTotal: number;
+  reason: string;
+}
+
 export interface Invoice {
   id: string;
   code: string;
@@ -613,9 +627,11 @@ export interface Invoice {
   status: InvoiceStatus;
   issuedAt: string;
   approvedBy?: string;
+  approvedAt?: string;
   cancelReason?: string;
   snapshotVersion?: number;
   disputeNote?: string;
+  recalculationHistory?: InvoiceRecalculationEntry[];
 }
 
 export interface PaymentAllocation {
@@ -684,14 +700,38 @@ export interface DepositRecord {
 export interface ExpenseRecord {
   id: string;
   organizationId: string;
+  propertyId?: string;
   buildingId?: string;
   roomId?: string;
-  category: "maintenance" | "utility_common" | "staff" | "marketing" | "tax" | "other";
+  category:
+    | "maintenance"
+    | "utility_common"
+    | "staff"
+    | "marketing"
+    | "tax"
+    | "master_lease"
+    | "internet"
+    | "cleaning"
+    | "trash"
+    | "security"
+    | "asset_purchase"
+    | "furniture"
+    | "commission"
+    | "bank_fee"
+    | "admin"
+    | "service"
+    | "other";
+  expenseClass?: "OPEX" | "CAPEX" | "REIMBURSABLE" | "SHARED" | "ONE_TIME" | "RECURRING";
+  allocationMethod?: "building" | "room" | "person" | "area" | "custom";
+  vendorName?: string;
   description: string;
   amount: number;
   date: string;
+  paid?: boolean;
+  status?: "DRAFT" | "APPROVED" | "PAID" | "CANCELLED";
   sourceRef?: string;
   createdBy: string;
+  approvedBy?: string;
 }
 
 export interface Booking {
@@ -874,14 +914,264 @@ export interface DemoAccount {
   description: string;
 }
 
+// ======================================================
+// V1.2 ADVANCED PROPERTY MANAGEMENT & OPERATIONS MODELS
+// ======================================================
+
+export type CostScenario = "ECONOMY" | "STANDARD" | "HIGH_USAGE" | "CUSTOM";
+
+export interface HouseholdProfile {
+  occupants: number;
+  numberOfMotorcycles: number;
+  numberOfCars: number;
+  numberOfElectricVehicles: number;
+  estimatedElectricityKwh: number;
+  estimatedWaterM3: number;
+  expectedMoveInDate?: string;
+  expectedRentalMonths: number;
+  maximumMonthlyBudget: number | null;
+  maximumPerPersonBudget: number | null;
+  maximumMoveInBudget: number | null;
+  selectedServices: string[];
+  costScenario: CostScenario;
+}
+
+export type PropertyManagementType =
+  | "self_owned"
+  | "owned_operated"
+  | "master_lease"
+  | "third_party_managed"
+  | "partnership";
+
+export interface PropertyRecord {
+  id: string;
+  code: string;
+  name: string;
+  propertyType: string;
+  organizationId: string;
+  branchId?: string;
+  managementType: PropertyManagementType;
+  province: string;
+  ward: string;
+  addressDisplay: string;
+  legacyAddress?: string;
+  lat?: number;
+  lng?: number;
+  landArea?: number;
+  constructionArea?: number;
+  ownerName?: string;
+  managerName?: string;
+  managementStartDate?: string;
+  managementEndDate?: string;
+  description?: string;
+  images: string[];
+  status: "ACTIVE" | "PAUSED" | "ARCHIVED";
+  createdAt: string;
+}
+
+export interface FloorRecord {
+  id: string;
+  code: string;
+  name: string;
+  buildingId: string;
+  organizationId: string;
+  floorType: "basement" | "ground" | "mezzanine" | "standard" | "rooftop" | "zone";
+  sortOrder: number;
+  floorArea?: number;
+  description?: string;
+  status: "ACTIVE" | "INACTIVE";
+}
+
+export interface RoomTypeTemplate {
+  id: string;
+  organizationId: string;
+  code: string;
+  name: string;
+  defaultArea: number;
+  defaultCapacity: number;
+  defaultRent: number;
+  defaultDeposit: number;
+  defaultAmenities: string[];
+  defaultFurniture: string[];
+  description?: string;
+  status: "ACTIVE" | "INACTIVE";
+}
+
+export type AssetStatus = "IN_STOCK" | "IN_USE" | "MAINTENANCE" | "DAMAGED" | "LOST" | "RETIRED";
+
+export interface AssetRecord {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  brand?: string;
+  model?: string;
+  serialNumber?: string;
+  supplier?: string;
+  purchaseDate?: string;
+  purchasePrice: number;
+  warrantyEndDate?: string;
+  usefulLifeMonths?: number;
+  organizationId: string;
+  propertyId?: string;
+  buildingId?: string;
+  floorId?: string;
+  roomId?: string;
+  condition: "NEW" | "GOOD" | "NORMAL" | "DAMAGED" | "MISSING";
+  status: AssetStatus;
+  notes?: string;
+  repairHistory?: Array<{ id: string; date: string; description: string; cost: number; actor: string }>;
+}
+
+export interface StaffMember {
+  id: string;
+  employeeCode: string;
+  organizationId: string;
+  name: string;
+  email: string;
+  phoneMasked: string;
+  position: string;
+  role: UserRole;
+  assignedPropertyIds?: string[];
+  assignedBuildingIds?: string[];
+  assignedFloorIds?: string[];
+  startDate: string;
+  status: "ACTIVE" | "INVITED" | "SUSPENDED" | "INACTIVE";
+}
+
+export type HandoverCondition = "NEW" | "GOOD" | "NORMAL" | "DAMAGED" | "MISSING" | "NOT_APPLICABLE";
+
+export interface HandoverItem {
+  category: string;
+  label: string;
+  condition: HandoverCondition;
+  note?: string;
+}
+
+export interface HandoverRecord {
+  id: string;
+  code: string;
+  organizationId: string;
+  buildingId?: string;
+  roomId: string;
+  contractId: string;
+  tenantId: string;
+  type: "MOVE_IN" | "MOVE_OUT" | "TRANSFER" | "ASSET" | "KEY";
+  date: string;
+  staffName: string;
+  elecReading?: number;
+  waterReading?: number;
+  keysCount: number;
+  accessCardsCount: number;
+  items: HandoverItem[];
+  existingDamageNote?: string;
+  notes?: string;
+  hostConfirmed: boolean;
+  tenantConfirmed: boolean;
+  signatureLabel: "demo_simulated";
+  createdAt: string;
+}
+
+export interface CashAccount {
+  id: string;
+  organizationId: string;
+  name: string;
+  type: "cash" | "bank";
+  accountNumberMasked?: string;
+  openingBalance: number;
+}
+
+export interface CashTransaction {
+  id: string;
+  voucherNumber: string;
+  organizationId: string;
+  buildingId?: string;
+  accountId: string;
+  toAccountId?: string; // For internal transfers
+  type: "RECEIPT" | "PAYMENT" | "TRANSFER";
+  category: string;
+  amount: number;
+  date: string;
+  counterparty: string;
+  paymentMethod: "cash" | "bank_transfer" | "qr_demo";
+  referenceType?: "INVOICE_PAYMENT" | "DEPOSIT_TX" | "EXPENSE" | "MANUAL" | "TRANSFER";
+  referenceId?: string;
+  description: string;
+  createdBy: string;
+  approvedBy?: string;
+  status: "CONFIRMED" | "PENDING" | "CANCELLED";
+}
+
+export interface DebtPromise {
+  id: string;
+  organizationId: string;
+  invoiceId: string;
+  tenantId: string;
+  promisedDate: string;
+  promisedAmount: number;
+  note: string;
+  reminderTemplate?: string;
+  createdAt: string;
+  createdBy: string;
+  status: "OPEN" | "FULFILLED" | "BROKEN";
+}
+
+export interface PriceAdjustmentRecord {
+  id: string;
+  organizationId: string;
+  roomId: string;
+  roomCode: string;
+  oldPrice: number;
+  newPrice: number;
+  effectiveDate: string;
+  reason: string;
+  source: "manual" | "bulk" | "renewal" | "room_type";
+  approvedBy: string;
+  createdAt: string;
+}
+
+export type QRCodeType =
+  | "BUILDING"
+  | "ROOM"
+  | "TENANT_INVITE"
+  | "CONTRACT"
+  | "INVOICE"
+  | "METER"
+  | "ASSET"
+  | "MAINTENANCE"
+  | "BOOKING"
+  | "HANDOVER";
+
+export interface QRCodeRecord {
+  id: string;
+  organizationId: string;
+  type: QRCodeType;
+  targetId: string;
+  targetLabel: string;
+  isPublic: boolean;
+  codeToken: string;
+  expiresAt?: string;
+  revoked: boolean;
+  createdAt: string;
+}
+
 export interface AppStateData {
   schemaVersion?: string;
+  dataVersion?: number;
+  revision?: number;
   seedVersion?: string;
+  updatedAt?: string;
+  lastPersistedAt?: string;
+  migrationVersion?: string;
+  migrationCompletedAt?: string;
   lastMigratedAt?: string;
   organizations: Organization[];
   organizationMemberships?: OrganizationMembership[];
   branches?: Branch[];
+  properties?: PropertyRecord[];
   buildings: Building[];
+  floors?: FloorRecord[];
+  roomTypeTemplates?: RoomTypeTemplate[];
   beds?: Bed[];
   rooms: Room[];
   reservations?: RoomReservation[];
@@ -891,11 +1181,19 @@ export interface AppStateData {
   tenantLinkRequests?: TenantLinkRequest[];
   contracts: Contract[];
   pricingRules?: PricingRule[];
+  priceHistory?: PriceAdjustmentRecord[];
   meterReadings: MeterReading[];
   invoices: Invoice[];
   payments: PaymentRecord[];
   deposits: DepositRecord[];
+  cashAccounts?: CashAccount[];
+  cashTransactions?: CashTransaction[];
   expenses?: ExpenseRecord[];
+  debtPromises?: DebtPromise[];
+  assets?: AssetRecord[];
+  staffMembers?: StaffMember[];
+  handovers?: HandoverRecord[];
+  qrCodes?: QRCodeRecord[];
   bookings: Booking[];
   maintenanceTickets: MaintenanceTicket[];
   leads: Lead[];

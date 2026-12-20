@@ -180,7 +180,9 @@ describe("Integration: Full End-to-End Rental Lifecycle", () => {
     expect(elec.ok).toBe(true);
     expect(elec.reading?.amount).toBe(456_000);
 
-    const issuedBatch = BillingService.generateBatchInvoices({
+    // 10. A01 Recovery: pass EXISTING pending invoice back in (NO resetting existingInvoices!)
+    const pendingInv = missingBatch.created[0];
+    const recoveredBatch = BillingService.generateBatchInvoices({
       organizationId: org.id,
       period: "2026-12",
       contracts: [moveIn.updatedContract!],
@@ -188,8 +190,19 @@ describe("Integration: Full End-to-End Rental Lifecycle", () => {
       tenants: [tenant],
       pricingRules: rules,
       meterReadings: [elec.reading!],
-      existingInvoices: [],
+      existingInvoices: [pendingInv],
     });
+    expect(recoveredBatch.created).toHaveLength(0);
+    expect(recoveredBatch.updatedPending).toHaveLength(1);
+    const recalculated = recoveredBatch.updatedPending[0];
+    expect(recalculated.id).toBe(pendingInv.id);
+    expect(recalculated.status).toBe("PENDING_APPROVAL");
+    expect(recalculated.totalAmount).toBe(room.baseRent + 456_000 + 120_000);
+
+    const issuedRes = BillingService.issueInvoice(recalculated, host.name);
+    expect(issuedRes.ok).toBe(true);
+    const issuedBatch = { created: [issuedRes.invoice!] };
+    expect(issuedBatch.created[0].id).toBe(pendingInv.id);
     expect(issuedBatch.created[0].status).toBe("ISSUED");
     expect(issuedBatch.created[0].totalAmount).toBe(room.baseRent + 456_000 + 120_000);
 

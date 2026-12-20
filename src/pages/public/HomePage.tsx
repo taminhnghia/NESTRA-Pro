@@ -19,6 +19,7 @@ import { SafeImage } from "@/src/components/common/SafeImage";
 import { PROPERTY_CATEGORIES, PROPERTY_IMAGES, FAQS, CITIES_MASTER } from "@/src/data/seed/masterData";
 import { hoursSince, formatVND } from "@/src/utils/format";
 import { TRANSLATIONS } from "@/src/i18n/translations";
+import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
 
 export function HomePage() {
   const { state, language } = useApp();
@@ -30,20 +31,19 @@ export function HomePage() {
   const [maxBudget, setMaxBudget] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  // Exclude unconfirmed rooms (> 7 days) from confirmed available feed
-  const activeConfirmed = state.listings.filter(
-    (l) =>
-      ["AVAILABLE", "AVAILABLE_SOON"].includes(l.status) &&
-      hoursSince(l.lastConfirmedAt) <= 168
-  );
+  // Unified Marketplace Query Service (A02): exclude occupied/maintenance/inactive/unconfirmed
+  const activeConfirmed = MarketplaceQueryService.getAvailableListings(state);
+  const availableSoon = MarketplaceQueryService.getAvailableSoonListings(state);
+  const publicVerifiedCount = MarketplaceQueryService.getVerifiedListings(state).length;
 
-  const recentlyConfirmed = [...activeConfirmed]
+  const recentlyConfirmed = [...activeConfirmed, ...availableSoon]
+    .filter((l) => hoursSince(l.lastConfirmedAt) <= 168)
     .sort((a, b) => new Date(b.lastConfirmedAt).getTime() - new Date(a.lastConfirmedAt).getTime())
     .slice(0, 6);
 
   const verifiedListings = activeConfirmed.filter((l) => l.isVerified).slice(0, 3);
   const totalRoomsCount = state.rooms.length;
-  const availableRoomsCount = state.rooms.filter((r) => r.status === "AVAILABLE").length;
+  const availableRoomsCount = activeConfirmed.length;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -198,7 +198,7 @@ export function HomePage() {
             </div>
             <div>
               <p className="font-mono text-2xl font-bold text-[#007F64] dark:text-emerald-400 tabular-nums">
-                {state.listings.filter((l) => l.isVerified).length}
+                {publicVerifiedCount}
               </p>
               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
                 Bất động sản đã xác thực mẫu
@@ -421,9 +421,8 @@ export function HomePage() {
         {/* Featured Cities */}
         <div className="mt-14 pt-10 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           {CITIES_MASTER.map((city) => {
-            const count = state.listings.filter((l) => l.city === city.name).length;
-            const prices = state.listings.filter((l) => l.city === city.name).map((l) => l.baseRent);
-            const minPrice = prices.length ? Math.min(...prices) : null;
+            const count = activeConfirmed.filter((l) => l.city === city.name).length;
+            const minPrice = MarketplaceQueryService.getEffectiveListingPrice(state, { city: city.name });
             return (
               <Link
                 key={city.name}

@@ -15,6 +15,7 @@ import {
   SUBSCRIPTION_PLANS,
 } from "@/src/data/seed/masterData";
 import { formatDateVN, formatVND } from "@/src/utils/format";
+import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
 
 export function RoommatesPage() {
   const { state, toggleRoommateLike } = useApp();
@@ -177,9 +178,10 @@ export function ServicesPage() {
 
 export function MarketInsightsPage() {
   const { state } = useApp();
+  const publicListings = MarketplaceQueryService.getPublicListings(state);
 
   const byCategory = PROPERTY_CATEGORIES.map((cat) => {
-    const items = state.listings.filter((l) => l.category === cat.slug);
+    const items = publicListings.filter((l) => l.category === cat.slug);
     if (items.length === 0) return null;
     const sorted = items.map((i) => i.baseRent).sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
@@ -187,7 +189,7 @@ export function MarketInsightsPage() {
   }).filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   const byCity = CITIES_MASTER.map((c) => {
-    const items = state.listings.filter((l) => l.city === c.name);
+    const items = publicListings.filter((l) => l.city === c.name);
     if (items.length === 0) return null;
     const avgPerM2 = Math.round(items.reduce((sum, i) => sum + i.baseRent / i.area, 0) / items.length);
     return { city: c.name, avgPerM2, count: items.length };
@@ -199,7 +201,7 @@ export function MarketInsightsPage() {
         <div>
           <h1 className="text-2xl font-bold text-[#102A43] dark:text-white">Dữ liệu giá thuê thị trường (nội bộ Demo)</h1>
           <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
-            Nguồn: {state.listings.length} tin đăng đang hoạt động trong kho dữ liệu Demo. Giá hiển thị là giá đăng trung vị, tách biệt khỏi giá giao dịch thực tế.
+            Nguồn: {publicListings.length} tin đăng đang hoạt động trong kho dữ liệu Demo. Giá hiển thị là giá đăng trung vị, tách biệt khỏi giá giao dịch thực tế.
           </p>
         </div>
 
@@ -388,7 +390,7 @@ export function HostMiniSitePage() {
   const { slug } = useParams();
   const { state } = useApp();
   const org = state.organizations.find((o) => o.slug === slug) || state.organizations[0];
-  const orgListings = state.listings.filter((l) => l.organizationId === org.id);
+  const orgListings = MarketplaceQueryService.getPublicListings(state).filter((l) => l.organizationId === org.id);
 
   return (
     <PublicLayout>

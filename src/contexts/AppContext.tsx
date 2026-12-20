@@ -24,9 +24,21 @@ import { FeatureFlagKey } from "@/src/config/featureFlags";
 import { slugifyVi } from "@/src/utils/format";
 import { eventBus } from "@/src/domain/events/eventBus";
 import {
-  IndexedDBRepository,
-  STORAGE_KEY,
-} from "@/src/repositories/indexeddb/IndexedDBRepository";
+  AssetRecord,
+  AssetStatus,
+  CashTransaction,
+  DebtPromise,
+  FloorRecord,
+  HandoverRecord,
+  PropertyRecord,
+  QRCodeRecord,
+  QRCodeType,
+  StaffMember,
+} from "@/src/types/domain";
+import { PropertyService } from "@/src/services/PropertyService";
+import { OperationsService } from "@/src/services/OperationsService";
+import { QRService } from "@/src/services/QRService";
+import { IndexedDBRepository } from "@/src/repositories/indexeddb/IndexedDBRepository";
 import { AuditService } from "@/src/services/AuditService";
 import { BookingService } from "@/src/services/BookingService";
 import { ContractService } from "@/src/services/ContractService";
@@ -167,6 +179,9 @@ interface AppContextValue {
     replacementReason?: string;
   }) => { ok: boolean; error?: string; warning?: string };
   generateMonthlyInvoices: (organizationId: string, period: string) => number;
+  recalculateInvoice: (invoiceId: string) => { ok: boolean; error?: string };
+  recalculatePendingBatch: (organizationId: string, period?: string) => number;
+  issueInvoice: (invoiceId: string) => { ok: boolean; error?: string };
   cancelInvoice: (invoiceId: string, reason: string) => { ok: boolean; error?: string };
   recordInvoicePayment: (
     invoiceId: string,
@@ -182,6 +197,26 @@ interface AppContextValue {
   addSharedExpense: (title: string, amount: number, paidBy: string, splitCount: number) => void;
   toggleSharedExpenseSettled: (id: string) => void;
   changeSubscriptionPlan: (orgId: string, planId: string) => void;
+
+  // V1.2 Advanced Property & Operational Actions
+  storageStatus: { available: boolean; hydrated: boolean; revision: number; lastPersistedAt?: string; error?: string };
+  createProperty: (input: Omit<PropertyRecord, "id" | "createdAt">) => void;
+  createFloor: (input: Omit<FloorRecord, "id">) => void;
+  copyFloorStructure: (sourceFloorId: string, targetFloorNumber: number, targetFloorName: string) => { ok: boolean; createdCount?: number; error?: string };
+  bulkCreateRooms: (rooms: Room[]) => number;
+  createBedsForRoom: (roomId: string, count: number, pricePerBed: number) => void;
+  addAsset: (input: Omit<AssetRecord, "id">) => void;
+  updateAssetStatus: (assetId: string, status: AssetStatus) => void;
+  addStaffMember: (input: Omit<StaffMember, "id">) => void;
+  createHandover: (input: Omit<HandoverRecord, "id" | "code" | "createdAt" | "signatureLabel">) => void;
+  addCashTransaction: (input: Omit<CashTransaction, "id" | "voucherNumber" | "createdBy">) => { ok: boolean; error?: string };
+  addDebtPromise: (input: Omit<DebtPromise, "id" | "createdAt" | "createdBy" | "status">) => void;
+  transferRoom: (input: { contractId: string; toRoomId: string; transferDate: string; newMonthlyRent: number; reason?: string }) => { ok: boolean; error?: string };
+  renewContract: (input: { contractId: string; newEndDate: string; newMonthlyRent: number }) => { ok: boolean; error?: string };
+  addContractAppendix: (contractId: string, input: { title: string; effectiveDate: string; changesSummary: string; monthlyRentOverride?: number }) => void;
+  applyBulkRentAdjustment: (roomIds: string[], percentChange: number, reason: string) => number;
+  createQRCode: (input: { organizationId: string; type: QRCodeType; targetId: string; targetLabel: string; expiresDays?: number }) => QRCodeRecord;
+  revokeQRCode: (qrId: string) => void;
 
   // Admin & Master Data Actions
   updateBrandConfig: (partial: Partial<BrandConfig>) => void;
@@ -235,36 +270,124 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return OrganizationService.resolveActiveOrganization(state, currentAccount, null);
   }, [state.organizations, state.organizationMemberships, currentAccount, requestedOrgId, accessibleOrganizations]);
 
-  // Persist to IndexedDB asynchronously & keep localStorage mirror for sync boot
-  useEffect(() => {
-    IndexedDBRepository.saveState(state).catch(() => null);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // IndexedDB remains primary when localStorage quota is reached
-    }
-  }, [state]);
+  const [storageStatus, setStorageStatus] = useState<{
+    available: boolean;
+    hydrated: boolean;
+    revision: number;
+    lastPersistedAt?: string;
+    error?: string;
+  }>({ available: IndexedDBRepository.isAvailable(), hydrated: false, revision: state.revision ?? 1 });
 
-  // Hydrate from IndexedDB if newer
+  const hydratedRef = React.useRef(false);
+  const revisionRef = React.useRef(state.revision ?? 1);
+  const skipNextPersistRef = React.useRef(false);
+
+  // V1.2 A04 — Step 1: Hydrate from authoritative IndexedDB BEFORE enabling any writes
   useEffect(() => {
     let mounted = true;
-    IndexedDBRepository.loadState().then((idbState) => {
-      if (!mounted || !idbState) return;
-      if (idbState.lastMigratedAt && idbState.lastMigratedAt > (state.lastMigratedAt || "")) {
-        setState(idbState);
-      }
-    });
+    IndexedDBRepository.loadState()
+      .then((idbState) => {
+        if (!mounted) return;
+        if (idbState) {
+          skipNextPersistRef.current = true;
+          revisionRef.current = idbState.revision ?? 1;
+          setState(idbState);
+          setStorageStatus({
+            available: true,
+            hydrated: true,
+            revision: idbState.revision ?? 1,
+            lastPersistedAt: idbState.lastPersistedAt,
+          });
+        } else {
+          // One-time migration from legacy localStorage (if any) into IndexedDB
+          const legacy = IndexedDBRepository.loadLegacyFromLocalStorage();
+          const initial = legacy ?? state;
+          IndexedDBRepository.saveStateWithRevision(initial).then((res) => {
+            if (!mounted) return;
+            revisionRef.current = res.revision;
+            setStorageStatus({
+              available: IndexedDBRepository.isAvailable(),
+              hydrated: true,
+              revision: res.revision,
+              lastPersistedAt: res.persistedAt,
+              error: res.ok ? undefined : res.error,
+            });
+          });
+        }
+        hydratedRef.current = true;
+      })
+      .catch(() => {
+        if (!mounted) return;
+        hydratedRef.current = true;
+        setStorageStatus((prev) => ({
+          ...prev,
+          available: false,
+          hydrated: true,
+          error: "Không thể kết nối IndexedDB — đang chạy chế độ tạm thời.",
+        }));
+      });
     return () => {
       mounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Cross-tab BroadcastChannel sync
+  // V1.2 A04 — Step 2: Persist business state to IndexedDB ONLY (never dump full state to localStorage!)
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
+    let active = true;
+    IndexedDBRepository.saveStateWithRevision(
+      { ...state, updatedAt: new Date().toISOString() },
+      revisionRef.current
+    ).then((res) => {
+      if (!active) return;
+      if (res.ok) {
+        revisionRef.current = res.revision;
+        setStorageStatus({
+          available: true,
+          hydrated: true,
+          revision: res.revision,
+          lastPersistedAt: res.persistedAt,
+        });
+      } else if (res.conflict) {
+        // Reload authoritative newer state from IndexedDB
+        IndexedDBRepository.loadState().then((remote) => {
+          if (remote && (remote.revision ?? 0) > revisionRef.current) {
+            skipNextPersistRef.current = true;
+            revisionRef.current = remote.revision ?? 1;
+            setState(remote);
+          }
+        });
+        setStorageStatus((prev) => ({ ...prev, error: res.error, revision: res.revision }));
+      } else {
+        setStorageStatus((prev) => ({ ...prev, available: false, error: res.error }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [state]);
+
+  // V1.2 A04 — Cross-tab sync reads authoritative IndexedDB by revision (never overwrites from localStorage)
   useEffect(() => {
     const unsub = eventBus.subscribe("STATE_SYNCED", () => {
-      const refreshed = IndexedDBRepository.loadLegacyOrCurrentSync();
-      if (refreshed) setState(refreshed);
+      IndexedDBRepository.loadState().then((remote) => {
+        if (remote && (remote.revision ?? 0) > revisionRef.current) {
+          skipNextPersistRef.current = true;
+          revisionRef.current = remote.revision ?? 1;
+          setState(remote);
+          setStorageStatus({
+            available: true,
+            hydrated: true,
+            revision: remote.revision ?? 1,
+            lastPersistedAt: remote.lastPersistedAt,
+          });
+        }
+      });
     });
     return unsub;
   }, []);
@@ -356,10 +479,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const resetDemoData = () => {
     const fresh = generateInitialDemoState();
     setState(fresh);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-    IndexedDBRepository.saveState(fresh).catch(() => null);
-    emitSync("STATE_SYNCED");
-    notify("Đã khôi phục toàn bộ dữ liệu mẫu V1.1 ban đầu.", "info");
+    IndexedDBRepository.saveStateWithRevision(fresh).then((res) => {
+      if (res.ok) {
+        revisionRef.current = res.revision;
+        emitSync("STATE_SYNCED");
+      }
+    });
+    notify("Đã khôi phục toàn bộ dữ liệu mẫu V1.2 ban đầu.", "info");
   };
 
   const exportDemoDataJson = () => JSON.stringify(state, null, 2);
@@ -1191,17 +1317,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify(res.error || "Chỉ số công tơ không hợp lệ.", "error");
       return { ok: false, error: res.error };
     }
-    setState((prev) => ({
-      ...prev,
-      meterReadings: [res.reading!, ...prev.meterReadings],
-      ...withAudit(prev, `Ghi chỉ số ${input.type}`, `${rm.code} (${res.reading!.consumption} đơn vị)`, {
-        organizationId: rm.organizationId,
-        entityType: "meter_reading",
-        entityId: res.reading!.id,
-      }),
-    }));
+    // V1.2 A01: Automatically recalculate any PENDING_DATA / DRAFT invoices for this room & period!
+    const nextReadings = [res.reading!, ...state.meterReadings];
+    const autoRefresh = BillingService.refreshPendingInvoicesAfterMeterReading(
+      rm.id,
+      input.period,
+      {
+        contracts: state.contracts,
+        rooms: state.rooms,
+        tenants: state.tenants,
+        pricingRules: state.pricingRules || [],
+        meterReadings: nextReadings,
+        existingInvoices: state.invoices,
+      },
+      currentAccount.name
+    );
+
+    setState((prev) => {
+      const refreshedMap = new Map(autoRefresh.refreshed.map((inv) => [inv.id, inv]));
+      return {
+        ...prev,
+        meterReadings: [res.reading!, ...prev.meterReadings],
+        invoices:
+          refreshedMap.size > 0
+            ? prev.invoices.map((i) => refreshedMap.get(i.id) || i)
+            : prev.invoices,
+        ...withAudit(prev, `Ghi chỉ số ${input.type}`, `${rm.code} (${res.reading!.consumption} đơn vị)`, {
+          organizationId: rm.organizationId,
+          entityType: "meter_reading",
+          entityId: res.reading!.id,
+        }),
+      };
+    });
     emitSync("METER_READING_CREATED", rm.organizationId, res.reading.id);
-    if (res.warning) {
+    if (autoRefresh.refreshed.length > 0) {
+      notify(
+        `Đã ghi ${res.reading.consumption} & tự động cập nhật ${autoRefresh.refreshed.length} hóa đơn chờ dữ liệu.`
+      );
+    } else if (res.warning) {
       notify(res.warning, "warning");
     } else {
       notify(`Đã ghi nhận ${res.reading.consumption} (${res.reading.amount.toLocaleString("vi-VN")} đ).`);
@@ -1219,27 +1372,123 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       pricingRules: state.pricingRules || [],
       meterReadings: state.meterReadings,
       existingInvoices: state.invoices,
+      actor: currentAccount.name,
     });
-    if (res.created.length === 0) {
-      notify(`Tất cả hợp đồng kỳ ${period} đã có hóa đơn (chống trùng kỳ).`, "info");
+    if (res.created.length === 0 && res.updatedPending.length === 0) {
+      notify(`Tất cả hợp đồng kỳ ${period} đã có hóa đơn hợp lệ (chống trùng kỳ).`, "info");
       return 0;
+    }
+    setState((prev) => {
+      const updatedMap = new Map(res.updatedPending.map((i) => [i.id, i]));
+      const merged = prev.invoices.map((i) => updatedMap.get(i.id) || i);
+      return {
+        ...prev,
+        invoices: [...res.created, ...merged],
+        ...withAudit(
+          prev,
+          "Lập / Tính lại hóa đơn hàng loạt",
+          `Tạo mới ${res.created.length}, cập nhật chờ ${res.updatedPending.length} kỳ ${period}`,
+          { organizationId, entityType: "invoice_batch", entityId: period }
+        ),
+      };
+    });
+    emitSync("INVOICE_ISSUED", organizationId);
+    notify(
+      `Tạo mới ${res.created.length}, tính lại ${res.updatedPending.length} hóa đơn kỳ ${period}${
+        res.pendingDataCount > 0 ? ` (${res.pendingDataCount} hóa đơn vẫn thiếu dữ liệu → PENDING_DATA)` : ""
+      }.`
+    );
+    return res.created.length + res.updatedPending.length;
+  };
+
+  const recalculateInvoice = (invoiceId: string) => {
+    const inv = state.invoices.find((i) => i.id === invoiceId);
+    if (!inv) return { ok: false, error: "Không tìm thấy hóa đơn." };
+    const res = BillingService.recalculateInvoice(
+      inv,
+      {
+        contracts: state.contracts,
+        rooms: state.rooms,
+        tenants: state.tenants,
+        pricingRules: state.pricingRules || [],
+        meterReadings: state.meterReadings,
+        existingInvoices: state.invoices,
+      },
+      currentAccount.name
+    );
+    if (!res.ok || !res.invoice) {
+      notify(res.error || "Không thể tính lại hóa đơn.", "error");
+      return { ok: false, error: res.error };
     }
     setState((prev) => ({
       ...prev,
-      invoices: [...res.created, ...prev.invoices],
-      ...withAudit(prev, "Lập hóa đơn hàng loạt", `${res.created.length} hóa đơn kỳ ${period}`, {
-        organizationId,
-        entityType: "invoice_batch",
-        entityId: period,
+      invoices: prev.invoices.map((i) => (i.id === invoiceId ? res.invoice! : i)),
+      ...withAudit(prev, "Tính lại hóa đơn chờ dữ liệu", `${inv.code} → ${res.invoice!.status}`, {
+        organizationId: inv.organizationId,
+        entityType: "invoice",
+        entityId: invoiceId,
       }),
     }));
-    emitSync("INVOICE_ISSUED", organizationId);
+    emitSync("INVOICE_CREATED", inv.organizationId, invoiceId);
     notify(
-      `Đã tạo ${res.created.length} hóa đơn kỳ ${period}${
-        res.pendingDataCount > 0 ? ` (${res.pendingDataCount} hóa đơn thiếu chỉ số → PENDING_DATA)` : ""
-      }.`
+      res.invoice.status === "PENDING_DATA"
+        ? `Hóa đơn ${inv.code} vẫn còn thiếu dữ liệu: ${(res.invoice.missingFields || []).join(", ")}.`
+        : `Đã tính lại ${inv.code} (${res.invoice.totalAmount.toLocaleString("vi-VN")} đ) — sẵn sàng phát hành.`,
+      res.invoice.status === "PENDING_DATA" ? "warning" : "success"
     );
-    return res.created.length;
+    return { ok: true };
+  };
+
+  const recalculatePendingBatch = (organizationId: string, period?: string) => {
+    const res = BillingService.recalculatePendingBatch(
+      organizationId,
+      period,
+      {
+        contracts: state.contracts,
+        rooms: state.rooms,
+        tenants: state.tenants,
+        pricingRules: state.pricingRules || [],
+        meterReadings: state.meterReadings,
+        existingInvoices: state.invoices,
+      },
+      currentAccount.name
+    );
+    if (res.updated.length === 0) {
+      notify("Không có hóa đơn PENDING_DATA nào cần tính lại.", "info");
+      return 0;
+    }
+    const map = new Map(res.updated.map((i) => [i.id, i]));
+    setState((prev) => ({
+      ...prev,
+      invoices: prev.invoices.map((i) => map.get(i.id) || i),
+      ...withAudit(prev, "Tính lại hàng loạt hóa đơn PENDING_DATA", `${res.readyForReview} sẵn sàng, ${res.stillPending} còn thiếu`, {
+        organizationId,
+      }),
+    }));
+    notify(`Đã tính lại ${res.updated.length} hóa đơn (${res.readyForReview} sẵn sàng phát hành, ${res.stillPending} còn thiếu dữ liệu).`);
+    return res.updated.length;
+  };
+
+  const issueInvoice = (invoiceId: string) => {
+    const inv = state.invoices.find((i) => i.id === invoiceId);
+    if (!inv) return { ok: false, error: "Không tìm thấy hóa đơn." };
+    const res = BillingService.issueInvoice(inv, currentAccount.name);
+    if (!res.ok || !res.invoice) {
+      notify(res.error || "Chưa đủ điều kiện phát hành.", "error");
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      invoices: prev.invoices.map((i) => (i.id === invoiceId ? res.invoice! : i)),
+      ...withAudit(prev, "Phát hành hóa đơn", inv.code, {
+        organizationId: inv.organizationId,
+        entityType: "invoice",
+        entityId: invoiceId,
+      }),
+    }));
+    emitSync("INVOICE_ISSUED", inv.organizationId, invoiceId);
+    notify(`Đã phát hành hóa đơn ${inv.code}.`);
+    return { ok: true };
   };
 
   const cancelInvoice = (invoiceId: string, reason: string) => {
@@ -1512,6 +1761,289 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  // ================= V1.2 PROPERTY & OPERATIONAL ACTIONS =================
+  const createProperty = (input: Omit<PropertyRecord, "id" | "createdAt">) => {
+    const prop: PropertyRecord = { ...input, id: `prop-${Date.now()}`, createdAt: new Date().toISOString().slice(0, 10) };
+    setState((prev) => ({
+      ...prev,
+      properties: [prop, ...(prev.properties || [])],
+      ...withAudit(prev, "Tạo bất động sản", prop.name, { organizationId: prop.organizationId, entityType: "property", entityId: prop.id }),
+    }));
+    notify(`Đã thêm bất động sản ${prop.name}.`);
+  };
+
+  const createFloor = (input: Omit<FloorRecord, "id">) => {
+    const floor: FloorRecord = { ...input, id: `flr-${input.buildingId}-${input.sortOrder}-${Date.now().toString().slice(-3)}` };
+    setState((prev) => ({
+      ...prev,
+      floors: [...(prev.floors || []), floor],
+      ...withAudit(prev, "Tạo tầng mới", floor.name, { organizationId: floor.organizationId, entityType: "floor", entityId: floor.id }),
+    }));
+    notify(`Đã tạo ${floor.name}.`);
+  };
+
+  const copyFloorStructure = (sourceFloorId: string, targetFloorNumber: number, targetFloorName: string) => {
+    const srcFloor = (state.floors || []).find((f) => f.id === sourceFloorId);
+    if (!srcFloor) return { ok: false, error: "Không tìm thấy tầng nguồn." };
+    const srcRooms = state.rooms.filter((r) => r.buildingId === srcFloor.buildingId && r.floor === srcFloor.sortOrder);
+    const res = PropertyService.copyFloorStructure({
+      sourceFloor: srcFloor,
+      targetFloorNumber,
+      targetFloorName,
+      sourceRooms: srcRooms,
+      existingRooms: state.rooms,
+    });
+    setState((prev) => ({
+      ...prev,
+      floors: [...(prev.floors || []), res.floor],
+      rooms: [...res.rooms, ...prev.rooms],
+      ...withAudit(prev, "Sao chép cấu trúc tầng", `${srcFloor.name} → ${targetFloorName} (${res.rooms.length} phòng)`, {
+        organizationId: srcFloor.organizationId,
+      }),
+    }));
+    notify(`Đã sao chép cấu trúc sang ${targetFloorName} (${res.rooms.length} phòng mới, không sao chép khách thuê).`);
+    return { ok: true, createdCount: res.rooms.length };
+  };
+
+  const bulkCreateRooms = (roomsToAdd: Room[]) => {
+    if (roomsToAdd.length === 0) return 0;
+    setState((prev) => ({
+      ...prev,
+      rooms: [...roomsToAdd, ...prev.rooms],
+      ...withAudit(prev, "Tạo phòng hàng loạt", `${roomsToAdd.length} phòng`, {
+        organizationId: roomsToAdd[0].organizationId,
+        entityType: "room_bulk",
+      }),
+    }));
+    notify(`Đã tạo thành công ${roomsToAdd.length} phòng.`);
+    return roomsToAdd.length;
+  };
+
+  const createBedsForRoom = (roomId: string, count: number, pricePerBed: number) => {
+    const room = state.rooms.find((r) => r.id === roomId);
+    if (!room) return;
+    const beds = PropertyService.createBedsForRoom(room, count, pricePerBed);
+    setState((prev) => ({
+      ...prev,
+      beds: [...(prev.beds || []), ...beds],
+      rooms: prev.rooms.map((r) =>
+        r.id === roomId ? { ...r, rentalMode: "per_bed", maxOccupants: Math.max(r.maxOccupants, count), bedIds: beds.map((b) => b.id) } : r
+      ),
+      ...withAudit(prev, "Khởi tạo giường KTX", `${room.code}: ${beds.length} giường`, { organizationId: room.organizationId }),
+    }));
+    notify(`Đã tạo ${beds.length} giường cho phòng ${room.code}.`);
+  };
+
+  const addAsset = (input: Omit<AssetRecord, "id">) => {
+    const asset: AssetRecord = { ...input, id: `ast-${Date.now()}` };
+    setState((prev) => ({
+      ...prev,
+      assets: [asset, ...(prev.assets || [])],
+      ...withAudit(prev, "Thêm tài sản", `${asset.code} — ${asset.name}`, { organizationId: asset.organizationId }),
+    }));
+    notify(`Đã nhập tài sản ${asset.name}.`);
+  };
+
+  const updateAssetStatus = (assetId: string, status: AssetStatus) => {
+    setState((prev) => ({
+      ...prev,
+      assets: (prev.assets || []).map((a) => (a.id === assetId ? { ...a, status } : a)),
+    }));
+    notify("Đã cập nhật trạng thái tài sản.");
+  };
+
+  const addStaffMember = (input: Omit<StaffMember, "id">) => {
+    const member: StaffMember = { ...input, id: `stf-${Date.now()}` };
+    setState((prev) => ({
+      ...prev,
+      staffMembers: [member, ...(prev.staffMembers || [])],
+      ...withAudit(prev, "Thêm nhân viên", `${member.name} (${member.role})`, { organizationId: member.organizationId }),
+    }));
+    notify(`Đã thêm nhân viên ${member.name}.`);
+  };
+
+  const createHandover = (input: Omit<HandoverRecord, "id" | "code" | "createdAt" | "signatureLabel">) => {
+    const now = new Date().toISOString();
+    const record: HandoverRecord = {
+      ...input,
+      id: `hnd-${Date.now()}`,
+      code: `BB-${now.slice(0, 7).replace("-", "")}-${String((state.handovers?.length ?? 0) + 1).padStart(4, "0")}`,
+      signatureLabel: "demo_simulated",
+      createdAt: now,
+    };
+    setState((prev) => ({
+      ...prev,
+      handovers: [record, ...(prev.handovers || [])],
+      ...withAudit(prev, `Lập biên bản bàn giao (${record.type})`, record.code, { organizationId: record.organizationId }),
+    }));
+    notify(`Đã lập biên bản ${record.code} (Xác nhận mô phỏng Demo).`);
+  };
+
+  const addCashTransaction = (input: Omit<CashTransaction, "id" | "voucherNumber" | "createdBy">) => {
+    if (!Number.isFinite(input.amount) || input.amount <= 0) {
+      notify("Số tiền phiếu thu/chi phải lớn hơn 0.", "error");
+      return { ok: false, error: "Số tiền không hợp lệ." };
+    }
+    const prefix = input.type === "RECEIPT" ? "PTQ" : input.type === "PAYMENT" ? "PCQ" : "CKQ";
+    const voucherNumber = `${prefix}-${String((state.cashTransactions?.length ?? 0) + 1).padStart(5, "0")}`;
+    const tx: CashTransaction = {
+      ...input,
+      id: `ctx-${Date.now()}`,
+      voucherNumber,
+      createdBy: currentAccount.name,
+    };
+    setState((prev) => ({
+      ...prev,
+      cashTransactions: [tx, ...(prev.cashTransactions || [])],
+      ...withAudit(prev, `Sổ quỹ (${tx.type})`, `${voucherNumber}: ${tx.amount.toLocaleString("vi-VN")} đ`, { organizationId: tx.organizationId }),
+    }));
+    notify(`Đã ghi nhận ${voucherNumber}.`);
+    return { ok: true };
+  };
+
+  const addDebtPromise = (input: Omit<DebtPromise, "id" | "createdAt" | "createdBy" | "status">) => {
+    const dp: DebtPromise = {
+      ...input,
+      id: `dpr-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      createdBy: currentAccount.name,
+      status: "OPEN",
+    };
+    setState((prev) => ({
+      ...prev,
+      debtPromises: [dp, ...(prev.debtPromises || [])],
+      ...withAudit(prev, "Ghi cam kết thanh toán", `${dp.promisedDate} — ${dp.promisedAmount.toLocaleString("vi-VN")} đ`, { organizationId: dp.organizationId }),
+    }));
+    notify("Đã lưu cam kết thanh toán.");
+  };
+
+  const transferRoom = (input: { contractId: string; toRoomId: string; transferDate: string; newMonthlyRent: number; reason?: string }) => {
+    const ctr = state.contracts.find((c) => c.id === input.contractId);
+    const fromRoom = ctr ? state.rooms.find((r) => r.id === ctr.roomId) : undefined;
+    const toRoom = state.rooms.find((r) => r.id === input.toRoomId);
+    if (!ctr || !fromRoom || !toRoom) return { ok: false, error: "Không tìm thấy hợp đồng hoặc phòng." };
+    const res = OperationsService.executeRoomTransfer({
+      contract: ctr,
+      fromRoom,
+      toRoom,
+      transferDate: input.transferDate,
+      newMonthlyRent: input.newMonthlyRent,
+      existingContracts: state.contracts,
+      actor: currentAccount.name,
+      reason: input.reason,
+    });
+    if (!res.ok || !res.closedContract || !res.newContract || !res.updatedFromRoom || !res.updatedToRoom) {
+      notify(res.error || "Không thể chuyển phòng.", "error");
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      contracts: [res.newContract!, ...prev.contracts.map((c) => (c.id === ctr.id ? res.closedContract! : c))],
+      rooms: prev.rooms.map((r) =>
+        r.id === fromRoom.id ? res.updatedFromRoom! : r.id === toRoom.id ? res.updatedToRoom! : r
+      ),
+      tenants: prev.tenants.map((t) => (t.id === ctr.tenantId ? { ...t, roomId: toRoom.id } : t)),
+      ...withAudit(prev, "Chuyển phòng", `${fromRoom.code} → ${toRoom.code} (${res.newContract!.code})`, { organizationId: ctr.organizationId }),
+    }));
+    emitSync("ROOM_UPDATED", ctr.organizationId, toRoom.id);
+    notify(`Đã chuyển phòng ${fromRoom.code} → ${toRoom.code} (bảo toàn lịch sử & tiền cọc).`);
+    return { ok: true };
+  };
+
+  const renewContract = (input: { contractId: string; newEndDate: string; newMonthlyRent: number }) => {
+    const ctr = state.contracts.find((c) => c.id === input.contractId);
+    if (!ctr) return { ok: false, error: "Không tìm thấy hợp đồng." };
+    const res = OperationsService.renewContract({
+      contract: ctr,
+      newEndDate: input.newEndDate,
+      newMonthlyRent: input.newMonthlyRent,
+      existingContracts: state.contracts,
+      actor: currentAccount.name,
+    });
+    if (!res.ok || !res.previousContract || !res.renewedContract) {
+      notify(res.error || "Không thể gia hạn hợp đồng.", "error");
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      contracts: [res.renewedContract!, ...prev.contracts.map((c) => (c.id === ctr.id ? res.previousContract! : c))],
+      ...withAudit(prev, "Gia hạn hợp đồng", `${ctr.code} → ${res.renewedContract!.code}`, { organizationId: ctr.organizationId }),
+    }));
+    emitSync("CONTRACT_CREATED", ctr.organizationId, res.renewedContract.id);
+    notify(`Đã tạo hợp đồng gia hạn ${res.renewedContract.code}.`);
+    return { ok: true };
+  };
+
+  const addContractAppendix = (
+    contractId: string,
+    input: { title: string; effectiveDate: string; changesSummary: string; monthlyRentOverride?: number }
+  ) => {
+    const ctr = state.contracts.find((c) => c.id === contractId);
+    if (!ctr) return;
+    const res = OperationsService.addAppendix(ctr, { ...input, createdBy: currentAccount.name });
+    setState((prev) => ({
+      ...prev,
+      contracts: prev.contracts.map((c) => (c.id === contractId ? res.contract : c)),
+      ...withAudit(prev, "Thêm phụ lục hợp đồng", `${ctr.code} — v${res.appendix.version}: ${input.title}`, { organizationId: ctr.organizationId }),
+    }));
+    notify(`Đã thêm phụ lục "${input.title}" vào ${ctr.code}.`);
+  };
+
+  const applyBulkRentAdjustment = (roomIds: string[], percentChange: number, reason: string) => {
+    const setIds = new Set(roomIds);
+    const now = new Date().toISOString();
+    let count = 0;
+    const histories: NonNullable<AppStateData["priceHistory"]> = [];
+    setState((prev) => {
+      const nextRooms = prev.rooms.map((r) => {
+        if (!setIds.has(r.id) || r.status === "OCCUPIED") return r;
+        const newPrice = Math.round(r.baseRent * (1 + percentChange / 100));
+        count++;
+        histories.push({
+          id: `ph-${Date.now()}-${r.id}`,
+          organizationId: r.organizationId,
+          roomId: r.id,
+          roomCode: r.code,
+          oldPrice: r.baseRent,
+          newPrice,
+          effectiveDate: now.slice(0, 10),
+          reason,
+          source: "bulk",
+          approvedBy: currentAccount.name,
+          createdAt: now,
+        });
+        return { ...r, baseRent: newPrice };
+      });
+      return {
+        ...prev,
+        rooms: nextRooms,
+        priceHistory: [...histories, ...(prev.priceHistory || [])],
+        ...withAudit(prev, "Điều chỉnh giá phòng trống", `${count} phòng (${percentChange > 0 ? "+" : ""}${percentChange}%)`),
+      };
+    });
+    notify(`Đã cập nhật giá cho ${count} phòng trống (không sửa hợp đồng đang hiệu lực).`);
+    return count;
+  };
+
+  const createQRCode = (input: { organizationId: string; type: QRCodeType; targetId: string; targetLabel: string; expiresDays?: number }) => {
+    const rec = QRService.createRecord(input);
+    setState((prev) => ({
+      ...prev,
+      qrCodes: [rec, ...(prev.qrCodes || [])],
+      ...withAudit(prev, "Tạo mã QR", `${rec.type}: ${rec.targetLabel}`, { organizationId: rec.organizationId }),
+    }));
+    notify(`Đã tạo mã QR cho ${rec.targetLabel}.`);
+    return rec;
+  };
+
+  const revokeQRCode = (qrId: string) => {
+    setState((prev) => ({
+      ...prev,
+      qrCodes: (prev.qrCodes || []).map((q) => (q.id === qrId ? { ...q, revoked: true } : q)),
+    }));
+    notify("Đã thu hồi mã QR.", "info");
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -1561,6 +2093,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         copyPricingRulesToBuilding,
         recordMeterReading,
         generateMonthlyInvoices,
+        recalculateInvoice,
+        recalculatePendingBatch,
+        issueInvoice,
         cancelInvoice,
         recordInvoicePayment,
         reversePayment,
@@ -1572,6 +2107,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addSharedExpense,
         toggleSharedExpenseSettled,
         changeSubscriptionPlan,
+        storageStatus,
+        createProperty,
+        createFloor,
+        copyFloorStructure,
+        bulkCreateRooms,
+        createBedsForRoom,
+        addAsset,
+        updateAssetStatus,
+        addStaffMember,
+        createHandover,
+        addCashTransaction,
+        addDebtPromise,
+        transferRoom,
+        renewContract,
+        addContractAppendix,
+        applyBulkRentAdjustment,
+        createQRCode,
+        revokeQRCode,
         updateBrandConfig,
         toggleFeatureFlag,
         resolveVerification,

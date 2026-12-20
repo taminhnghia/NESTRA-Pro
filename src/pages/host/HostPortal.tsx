@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   BedDouble,
@@ -7,7 +7,6 @@ import {
   Receipt,
   Calendar,
   Wrench,
-  Users,
   Sparkles,
   CheckCircle2,
   Plus,
@@ -20,6 +19,19 @@ import {
   Layers,
   Clock,
   Download,
+  ArrowRightLeft,
+  RefreshCw,
+  ClipboardCheck,
+  TrendingUp,
+  Zap,
+  Wallet,
+  AlertTriangle,
+  Package,
+  Users,
+  QrCode,
+  FileSpreadsheet,
+  CalendarRange,
+  Boxes,
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from "recharts";
 import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayout";
@@ -29,6 +41,7 @@ import { DepositService } from "@/src/services/DepositService";
 import { OrganizationService } from "@/src/services/OrganizationService";
 import { ROLE_LABELS_VI } from "@/src/services/PermissionService";
 import { UtilityService } from "@/src/services/UtilityService";
+import { BillingService } from "@/src/services/BillingService";
 import {
   formatDateVN,
   formatRelativeTimeVi,
@@ -40,15 +53,58 @@ import {
 } from "@/src/utils/format";
 import { DepositTransactionType, FeeCalculationMethod, FeeType, Room } from "@/src/types/domain";
 
+const SmartBuildingPage = lazy(() => import("@/src/features/host/SmartBuildingPage").then((m) => ({ default: m.SmartBuildingPage })));
+const PropertiesPage = lazy(() => import("@/src/features/host/PropertyOpsPages").then((m) => ({ default: m.PropertiesPage })));
+const FloorsPage = lazy(() => import("@/src/features/host/PropertyOpsPages").then((m) => ({ default: m.FloorsPage })));
+const RoomTypesPage = lazy(() => import("@/src/features/host/PropertyOpsPages").then((m) => ({ default: m.RoomTypesPage })));
+const BedsPage = lazy(() => import("@/src/features/host/PropertyOpsPages").then((m) => ({ default: m.BedsPage })));
+const BulkRoomsPage = lazy(() => import("@/src/features/host/PropertyOpsPages").then((m) => ({ default: m.BulkRoomsPage })));
+const OccupancyTimelinePage = lazy(() => import("@/src/features/host/PropertyOpsPages").then((m) => ({ default: m.OccupancyTimelinePage })));
+const RoomTransferPage = lazy(() => import("@/src/features/host/OperationsWorkflowPages").then((m) => ({ default: m.RoomTransferPage })));
+const RenewalsPage = lazy(() => import("@/src/features/host/OperationsWorkflowPages").then((m) => ({ default: m.RenewalsPage })));
+const HandoversPage = lazy(() => import("@/src/features/host/OperationsWorkflowPages").then((m) => ({ default: m.HandoversPage })));
+const RentAdjustmentsPage = lazy(() => import("@/src/features/host/OperationsWorkflowPages").then((m) => ({ default: m.RentAdjustmentsPage })));
+const UtilityQuickEntryPage = lazy(() => import("@/src/features/host/OperationsWorkflowPages").then((m) => ({ default: m.UtilityQuickEntryPage })));
+const CashbookPage = lazy(() => import("@/src/features/host/FinanceOpsPages").then((m) => ({ default: m.CashbookPage })));
+const ExpensesPage = lazy(() => import("@/src/features/host/FinanceOpsPages").then((m) => ({ default: m.ExpensesPage })));
+const DebtCollectionPage = lazy(() => import("@/src/features/host/FinanceOpsPages").then((m) => ({ default: m.DebtCollectionPage })));
+const MaintenanceCalendarPage = lazy(() => import("@/src/features/host/FinanceOpsPages").then((m) => ({ default: m.MaintenanceCalendarPage })));
+const AssetsPage = lazy(() => import("@/src/features/host/ManagementToolsPages").then((m) => ({ default: m.AssetsPage })));
+const StaffPage = lazy(() => import("@/src/features/host/ManagementToolsPages").then((m) => ({ default: m.StaffPage })));
+const QRManagementPage = lazy(() => import("@/src/features/host/ManagementToolsPages").then((m) => ({ default: m.QRManagementPage })));
+const ImportExportPage = lazy(() => import("@/src/features/host/ManagementToolsPages").then((m) => ({ default: m.ImportExportPage })));
+const DocumentsCenterPage = lazy(() => import("@/src/features/host/ManagementToolsPages").then((m) => ({ default: m.DocumentsCenterPage })));
+
 const HOST_NAV: PortalNavItem[] = [
   { to: "/host/dashboard", label: "Tổng quan", icon: LayoutDashboard },
+  { to: "/host/smart-building", label: "Smart Building", icon: Building2 },
+  { to: "/host/properties", label: "Bất động sản", icon: Building2 },
+  { to: "/host/floors", label: "Tầng & Nhân bản", icon: Layers },
   { to: "/host/rooms", label: "Tòa nhà & Phòng", icon: BedDouble },
+  { to: "/host/beds", label: "Giường / KTX", icon: BedDouble },
+  { to: "/host/room-types", label: "Loại phòng mẫu", icon: LayoutGrid },
+  { to: "/host/bulk", label: "Tạo phòng hàng loạt", icon: Boxes },
+  { to: "/host/occupancy", label: "Lịch lấp đầy", icon: CalendarRange },
   { to: "/host/contracts", label: "Hợp đồng & Bàn giao", icon: FileText },
+  { to: "/host/room-transfer", label: "Chuyển phòng", icon: ArrowRightLeft },
+  { to: "/host/renewals", label: "Gia hạn & Phụ lục", icon: RefreshCw },
+  { to: "/host/handovers", label: "Biên bản bàn giao", icon: ClipboardCheck },
+  { to: "/host/rent-adjustments", label: "Điều chỉnh giá", icon: TrendingUp },
   { to: "/host/deposits", label: "Sổ tiền cọc", icon: Shield },
   { to: "/host/pricing", label: "Bảng phí & Gói DV", icon: Tag },
+  { to: "/host/utilities/quick-entry", label: "Ghi nhanh điện nước", icon: Zap },
   { to: "/host/invoices", label: "Điện nước & Hóa đơn", icon: Receipt },
+  { to: "/host/cashbook", label: "Sổ quỹ thu chi", icon: Wallet },
+  { to: "/host/expenses", label: "Chi phí vận hành", icon: Receipt },
+  { to: "/host/debt-collection", label: "Thu hồi công nợ", icon: AlertTriangle },
   { to: "/host/bookings", label: "Lịch xem & CRM", icon: Calendar },
   { to: "/host/maintenance", label: "Bảo trì", icon: Wrench },
+  { to: "/host/maintenance/calendar", label: "Lịch bảo trì", icon: Calendar },
+  { to: "/host/assets", label: "Tài sản & Nội thất", icon: Package },
+  { to: "/host/staff", label: "Nhân sự & Quyền", icon: Users },
+  { to: "/host/qr", label: "NESTRA QR", icon: QrCode },
+  { to: "/host/import", label: "Import / Export Excel", icon: FileSpreadsheet },
+  { to: "/host/documents", label: "Biểu mẫu in A4", icon: FileText },
   { to: "/host/ai", label: "Trợ lý Host AI", icon: Sparkles },
 ];
 
@@ -76,6 +132,9 @@ export function HostPortal() {
     addTenant,
     recordMeterReading,
     generateMonthlyInvoices,
+    recalculateInvoice,
+    recalculatePendingBatch,
+    issueInvoice,
     cancelInvoice,
     recordInvoicePayment,
     reversePayment,
@@ -195,7 +254,8 @@ export function HostPortal() {
     return Array.from(map.entries()).sort((a, b) => b[0] - a[0]);
   }, [rooms]);
 
-  const section = pathname.replace("/host/", "").split("/")[0] || "dashboard";
+  const cleanRoute = pathname.replace(/^\/host\/?/, "").replace(/\/+$/, "") || "dashboard";
+  const section = cleanRoute.split("/")[0] || "dashboard";
 
   // Onboarding screen when user has NO authorized organization!
   if (!org) {
@@ -317,9 +377,25 @@ export function HostPortal() {
         </div>
       )}
 
-      {/* DASHBOARD */}
+      {/* DASHBOARD V3 */}
       {section === "dashboard" && (
         <div className="space-y-6">
+          {/* Today's Action Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            {[
+              { label: "Hóa đơn chờ dữ liệu", value: invoices.filter((i) => i.status === "PENDING_DATA").length, to: "/host/invoices", tone: "text-amber-600" },
+              { label: "Phòng có nợ", value: new Set(invoices.filter((i) => ["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(i.status) && i.totalAmount > i.paidAmount).map((i) => i.roomId)).size, to: "/host/debt-collection", tone: "text-rose-600" },
+              { label: "HĐ sắp hết hạn", value: kpis.expiringContracts, to: "/host/renewals", tone: "text-sky-600" },
+              { label: "Bảo trì đang mở", value: tickets.filter((t) => !["RESOLVED", "CLOSED"].includes(t.status)).length, to: "/host/maintenance/calendar", tone: "text-orange-600" },
+              { label: "Mở Smart Building", value: `${rooms.length} phòng`, to: "/host/smart-building", tone: "text-[#007F64]" },
+            ].map((action) => (
+              <Link key={action.label} to={action.to} className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 hover:border-[#00A982] transition-colors">
+                <p className="text-[11px] text-[#64748B]">{action.label}</p>
+                <p className={`font-mono text-lg font-bold mt-1 tabular-nums ${action.tone}`}>{action.value}</p>
+              </Link>
+            ))}
+          </div>
+
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { label: "Tỷ lệ lấp đầy", value: `${kpis.occupancyRate}%`, sub: `${kpis.occupiedRooms}/${kpis.activeOperationalRooms} phòng khai thác` },
@@ -970,13 +1046,24 @@ export function HostPortal() {
             </div>
 
             <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
-              <h2 className="text-sm font-semibold">Lập hóa đơn hàng loạt (Billing Engine V2)</h2>
-              <div className="flex gap-2">
-                <input type="month" value={mtrPeriod} onChange={(e) => setMtrPeriod(e.target.value)} className="flex-1 px-3 py-2 rounded-xl border text-xs font-mono bg-white dark:bg-slate-800" />
+              <h2 className="text-sm font-semibold">Lập & phục hồi hóa đơn (Billing Engine V1.2)</h2>
+              <div className="flex flex-wrap gap-2">
+                <input type="month" value={mtrPeriod} onChange={(e) => setMtrPeriod(e.target.value)} className="flex-1 min-w-[130px] px-3 py-2 rounded-xl border text-xs font-mono bg-white dark:bg-slate-800" />
                 <button onClick={() => generateMonthlyInvoices(org.id, mtrPeriod)} className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold whitespace-nowrap">
-                  Phát hành {mtrPeriod}
+                  Lập / Cập nhật {mtrPeriod}
+                </button>
+                <button onClick={() => recalculatePendingBatch(org.id, mtrPeriod)} className="px-3.5 py-2 rounded-xl border border-[#00A982] text-[#007F64] text-xs font-semibold whitespace-nowrap">
+                  Tính lại chờ dữ liệu
                 </button>
               </div>
+              {(() => {
+                const st = BillingService.getInvoiceStatusStats(invoices);
+                return (
+                  <p className="text-[11px] text-[#64748B]">
+                    Chờ dữ liệu: <strong>{st.pendingData}</strong> · Sẵn sàng phát hành: <strong>{st.readyToIssue}</strong> · Đã phát hành: <strong>{st.issued}</strong> · Đã thu đủ: <strong>{st.paid}</strong>
+                  </p>
+                );
+              })()}
             </div>
           </div>
 
@@ -1006,6 +1093,12 @@ export function HostPortal() {
                       <td className="p-4 text-right font-mono tabular-nums font-semibold">{formatVND(remain)}</td>
                       <td className={`p-4 text-xs font-semibold ${getStatusToneClass(inv.status)}`}>{getStatusLabelVi(inv.status)}</td>
                       <td className="p-4 text-right space-x-2 whitespace-nowrap">
+                        {["PENDING_DATA", "DRAFT"].includes(inv.status) && (
+                          <>
+                            <button onClick={() => recalculateInvoice(inv.id)} className="text-xs font-semibold text-sky-600 hover:underline">Tính lại</button>
+                            <button onClick={() => issueInvoice(inv.id)} className="text-xs font-semibold text-[#007F64] hover:underline">Phát hành</button>
+                          </>
+                        )}
                         {remain > 0 && !["CANCELLED", "DRAFT", "PENDING_DATA"].includes(inv.status) && (
                           <button onClick={() => { setPayInvoiceId(inv.id); setPayAmount(remain); }} className="text-xs font-semibold text-[#007F64] hover:underline">Thu tiền</button>
                         )}
@@ -1206,6 +1299,31 @@ export function HostPortal() {
           </div>
         </div>
       )}
+
+      {/* V1.2 Lazy-loaded Modular Host Features */}
+      <Suspense fallback={<div className="py-16 text-center text-sm text-[#64748B]">Đang tải mô-đun...</div>}>
+        {cleanRoute === "smart-building" && <SmartBuildingPage />}
+        {cleanRoute === "properties" && <PropertiesPage />}
+        {cleanRoute === "floors" && <FloorsPage />}
+        {cleanRoute === "room-types" && <RoomTypesPage />}
+        {cleanRoute === "beds" && <BedsPage />}
+        {cleanRoute === "bulk" && <BulkRoomsPage />}
+        {cleanRoute === "occupancy" && <OccupancyTimelinePage />}
+        {cleanRoute === "room-transfer" && <RoomTransferPage />}
+        {cleanRoute === "renewals" && <RenewalsPage />}
+        {cleanRoute === "handovers" && <HandoversPage />}
+        {cleanRoute === "rent-adjustments" && <RentAdjustmentsPage />}
+        {cleanRoute === "utilities/quick-entry" && <UtilityQuickEntryPage />}
+        {cleanRoute === "cashbook" && <CashbookPage />}
+        {cleanRoute === "expenses" && <ExpensesPage />}
+        {cleanRoute === "debt-collection" && <DebtCollectionPage />}
+        {cleanRoute === "maintenance/calendar" && <MaintenanceCalendarPage />}
+        {cleanRoute === "assets" && <AssetsPage />}
+        {cleanRoute === "staff" && <StaffPage />}
+        {cleanRoute === "qr" && <QRManagementPage />}
+        {(cleanRoute === "import" || cleanRoute === "export") && <ImportExportPage />}
+        {cleanRoute === "documents" && <DocumentsCenterPage />}
+      </Suspense>
     </PortalLayout>
   );
 }

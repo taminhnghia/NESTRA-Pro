@@ -5,13 +5,14 @@ import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { ListingCard } from "@/src/components/marketplace/ListingCard";
 import { SafeImage } from "@/src/components/common/SafeImage";
 import { formatVND, getStatusLabelVi } from "@/src/utils/format";
-import { quickEstimateListingTotal } from "@/src/utils/calculator";
+import { estimateWithHouseholdProfile } from "@/src/utils/calculator";
+import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
+import { useHousehold } from "@/src/contexts/HouseholdContext";
 
 export function ComparePage() {
   const { state, toggleCompare } = useApp();
-  const items = state.compareIds
-    .map((id) => state.listings.find((l) => l.id === id))
-    .filter((l): l is NonNullable<typeof l> => Boolean(l));
+  const { profile } = useHousehold();
+  const items = MarketplaceQueryService.getComparableListings(state, state.compareIds);
 
   return (
     <PublicLayout>
@@ -76,7 +77,7 @@ export function ComparePage() {
                 <tr>
                   <td className="p-4 font-medium text-[#64748B]">Tổng chi phí dự kiến / tháng</td>
                   {items.map((l) => {
-                    const est = quickEstimateListingTotal(l, 1);
+                    const est = estimateWithHouseholdProfile(l, profile);
                     return (
                       <td key={l.id} className="p-4 font-mono font-semibold text-[#007F64] dark:text-emerald-400 tabular-nums">
                         {formatVND(est.monthlyEstimatedCost)}
@@ -133,9 +134,7 @@ export function ComparePage() {
 
 export function FavoritesPage() {
   const { state } = useApp();
-  const favListings = state.favorites
-    .map((id) => state.listings.find((l) => l.id === id))
-    .filter((l): l is NonNullable<typeof l> => Boolean(l));
+  const favListings = MarketplaceQueryService.getComparableListings(state, state.favorites);
 
   return (
     <PublicLayout>
