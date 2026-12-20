@@ -24,6 +24,7 @@ import {
   getStatusLabelVi,
   getStatusToneClass,
 } from "@/src/utils/format";
+import { TRANSLATIONS } from "@/src/i18n/translations";
 
 const TENANT_NAV: PortalNavItem[] = [
   { to: "/tenant/dashboard", label: "Tổng quan", icon: Home },
@@ -39,6 +40,7 @@ export function TenantPortal() {
   const { pathname } = useLocation();
   const {
     state,
+    language,
     currentAccount,
     recordInvoicePayment,
     createMaintenanceTicket,
@@ -46,6 +48,11 @@ export function TenantPortal() {
     toggleSharedExpenseSettled,
     requestTenantLink,
   } = useApp();
+  const t = TRANSLATIONS[language];
+  const localizedTenantNav = useMemo(
+    () => TENANT_NAV.map((item) => ({ ...item, label: t.tenantNav[item.to] || item.label })),
+    [t]
+  );
 
   // Strict account-linked data resolution — ZERO fallback to state.tenants[0] or state.rooms[0]!
   const tenantProfile = useMemo(
@@ -144,7 +151,7 @@ export function TenantPortal() {
   // Empty state for unlinked tenant accounts
   if (!tenantProfile && contracts.length === 0) {
     return (
-      <PortalLayout portalName="Cổng Cư dân" sectionLabel="Người thuê" navItems={TENANT_NAV}>
+      <PortalLayout portalName={t.portal.tenantPortalName} sectionLabel={t.nav.tenants} navItems={localizedTenantNav}>
         <div className="max-w-xl mx-auto p-6 sm:p-8 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-5">
           <div className="flex items-start gap-3">
             <div className="p-2.5 rounded-xl bg-[#E5F8F2] text-[#007F64]">
@@ -225,8 +232,8 @@ export function TenantPortal() {
   return (
     <PortalLayout
       portalName={tenantProfile?.fullName || currentAccount.name}
-      sectionLabel="Cổng Cư dân"
-      navItems={TENANT_NAV}
+      sectionLabel={t.portal.tenantSection}
+      navItems={localizedTenantNav}
     >
       {/* Multi-contract switcher */}
       {contracts.length > 1 && (

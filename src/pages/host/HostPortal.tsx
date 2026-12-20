@@ -52,6 +52,7 @@ import {
   hoursSince,
 } from "@/src/utils/format";
 import { DepositTransactionType, FeeCalculationMethod, FeeType, Room } from "@/src/types/domain";
+import { ROLE_LABELS_EN, TRANSLATIONS } from "@/src/i18n/translations";
 
 const SmartBuildingPage = lazy(() => import("@/src/features/host/SmartBuildingPage").then((m) => ({ default: m.SmartBuildingPage })));
 const PropertiesPage = lazy(() => import("@/src/features/host/PropertyOpsPages").then((m) => ({ default: m.PropertiesPage })));
@@ -112,6 +113,7 @@ export function HostPortal() {
   const { pathname } = useLocation();
   const {
     state,
+    language,
     currentAccount,
     activeOrganization,
     accessibleOrganizations,
@@ -254,13 +256,21 @@ export function HostPortal() {
     return Array.from(map.entries()).sort((a, b) => b[0] - a[0]);
   }, [rooms]);
 
+  const t = TRANSLATIONS[language];
+  const localizedHostNav = useMemo(
+    () => HOST_NAV.map((item) => ({ ...item, label: t.hostNav[item.to] || item.label })),
+    [t]
+  );
+  const roleLabel = (role: keyof typeof ROLE_LABELS_VI) =>
+    language === "en" ? ROLE_LABELS_EN[role] : ROLE_LABELS_VI[role];
+
   const cleanRoute = pathname.replace(/^\/host\/?/, "").replace(/\/+$/, "") || "dashboard";
   const section = cleanRoute.split("/")[0] || "dashboard";
 
   // Onboarding screen when user has NO authorized organization!
   if (!org) {
     return (
-      <PortalLayout portalName="Thiết lập tổ chức" sectionLabel="Cổng Chủ nhà" navItems={HOST_NAV}>
+      <PortalLayout portalName={t.portal.hostSetupTitle} sectionLabel={t.portal.hostSection} navItems={localizedHostNav}>
         <div className="max-w-xl mx-auto p-8 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-5">
           <div className="flex items-start gap-3">
             <div className="p-2.5 rounded-xl bg-[#E5F8F2] text-[#007F64]">
@@ -351,13 +361,19 @@ export function HostPortal() {
   };
 
   return (
-    <PortalLayout portalName={org.name} sectionLabel={`Cổng Chủ nhà · ${ROLE_LABELS_VI[activeOrgRole]}`} navItems={HOST_NAV}>
+    <PortalLayout
+      portalName={org.name}
+      sectionLabel={`${t.portal.hostSection} · ${roleLabel(activeOrgRole)}`}
+      navItems={localizedHostNav}
+    >
       {/* Multi-Organization Switcher */}
       {accessibleOrganizations.length > 1 && (
         <div className="mb-5 p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-[#00A982]" />
-            <span className="font-semibold text-[#102A43] dark:text-white">Tổ chức đang quản lý:</span>
+            <span className="font-semibold text-[#102A43] dark:text-white">
+              {language === "en" ? "Active organization:" : "Tổ chức đang quản lý:"}
+            </span>
             <select
               value={org.id}
               onChange={(e) => switchOrganization(e.target.value)}
@@ -367,7 +383,7 @@ export function HostPortal() {
                 const r = OrganizationService.getMembershipRole(state, currentAccount.id, o.id) || currentAccount.role;
                 return (
                   <option key={o.id} value={o.id}>
-                    {o.name} ({ROLE_LABELS_VI[r]})
+                    {o.name} ({roleLabel(r)})
                   </option>
                 );
               })}

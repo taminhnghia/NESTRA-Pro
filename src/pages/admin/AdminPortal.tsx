@@ -26,6 +26,7 @@ import {
 } from "@/src/services/PermissionService";
 import { IndexedDBRepository } from "@/src/repositories/indexeddb/IndexedDBRepository";
 import { formatRelativeTimeVi, formatVND } from "@/src/utils/format";
+import { TRANSLATIONS } from "@/src/i18n/translations";
 
 const ADMIN_NAV: PortalNavItem[] = [
   { to: "/admin/dashboard", label: "Tổng quan hệ thống", icon: LayoutDashboard },
@@ -43,6 +44,7 @@ export function AdminPortal() {
   const { pathname } = useLocation();
   const {
     state,
+    language,
     resolveVerification,
     resolveAbuseReport,
     updateBrandConfig,
@@ -54,6 +56,11 @@ export function AdminPortal() {
     resetDemoData,
     notify,
   } = useApp();
+  const t = TRANSLATIONS[language];
+  const localizedAdminNav = useMemo(
+    () => ADMIN_NAV.map((item) => ({ ...item, label: t.adminNav[item.to] || item.label })),
+    [t]
+  );
   const section = pathname.replace("/admin/", "").split("/")[0] || "dashboard";
 
   const [brandName, setBrandName] = useState(state.brandConfig.brandName);
@@ -106,18 +113,18 @@ export function AdminPortal() {
   };
 
   return (
-    <PortalLayout portalName="Super Admin Console" sectionLabel="Quản trị · V1.1.0" navItems={ADMIN_NAV}>
+    <PortalLayout portalName={t.portal.adminPortalName} sectionLabel={t.portal.adminSection} navItems={localizedAdminNav}>
       {section === "dashboard" && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: "Tổ chức / Chủ nhà", value: state.organizations.length },
-              { label: "Tổng số phòng", value: state.rooms.length },
-              { label: "Tin đã xác thực", value: state.listings.filter((l) => l.isVerified).length },
-              { label: "Giá trị phiếu thuê (trừ hủy)", value: formatVND(totalRentVolume, true) },
-              { label: "Vấn đề Data Quality", value: dqIssues.length },
-              { label: "Hợp đồng", value: state.contracts.length },
-              { label: "Khách thuê", value: state.tenants.length },
+              { label: language === "en" ? "Organizations / Hosts" : "Tổ chức / Chủ nhà", value: state.organizations.length },
+              { label: language === "en" ? "Total rooms" : "Tổng số phòng", value: state.rooms.length },
+              { label: language === "en" ? "Verified listings" : "Tin đã xác thực", value: state.listings.filter((l) => l.isVerified).length },
+              { label: language === "en" ? "Invoice volume (excl. cancelled)" : "Giá trị phiếu thuê (trừ hủy)", value: formatVND(totalRentVolume, true, language) },
+              { label: language === "en" ? "Data quality issues" : "Vấn đề Data Quality", value: dqIssues.length },
+              { label: language === "en" ? "Contracts" : "Hợp đồng", value: state.contracts.length },
+              { label: language === "en" ? "Tenants" : "Khách thuê", value: state.tenants.length },
               { label: "Phiên bản schema", value: state.schemaVersion || "1.1.0" },
             ].map((k) => (
               <div key={k.label} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">

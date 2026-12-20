@@ -10,9 +10,11 @@ import { estimateWithHouseholdProfile } from "@/src/utils/calculator";
 import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
 import { useHousehold } from "@/src/contexts/HouseholdContext";
 import { HouseholdCostCalculator } from "@/src/components/marketplace/HouseholdCostControls";
+import { TRANSLATIONS } from "@/src/i18n/translations";
 
 export function SearchPage() {
-  const { state, saveSearch } = useApp();
+  const { state, language, saveSearch } = useApp();
+  const t = TRANSLATIONS[language];
   const { profile } = useHousehold();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -122,14 +124,14 @@ export function SearchPage() {
     <div className="space-y-6">
       <div>
         <label className="text-xs font-semibold text-[#102A43] dark:text-white block mb-2">
-          Khu vực / Thành phố
+          {language === "en" ? "City / Area" : "Khu vực / Thành phố"}
         </label>
         <select
           value={city}
           onChange={(e) => setCity(e.target.value)}
           className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-sm"
         >
-          <option value="">Tất cả thành phố</option>
+          <option value="">{t.search.allCities}</option>
           {CITIES_MASTER.map((c) => (
             <option key={c.name} value={c.name}>
               {c.name}
@@ -140,17 +142,17 @@ export function SearchPage() {
 
       <div>
         <label className="text-xs font-semibold text-[#102A43] dark:text-white block mb-2">
-          Loại hình
+          {language === "en" ? "Property type" : "Loại hình"}
         </label>
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
           className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-sm"
         >
-          <option value="">Tất cả loại hình</option>
+          <option value="">{t.search.allTypes}</option>
           {PROPERTY_CATEGORIES.map((c) => (
             <option key={c.slug} value={c.slug}>
-              {c.nameVi}
+              {language === "en" ? c.nameEn : c.nameVi}
             </option>
           ))}
         </select>
@@ -159,7 +161,7 @@ export function SearchPage() {
       <div>
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-[#102A43] dark:text-white">
-            Ngân sách tối đa
+            {t.hero.maxBudgetAria}
           </span>
           <div className="flex items-center gap-1 p-0.5 bg-[#F5F7FA] dark:bg-slate-800 rounded-md text-[11px]">
             <button
@@ -168,7 +170,7 @@ export function SearchPage() {
                 costBasis === "base" ? "bg-white dark:bg-slate-700 font-semibold shadow-sm" : "text-[#64748B]"
               }`}
             >
-              Giá thuê
+              {language === "en" ? "Rent" : "Giá thuê"}
             </button>
             <button
               onClick={() => setCostBasis("total")}
@@ -176,7 +178,7 @@ export function SearchPage() {
                 costBasis === "total" ? "bg-white dark:bg-slate-700 font-semibold shadow-sm" : "text-[#64748B]"
               }`}
             >
-              Tổng phí
+              {language === "en" ? "Total" : "Tổng phí"}
             </button>
           </div>
         </div>
@@ -185,16 +187,18 @@ export function SearchPage() {
           onChange={(e) => setMaxCost(e.target.value)}
           className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-sm"
         >
-          <option value="">Không giới hạn</option>
-          <option value="3000000">≤ 3.000.000 đ</option>
-          <option value="4000000">≤ 4.000.000 đ</option>
-          <option value="5000000">≤ 5.000.000 đ</option>
-          <option value="7000000">≤ 7.000.000 đ</option>
-          <option value="10000000">≤ 10.000.000 đ</option>
+          <option value="">{language === "en" ? "No limit" : "Không giới hạn"}</option>
+          <option value="3000000">{language === "en" ? "≤ 3,000,000 VND" : "≤ 3.000.000 đ"}</option>
+          <option value="4000000">{language === "en" ? "≤ 4,000,000 VND" : "≤ 4.000.000 đ"}</option>
+          <option value="5000000">{language === "en" ? "≤ 5,000,000 VND" : "≤ 5.000.000 đ"}</option>
+          <option value="7000000">{language === "en" ? "≤ 7,000,000 VND" : "≤ 7.000.000 đ"}</option>
+          <option value="10000000">{language === "en" ? "≤ 10,000,000 VND" : "≤ 10.000.000 đ"}</option>
         </select>
         {costBasis === "total" && (
           <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1.5">
-            Lọc theo tổng chi phí tháng ước tính (điện, nước, quản lý, gửi xe).
+            {language === "en"
+              ? "Filters by estimated monthly total (power, water, management, parking)."
+              : "Lọc theo tổng chi phí tháng ước tính (điện, nước, quản lý, gửi xe)."}
           </p>
         )}
       </div>
@@ -207,7 +211,7 @@ export function SearchPage() {
             onChange={(e) => setVerifiedOnly(e.target.checked)}
             className="rounded accent-[#00A982]"
           />
-          <span>Chỉ hiện phòng đã xác thực</span>
+          <span>{t.search.verifiedOnly}</span>
         </label>
         <label className="flex items-center gap-2 text-sm cursor-pointer">
           <input
@@ -216,12 +220,18 @@ export function SearchPage() {
             onChange={(e) => setIncludeUnconfirmed(e.target.checked)}
             className="rounded accent-[#00A982]"
           />
-          <span>Hiện cả tin quá 7 ngày chưa xác nhận</span>
+          <span>
+            {language === "en"
+              ? "Include unconfirmed (>7 days)"
+              : "Hiện cả tin quá 7 ngày chưa xác nhận"}
+          </span>
         </label>
       </div>
 
       <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-        <p className="text-xs font-semibold text-[#102A43] dark:text-white mb-2.5">Tiện nghi</p>
+        <p className="text-xs font-semibold text-[#102A43] dark:text-white mb-2.5">
+          {language === "en" ? "Amenities" : "Tiện nghi"}
+        </p>
         <div className="grid grid-cols-1 gap-2">
           {["air_conditioner", "balcony", "window", "mezzanine", "kitchen", "pet_allowed", "elevator", "independent_access", "ev_charging"].map((key) => (
             <label key={key} className="flex items-center gap-2 text-sm cursor-pointer text-[#0F172A] dark:text-slate-200">
@@ -241,7 +251,7 @@ export function SearchPage() {
         onClick={clearAll}
         className="w-full py-2 text-xs font-semibold text-[#64748B] hover:text-[#102A43] dark:hover:text-white border border-[#E2E8F0] dark:border-slate-700 rounded-xl"
       >
-        Xóa tất cả bộ lọc
+        {t.search.clearFilters}
       </button>
     </div>
   );
@@ -257,7 +267,7 @@ export function SearchPage() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm không dấu/có dấu: UEH, Thảo Điền, gác lửng, nuôi mèo..."
+              placeholder={t.search.placeholder}
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F5F7FA] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#00A982]"
             />
           </div>
@@ -267,34 +277,34 @@ export function SearchPage() {
               className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-sm font-medium"
             >
               <SlidersHorizontal className="w-4 h-4" />
-              Bộ lọc
+              {language === "en" ? "Filters" : "Bộ lọc"}
             </button>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              aria-label="Sắp xếp kết quả"
+              aria-label={t.search.sortLabel}
               className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-sm"
             >
-              <option value="relevant">Phù hợp nhất</option>
-              <option value="confirmed">Xác nhận gần nhất</option>
-              <option value="price_asc">Giá thuê thấp → cao</option>
-              <option value="total_asc">Tổng chi phí thấp nhất</option>
-              <option value="per_person_asc">Chi phí / người thấp nhất</option>
-              <option value="move_in_asc">Chi phí dọn vào thấp nhất</option>
-              <option value="price_desc">Giá thuê cao → thấp</option>
-              <option value="area_desc">Diện tích lớn nhất</option>
+              <option value="relevant">{t.search.sortDefault}</option>
+              <option value="confirmed">{t.search.sortConfirmed}</option>
+              <option value="price_asc">{t.search.sortPriceAsc}</option>
+              <option value="total_asc">{t.search.sortTotalAsc}</option>
+              <option value="per_person_asc">{t.search.sortPerPersonAsc}</option>
+              <option value="move_in_asc">{t.search.sortMoveInAsc}</option>
+              <option value="price_desc">{t.search.sortPriceDesc}</option>
+              <option value="area_desc">{language === "en" ? "Largest area" : "Diện tích lớn nhất"}</option>
             </select>
             <div className="hidden sm:flex items-center gap-1 p-1 bg-[#F5F7FA] dark:bg-slate-800 rounded-xl">
               <button
                 onClick={() => setViewMode("grid")}
-                aria-label="Xem dạng lưới"
+                aria-label={language === "en" ? "Grid view" : "Xem dạng lưới"}
                 className={`p-1.5 rounded-lg ${viewMode === "grid" ? "bg-white dark:bg-slate-700 shadow-sm" : "text-[#64748B]"}`}
               >
                 <Grid3X3 className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setViewMode("list")}
-                aria-label="Xem dạng danh sách"
+                aria-label={language === "en" ? "List view" : "Xem dạng danh sách"}
                 className={`p-1.5 rounded-lg ${viewMode === "list" ? "bg-white dark:bg-slate-700 shadow-sm" : "text-[#64748B]"}`}
               >
                 <List className="w-4 h-4" />
@@ -302,19 +312,19 @@ export function SearchPage() {
             </div>
             <button
               onClick={() =>
-                saveSearch(query || city || category || "Tìm kiếm đã lưu", window.location.search)
+                saveSearch(query || city || category || (language === "en" ? "Saved search" : "Tìm kiếm đã lưu"), window.location.search)
               }
               className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold hover:border-[#00A982]"
             >
               <BookmarkPlus className="w-4 h-4" />
-              Lưu lọc
+              {language === "en" ? "Save search" : "Lưu lọc"}
             </button>
             <Link
               to="/tim-bang-ai"
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#E5F8F2] dark:bg-emerald-950/60 text-[#007F64] dark:text-emerald-400 text-xs font-semibold hover:opacity-90"
             >
               <Sparkles className="w-4 h-4" />
-              Tìm bằng AI
+              {t.search.openAI}
             </Link>
           </div>
         </div>
@@ -327,34 +337,34 @@ export function SearchPage() {
             <HouseholdCostCalculator compact />
             <div className="flex items-center justify-between gap-4">
               <p className="text-sm text-[#64748B] dark:text-slate-400 tabular-nums">
-                Tìm thấy <strong className="text-[#0F172A] dark:text-white">{filteredListings.length}</strong> phòng phù hợp
-                {maxCost && ` · tối đa ${formatVND(Number(maxCost), true)} (${costBasis === "total" ? "tổng phí" : "giá thuê"})`}
+                <strong className="text-[#0F172A] dark:text-white">{filteredListings.length}</strong> {t.search.resultsSuffix}
+                {maxCost && ` · max ${formatVND(Number(maxCost), true, language)} (${costBasis === "total" ? (language === "en" ? "total" : "tổng phí") : (language === "en" ? "rent" : "giá thuê")})`}
               </p>
               <Link to="/ban-do" className="text-xs font-semibold text-[#007F64] dark:text-emerald-400 hover:underline">
-                Xem trên bản đồ
+                {t.search.openMap}
               </Link>
             </div>
 
             {filteredListings.length === 0 ? (
               <div className="py-16 px-6 text-center rounded-2xl border border-dashed border-[#CBD5E1] dark:border-slate-700">
                 <h2 className="text-lg font-semibold text-[#102A43] dark:text-white">
-                  Không tìm thấy phòng khớp bộ lọc hiện tại
+                  {t.search.emptyTitle}
                 </h2>
                 <p className="text-sm text-[#64748B] dark:text-slate-400 mt-2">
-                  Thử nới lỏng ngân sách, bỏ bớt tiện nghi bắt buộc hoặc nhờ NESTRA AI gợi ý khu vực tương đương.
+                  {t.search.emptyDesc}
                 </p>
                 <div className="mt-5 flex justify-center gap-3">
                   <button
                     onClick={clearAll}
                     className="px-4 py-2 rounded-xl bg-[#102A43] text-white text-sm font-semibold"
                   >
-                    Đặt lại bộ lọc
+                    {t.search.clearFilters}
                   </button>
                   <Link
                     to="/tim-bang-ai"
                     className="px-4 py-2 rounded-xl border border-[#00A982] text-[#007F64] text-sm font-semibold"
                   >
-                    Hỏi NESTRA AI
+                    NESTRA AI
                   </Link>
                 </div>
               </div>
@@ -381,8 +391,10 @@ export function SearchPage() {
           <div className="fixed inset-0 bg-black/40" onClick={() => setShowFiltersMobile(false)} />
           <div className="relative ml-auto w-full max-w-xs bg-white dark:bg-[#0B1622] h-full overflow-y-auto p-5 shadow-xl">
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E2E8F0] dark:border-slate-800">
-              <h2 className="font-semibold text-[#102A43] dark:text-white">Bộ lọc tìm kiếm</h2>
-              <button onClick={() => setShowFiltersMobile(false)} aria-label="Đóng bộ lọc">
+              <h2 className="font-semibold text-[#102A43] dark:text-white">
+                {language === "en" ? "Search filters" : "Bộ lọc tìm kiếm"}
+              </h2>
+              <button onClick={() => setShowFiltersMobile(false)} aria-label={t.common.close}>
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -391,7 +403,7 @@ export function SearchPage() {
               onClick={() => setShowFiltersMobile(false)}
               className="mt-6 w-full py-3 rounded-xl bg-[#102A43] text-white text-sm font-semibold"
             >
-              Xem {filteredListings.length} kết quả
+              {language === "en" ? `View ${filteredListings.length} results` : `Xem ${filteredListings.length} kết quả`}
             </button>
           </div>
         </div>

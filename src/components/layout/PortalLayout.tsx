@@ -14,8 +14,10 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import { NestraLogo } from "@/src/components/common/NestraLogo";
+import { LanguageToggle } from "@/src/components/common/LanguageToggle";
 import { useApp } from "@/src/contexts/AppContext";
 import { DEMO_ACCOUNTS } from "@/src/data/seed/generateSeed";
+import { getDemoAccountRoleLabel, TRANSLATIONS } from "@/src/i18n/translations";
 
 export interface PortalNavItem {
   to: string;
@@ -36,7 +38,8 @@ export function PortalLayout({
   navItems,
   children,
 }: PortalLayoutProps) {
-  const { darkMode, toggleDarkMode, currentAccount, switchAccount, storageStatus } = useApp();
+  const { language, darkMode, toggleDarkMode, currentAccount, switchAccount, storageStatus } = useApp();
+  const t = TRANSLATIONS[language];
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -76,7 +79,7 @@ export function PortalLayout({
         </Link>
         <button
           onClick={() => setSidebarOpen(false)}
-          aria-label="Đóng thanh bên"
+          aria-label={t.portal.closeSidebarAria}
           className="lg:hidden p-1.5 rounded-lg text-slate-500"
         >
           <X className="w-5 h-5" />
@@ -116,7 +119,7 @@ export function PortalLayout({
 
       <div className="p-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
         <select
-          aria-label="Chuyển đổi tài khoản Demo"
+          aria-label={t.portal.switchDemoAria}
           value={currentAccount.id}
           onChange={(e) => {
             const target = DEMO_ACCOUNTS.find((a) => a.id === e.target.value);
@@ -129,7 +132,7 @@ export function PortalLayout({
         >
           {DEMO_ACCOUNTS.map((a) => (
             <option key={a.id} value={a.id}>
-              Vai trò: {a.roleLabel}
+              {t.portal.rolePrefix}: {getDemoAccountRoleLabel(a.id, a.roleLabel, language)}
             </option>
           ))}
         </select>
@@ -139,7 +142,7 @@ export function PortalLayout({
           className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[#64748B] dark:text-slate-400 hover:text-[#102A43] dark:hover:text-white hover:bg-[#F5F7FA] dark:hover:bg-slate-800"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Về trang tìm thuê
+          {t.portal.backToMarketplace}
         </Link>
       </div>
     </div>
@@ -166,7 +169,7 @@ export function PortalLayout({
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
-              aria-label="Mở menu quản trị"
+              aria-label={t.portal.openMenuAria}
               className="lg:hidden p-2 rounded-lg hover:bg-[#F5F7FA] dark:hover:bg-slate-800"
             >
               <Menu className="w-5 h-5" />
@@ -188,15 +191,16 @@ export function PortalLayout({
               className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-xs text-[#64748B] hover:border-[#00A982]"
             >
               <Search className="w-3.5 h-3.5" />
-              <span>Tìm nhanh...</span>
+              <span>{t.portal.quickSearch}</span>
               <kbd className="font-mono text-[10px] px-1 rounded bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700">Ctrl K</kbd>
             </button>
             <span className="hidden md:inline text-[11px] font-medium text-[#64748B] dark:text-slate-400 whitespace-nowrap">
-              {storageStatus.error ? "Lỗi lưu cục bộ" : `Demo · v1.2`}
+              {storageStatus.error ? t.portal.storageError : t.portal.demoBadge}
             </span>
+            <LanguageToggle compact />
             <button
               onClick={toggleDarkMode}
-              aria-label="Đổi giao diện sáng tối"
+              aria-label={t.common.toggleThemeAria}
               className="p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00A982]"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -213,15 +217,15 @@ export function PortalLayout({
       {isHostPortal && (
         <nav className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white dark:bg-[#0F1B2A] border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-5 h-16 px-1 print:hidden">
           <Link to="/host/dashboard" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/dashboard" ? "text-[#007F64]" : "text-[#64748B]"}`}>
-            <LayoutDashboard className="w-5 h-5" /> Tổng quan
+            <LayoutDashboard className="w-5 h-5" /> {t.portal.navOverview}
           </Link>
           <Link to="/host/smart-building" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/smart-building" ? "text-[#007F64]" : "text-[#64748B]"}`}>
-            <Building2 className="w-5 h-5" /> Sơ đồ
+            <Building2 className="w-5 h-5" /> {t.portal.navMap}
           </Link>
           <button
             type="button"
             onClick={() => setQuickSheetOpen(true)}
-            aria-label="Thao tác nhanh"
+            aria-label={t.portal.quickActionsAria}
             className="flex flex-col items-center justify-center"
           >
             <span className="w-10 h-10 rounded-full bg-[#00A982] text-white flex items-center justify-center shadow-md">
@@ -229,10 +233,10 @@ export function PortalLayout({
             </span>
           </button>
           <Link to="/host/utilities/quick-entry" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/utilities/quick-entry" ? "text-[#007F64]" : "text-[#64748B]"}`}>
-            <Zap className="w-5 h-5" /> Điện nước
+            <Zap className="w-5 h-5" /> {t.portal.navUtilities}
           </Link>
           <Link to="/host/invoices" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/invoices" ? "text-[#007F64]" : "text-[#64748B]"}`}>
-            <Receipt className="w-5 h-5" /> Hóa đơn
+            <Receipt className="w-5 h-5" /> {t.portal.navInvoices}
           </Link>
         </nav>
       )}
@@ -243,16 +247,16 @@ export function PortalLayout({
           <div className="fixed inset-0 bg-black/45" onClick={() => setQuickSheetOpen(false)} />
           <div className="relative w-full rounded-t-3xl bg-white dark:bg-[#0F1B2A] p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
-              <p className="font-bold text-sm text-[#102A43] dark:text-white">Thao tác nhanh</p>
+              <p className="font-bold text-sm text-[#102A43] dark:text-white">{t.portal.quickActions}</p>
               <button onClick={() => setQuickSheetOpen(false)}><X className="w-5 h-5" /></button>
             </div>
             <div className="grid grid-cols-2 gap-2.5 text-xs font-semibold">
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/utilities/quick-entry"); }} className="p-3 rounded-xl bg-[#E5F8F2] text-[#007F64]">Ghi điện nước</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/invoices"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Lập hóa đơn</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/room-transfer"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Chuyển phòng</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/handovers"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Biên bản bàn giao</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/cashbook"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Ghi sổ thu chi</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/qr"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">Tạo mã QR</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/utilities/quick-entry"); }} className="p-3 rounded-xl bg-[#E5F8F2] text-[#007F64]">{t.portal.qaUtilities}</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/invoices"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaInvoices}</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/room-transfer"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaTransfer}</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/handovers"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaHandover}</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/cashbook"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaCashbook}</button>
+              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/qr"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaQR}</button>
             </div>
           </div>
         </div>
@@ -269,7 +273,7 @@ export function PortalLayout({
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm nhanh tính năng, trang quản lý..."
+                placeholder={t.portal.quickSearchPlaceholder}
                 className="flex-1 bg-transparent text-sm outline-none"
               />
               <button onClick={() => setSearchOpen(false)} className="text-xs text-[#64748B]">ESC</button>
@@ -294,7 +298,7 @@ export function PortalLayout({
                 );
               })}
               {searchResults.length === 0 && (
-                <p className="p-4 text-center text-xs text-[#64748B]">Không tìm thấy mục phù hợp.</p>
+                <p className="p-4 text-center text-xs text-[#64748B]">{t.portal.noMatches}</p>
               )}
             </div>
           </div>

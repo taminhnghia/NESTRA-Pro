@@ -400,6 +400,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [darkMode]);
 
   useEffect(() => {
+    document.documentElement.lang = language;
     localStorage.setItem(LANG_KEY, language);
   }, [language]);
 

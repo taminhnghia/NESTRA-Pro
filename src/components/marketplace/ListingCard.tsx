@@ -6,6 +6,7 @@ import { formatVND, formatRelativeTimeVi, getStatusLabelVi, hoursSince } from "@
 import { useHousehold } from "@/src/contexts/HouseholdContext";
 import { estimateWithHouseholdProfile } from "@/src/utils/calculator";
 import { SafeImage } from "@/src/components/common/SafeImage";
+import { TRANSLATIONS } from "@/src/i18n/translations";
 
 interface ListingCardProps {
   listing: Listing;
@@ -15,7 +16,8 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing, highlighted, onHover, matchScore }: ListingCardProps) {
-  const { state, toggleFavorite, toggleCompare } = useApp();
+  const { state, language, toggleFavorite, toggleCompare } = useApp();
+  const t = TRANSLATIONS[language];
   const { profile } = useHousehold();
   const isFav = state.favorites.includes(listing.id);
   const isCompared = state.compareIds.includes(listing.id);
@@ -45,8 +47,8 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
         <div className="absolute top-3 right-3 flex items-center gap-1.5">
           <button
             onClick={() => toggleCompare(listing.id)}
-            title={isCompared ? "Bỏ so sánh" : "Thêm so sánh"}
-            aria-label={isCompared ? "Bỏ so sánh" : "Thêm so sánh"}
+            title={isCompared ? t.common.removeCompare : t.common.addCompare}
+            aria-label={isCompared ? t.common.removeCompare : t.common.addCompare}
             className={`w-8 h-8 rounded-full flex items-center justify-center backdrop-blur transition-colors ${
               isCompared
                 ? "bg-[#00A982] text-white"
@@ -57,8 +59,8 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
           </button>
           <button
             onClick={() => toggleFavorite(listing.id)}
-            title={isFav ? "Bỏ lưu" : "Lưu yêu thích"}
-            aria-label={isFav ? "Bỏ lưu" : "Lưu yêu thích"}
+            title={isFav ? t.common.unsave : t.common.save}
+            aria-label={isFav ? t.common.unsave : t.common.save}
             className={`w-8 h-8 rounded-full flex items-center justify-center backdrop-blur transition-colors ${
               isFav
                 ? "bg-[#FF6846] text-white"
@@ -81,21 +83,21 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
         <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs text-[#64748B] dark:text-slate-400">
           {listing.isSponsored && (
             <>
-              <span className="font-semibold text-[#FF6846]">Tài trợ</span>
+              <span className="font-semibold text-[#FF6846]">{t.common.sponsored}</span>
               <span aria-hidden="true">·</span>
             </>
           )}
           <span className={isStale ? "text-amber-600 dark:text-amber-400 font-medium" : "text-[#007F64] dark:text-emerald-400 font-medium"}>
-            {isStale ? "Cần xác nhận lại" : getStatusLabelVi(listing.status)}
+            {isStale ? t.common.needsConfirm : getStatusLabelVi(listing.status, language)}
           </span>
           <span aria-hidden="true">·</span>
-          <span>{formatRelativeTimeVi(listing.lastConfirmedAt)}</span>
+          <span>{formatRelativeTimeVi(listing.lastConfirmedAt, language)}</span>
           {listing.isVerified && (
             <>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 text-[#102A43] dark:text-slate-200 font-medium">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#00A982]" />
-                Xác thực
+                {t.common.verified}
               </span>
             </>
           )}
@@ -109,28 +111,33 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
         </Link>
 
         <p className="text-xs text-[#64748B] dark:text-slate-400 line-clamp-1">
-          {listing.publicAddress} · {listing.area} m² · Tối đa {listing.maxOccupants} người
+          {listing.publicAddress} · {listing.area} m² · {t.common.maxPeople} {listing.maxOccupants} {t.common.people}
         </p>
 
         {matchScore !== undefined && (
           <p className="text-xs font-medium text-[#007F64] dark:text-emerald-400 tabular-nums">
-            Điểm phù hợp: {matchScore}/100
+            {t.common.matchScore}: {matchScore}/100
           </p>
         )}
 
         <div className="mt-auto pt-3 border-t border-[#F1F5F9] dark:border-slate-800 flex items-end justify-between gap-2">
           <div>
             <p className="font-mono text-base font-bold text-[#102A43] dark:text-white tabular-nums">
-              {formatVND(listing.baseRent)}
-              <span className="font-sans text-xs font-normal text-[#64748B] dark:text-slate-400"> /tháng</span>
+              {formatVND(listing.baseRent, false, language)}
+              <span className="font-sans text-xs font-normal text-[#64748B] dark:text-slate-400"> /{t.common.month}</span>
             </p>
             <p className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums">
-              Tổng ({profile.occupants} người): <span className="font-medium text-[#0F172A] dark:text-slate-200">{formatVND(est.monthlyEstimatedCost, true)}</span>
+              {t.common.estTotal} ({profile.occupants} {t.common.people}):{" "}
+              <span className="font-medium text-[#0F172A] dark:text-slate-200">
+                {formatVND(est.monthlyEstimatedCost, true, language)}
+              </span>
               {profile.occupants > 1 && (
-                <span> · {formatVND(Math.round(est.monthlyEstimatedCost / profile.occupants), true)}/người</span>
+                <span>
+                  {" "}· {formatVND(Math.round(est.monthlyEstimatedCost / profile.occupants), true, language)}/{t.common.perPerson}
+                </span>
               )}
               {est.unknownItems.length > 0 && (
-                <span className="text-amber-600 dark:text-amber-400"> · có phí chưa rõ</span>
+                <span className="text-amber-600 dark:text-amber-400"> · {t.common.unknownFees}</span>
               )}
             </p>
           </div>
@@ -139,7 +146,7 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
             to={`/phong/${listing.slug}`}
             className="text-xs font-semibold text-[#007F64] dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0 pb-0.5"
           >
-            Chi tiết
+            {t.common.details}
           </Link>
         </div>
       </div>

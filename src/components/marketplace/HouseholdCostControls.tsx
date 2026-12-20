@@ -1,16 +1,22 @@
 import { Users, Bike, Zap, Droplets, RotateCcw } from "lucide-react";
-import { COST_SCENARIO_CONFIG, useHousehold } from "@/src/contexts/HouseholdContext";
+import { useHousehold } from "@/src/contexts/HouseholdContext";
+import { useApp } from "@/src/contexts/AppContext";
 import { CostScenario } from "@/src/types/domain";
 import { CostCalculatorResult } from "@/src/utils/calculator";
 import { formatVND } from "@/src/utils/format";
+import { COST_SCENARIO_LABELS, TRANSLATIONS } from "@/src/i18n/translations";
 
 export function CostScenarioSelector() {
+  const { language } = useApp();
   const { profile, setScenario } = useHousehold();
+  const t = TRANSLATIONS[language];
+  const sc = COST_SCENARIO_LABELS[language];
+
   const options: Array<{ key: CostScenario; label: string }> = [
-    { key: "ECONOMY", label: COST_SCENARIO_CONFIG.ECONOMY.label },
-    { key: "STANDARD", label: COST_SCENARIO_CONFIG.STANDARD.label },
-    { key: "HIGH_USAGE", label: COST_SCENARIO_CONFIG.HIGH_USAGE.label },
-    { key: "CUSTOM", label: "Tùy chỉnh" },
+    { key: "ECONOMY", label: sc.ECONOMY },
+    { key: "STANDARD", label: sc.STANDARD },
+    { key: "HIGH_USAGE", label: sc.HIGH_USAGE },
+    { key: "CUSTOM", label: t.household.customScenario },
   ];
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -36,17 +42,19 @@ export function CostScenarioSelector() {
 }
 
 export function HouseholdCostCalculator({ compact = false }: { compact?: boolean }) {
+  const { language } = useApp();
   const { profile, updateProfile, resetProfile } = useHousehold();
+  const t = TRANSLATIONS[language];
 
   return (
     <div className={`rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 ${compact ? "p-3.5 space-y-3" : "p-4 sm:p-5 space-y-4"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold text-[#102A43] dark:text-white">
-            Hồ sơ chi phí hộ gia đình (đồng bộ toàn trang)
+            {t.household.title}
           </p>
           <p className="text-[11px] text-[#64748B]">
-            Mọi giá ước tính tự động tính theo đúng số người, xe và điện nước của bạn
+            {t.household.subtitle}
           </p>
         </div>
         <button
@@ -54,7 +62,7 @@ export function HouseholdCostCalculator({ compact = false }: { compact?: boolean
           onClick={resetProfile}
           className="inline-flex items-center gap-1 text-[11px] font-medium text-[#64748B] hover:text-[#102A43]"
         >
-          <RotateCcw className="w-3 h-3" /> Đặt lại
+          <RotateCcw className="w-3 h-3" /> {t.common.reset}
         </button>
       </div>
 
@@ -63,7 +71,7 @@ export function HouseholdCostCalculator({ compact = false }: { compact?: boolean
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         <label className="block">
           <span className="text-[11px] text-[#64748B] flex items-center gap-1 mb-1">
-            <Users className="w-3 h-3" /> Số người
+            <Users className="w-3 h-3" /> {t.household.occupants}
           </span>
           <input
             type="number"
@@ -76,7 +84,7 @@ export function HouseholdCostCalculator({ compact = false }: { compact?: boolean
         </label>
         <label className="block">
           <span className="text-[11px] text-[#64748B] flex items-center gap-1 mb-1">
-            <Bike className="w-3 h-3" /> Xe máy
+            <Bike className="w-3 h-3" /> {t.household.motorbikes}
           </span>
           <input
             type="number"
@@ -88,7 +96,7 @@ export function HouseholdCostCalculator({ compact = false }: { compact?: boolean
           />
         </label>
         <label className="block">
-          <span className="text-[11px] text-[#64748B] block mb-1">Ô tô</span>
+          <span className="text-[11px] text-[#64748B] block mb-1">{t.household.cars}</span>
           <input
             type="number"
             min={0}
@@ -99,7 +107,7 @@ export function HouseholdCostCalculator({ compact = false }: { compact?: boolean
           />
         </label>
         <label className="block">
-          <span className="text-[11px] text-[#64748B] block mb-1">Xe điện</span>
+          <span className="text-[11px] text-[#64748B] block mb-1">{t.household.ev}</span>
           <input
             type="number"
             min={0}
@@ -111,7 +119,7 @@ export function HouseholdCostCalculator({ compact = false }: { compact?: boolean
         </label>
         <label className="block">
           <span className="text-[11px] text-[#64748B] flex items-center gap-1 mb-1">
-            <Zap className="w-3 h-3" /> Điện (kWh)
+            <Zap className="w-3 h-3" /> {t.household.electricity}
           </span>
           <input
             type="number"
@@ -124,7 +132,7 @@ export function HouseholdCostCalculator({ compact = false }: { compact?: boolean
         </label>
         <label className="block">
           <span className="text-[11px] text-[#64748B] flex items-center gap-1 mb-1">
-            <Droplets className="w-3 h-3" /> Nước (m³)
+            <Droplets className="w-3 h-3" /> {t.household.water}
           </span>
           <input
             type="number"
@@ -141,6 +149,9 @@ export function HouseholdCostCalculator({ compact = false }: { compact?: boolean
 }
 
 export function CostBreakdown({ result }: { result: CostCalculatorResult }) {
+  const { language } = useApp();
+  const t = TRANSLATIONS[language];
+
   return (
     <div className="space-y-2 text-xs">
       {result.lines.map((line, i) => (
@@ -150,17 +161,17 @@ export function CostBreakdown({ result }: { result: CostCalculatorResult }) {
             <p className="text-[10px] text-[#64748B]">{line.note}</p>
           </div>
           <span className={`font-mono font-semibold tabular-nums ${line.status === "unknown" ? "text-amber-600" : ""}`}>
-            {line.amount === null ? "Chưa rõ" : line.status === "included" ? "Đã gồm" : formatVND(line.amount)}
+            {line.amount === null ? t.common.unknown : line.status === "included" ? t.common.included : formatVND(line.amount, false, language)}
           </span>
         </div>
       ))}
       <div className="flex items-center justify-between pt-2 text-sm font-bold text-[#102A43] dark:text-white">
-        <span>Tổng dự kiến / tháng</span>
-        <span className="font-mono text-[#007F64] tabular-nums">{formatVND(result.monthlyEstimatedCost)}</span>
+        <span>{t.household.monthlyTotal}</span>
+        <span className="font-mono text-[#007F64] tabular-nums">{formatVND(result.monthlyEstimatedCost, false, language)}</span>
       </div>
       <div className="flex items-center justify-between text-[11px] text-[#64748B]">
-        <span>Chi phí dọn vào ban đầu (cọc + tháng đầu)</span>
-        <span className="font-mono font-semibold">{formatVND(result.initialMoveInCost)}</span>
+        <span>{t.household.moveInTotal}</span>
+        <span className="font-mono font-semibold">{formatVND(result.initialMoveInCost, false, language)}</span>
       </div>
     </div>
   );

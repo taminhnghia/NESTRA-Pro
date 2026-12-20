@@ -40,23 +40,29 @@ export function formatM3(m3: number | null | undefined): string {
   return `${m3.toLocaleString("vi-VN")} m³`;
 }
 
-export function formatVND(amount: number | null | undefined, compact = false): string {
+export function formatVND(
+  amount: number | null | undefined,
+  compact = false,
+  lang: "vi" | "en" = "vi"
+): string {
   if (amount === null || amount === undefined || !Number.isFinite(amount)) {
-    return "Chưa rõ";
+    return lang === "en" ? "Unknown" : "Chưa rõ";
   }
   if (compact) {
     if (Math.abs(amount) >= 1_000_000_000) {
-      return `${(amount / 1_000_000_000).toFixed(2).replace(/\.00$/, "")} tỷ`;
+      return `${(amount / 1_000_000_000).toFixed(2).replace(/\.00$/, "")}${lang === "en" ? "B" : " tỷ"}`;
     }
     if (Math.abs(amount) >= 1_000_000) {
       const m = amount / 1_000_000;
-      return `${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1).replace(/\.0$/, "")} tr`;
+      return `${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1).replace(/\.0$/, "")}${lang === "en" ? "M" : " tr"}`;
     }
     if (Math.abs(amount) >= 1_000) {
       return `${Math.round(amount / 1_000)}k`;
     }
   }
-  return `${Math.round(amount).toLocaleString("vi-VN")} đ`;
+  return lang === "en"
+    ? `${Math.round(amount).toLocaleString("en-US")} VND`
+    : `${Math.round(amount).toLocaleString("vi-VN")} đ`;
 }
 
 export function formatDateVN(isoDate: string): string {
@@ -69,15 +75,15 @@ export function formatDateVN(isoDate: string): string {
   return `${dd}/${mm}/${yyyy}`;
 }
 
-export function formatRelativeTimeVi(isoDate: string): string {
+export function formatRelativeTimeVi(isoDate: string, lang: "vi" | "en" = "vi"): string {
   const diffMs = Date.now() - new Date(isoDate).getTime();
   if (!Number.isFinite(diffMs)) return "—";
   const diffHours = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)));
-  if (diffHours < 1) return "Vừa xác nhận";
-  if (diffHours < 24) return `${diffHours} giờ trước`;
+  if (diffHours < 1) return lang === "en" ? "Just confirmed" : "Vừa xác nhận";
+  if (diffHours < 24) return lang === "en" ? `${diffHours}h ago` : `${diffHours} giờ trước`;
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return "Hôm qua";
-  if (diffDays <= 7) return `${diffDays} ngày trước`;
+  if (diffDays === 1) return lang === "en" ? "Yesterday" : "Hôm qua";
+  if (diffDays <= 7) return lang === "en" ? `${diffDays}d ago` : `${diffDays} ngày trước`;
   return formatDateVN(isoDate);
 }
 
@@ -159,7 +165,79 @@ export function slugifyVi(text: string): string {
     .replace(/^-|-$/g, "");
 }
 
-export function getStatusLabelVi(status: string): string {
+export function getStatusLabelVi(status: string, lang: "vi" | "en" = "vi"): string {
+  if (lang === "en") {
+    const enMap: Record<string, string> = {
+      AVAILABLE: "Available",
+      AVAILABLE_SOON: "Available soon",
+      RESERVED: "Reserved",
+      OCCUPIED: "Occupied",
+      PARTIALLY_OCCUPIED: "Partially occupied",
+      MOVE_OUT_PENDING: "Move-out pending",
+      VACANT: "Vacant",
+      MAINTENANCE: "Maintenance",
+      UNDER_RENOVATION: "Under renovation",
+      INACTIVE: "Inactive",
+      UNCONFIRMED: "Needs confirmation",
+      PENDING: "Pending",
+      CONFIRMED: "Confirmed",
+      EXPIRING: "Confirmation expiring",
+      RESCHEDULED: "Rescheduled",
+      CANCELLED: "Cancelled",
+      COMPLETED: "Completed",
+      NO_SHOW: "No show",
+      DECLINED: "Declined",
+      DRAFT: "Draft",
+      PENDING_DATA: "Missing data",
+      PENDING_APPROVAL: "Pending approval",
+      PENDING_REVIEW: "Pending review",
+      PENDING_SIGNATURE: "Pending signature",
+      SIGNED: "Signed",
+      SCHEDULED: "Scheduled",
+      ACTIVE: "Active",
+      EXPIRING_SOON: "Expiring soon",
+      RENEWED: "Renewed",
+      TERMINATED: "Terminated",
+      EXPIRED: "Expired",
+      SETTLED: "Settled",
+      ISSUED: "Issued",
+      PARTIALLY_PAID: "Partially paid",
+      PAID: "Paid",
+      OVERDUE: "Overdue",
+      ADJUSTED: "Adjusted",
+      REFUNDED: "Refunded",
+      PARTIALLY_REFUNDED: "Partially refunded",
+      REVERSED: "Reversed",
+      FAILED: "Failed",
+      NOT_REQUIRED: "Not required",
+      PARTIALLY_RECEIVED: "Partially received",
+      FULLY_RECEIVED: "Fully received",
+      PARTIALLY_DEDUCTED: "Partially deducted",
+      DISPUTED: "Disputed",
+      OPEN: "Open",
+      ASSIGNED: "Assigned",
+      IN_PROGRESS: "In progress",
+      WAITING_PARTS: "Waiting for parts",
+      RESOLVED: "Resolved",
+      CLOSED: "Closed",
+      BILLED: "Billed",
+      CORRECTED: "Corrected",
+      PUBLISHED: "Published",
+      PAUSED: "Paused",
+      REJECTED: "Rejected",
+      ARCHIVED: "Archived",
+      NONE: "None",
+      HELD: "Held",
+      VERIFIED: "Verified",
+      APPROVED: "Approved",
+      pending: "Pending",
+      approved: "Approved",
+      held: "Held",
+      partially_refunded: "Partially refunded",
+      refunded: "Refunded",
+    };
+    return enMap[status] || status;
+  }
   const map: Record<string, string> = {
     AVAILABLE: "Còn trống",
     AVAILABLE_SOON: "Sắp trống",
