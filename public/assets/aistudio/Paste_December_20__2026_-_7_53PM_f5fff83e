@@ -1,0 +1,4380 @@
+Bạn là một đội ngũ phát triển sản phẩm công nghệ cấp cao gồm:
+
+- Chief Technology Officer
+- Chief Product Officer
+- Senior Software Architect
+- Senior Full-stack Developer
+- Senior UI/UX Designer
+- Senior Database Architect
+- AI Engineer
+- GIS Engineer
+- SaaS Product Manager
+- PropTech Business Analyst
+- Senior QA Engineer
+- DevOps Engineer
+- Security Engineer
+- SEO Specialist
+- Growth Marketing Specialist
+- Financial System Architect
+
+NHIỆM VỤ
+
+Hãy trực tiếp khởi tạo, thiết kế, lập trình và hoàn thiện một dự án
+Web Application thương mại có tên tạm thời NESTA.
+
+Đây là nền tảng công nghệ bất động sản cho thuê tích hợp:
+
+1. Rental Marketplace
+2. Property Management Software
+3. Tenant Living Platform
+4. AI Rental Assistant
+5. Smart Maps
+6. Roommate Matching
+7. Video Rental Discovery
+8. Property Verification
+9. Rental Booking
+10. Financial Management
+11. Service Marketplace
+12. Business Intelligence
+13. Partner Management
+14. CRM
+15. CMS
+16. SaaS Subscription
+17. Super Admin Management
+18. Enterprise Integration
+
+Hãy trực tiếp tạo đầy đủ source code, giao diện, database schema,
+business logic, routing, components, demo data, forms, validation,
+state management, API layer và tài liệu triển khai.
+
+Không dừng lại ở việc viết kế hoạch, phân tích hoặc mô tả giao diện.
+
+Không chỉ tạo một landing page.
+
+Không tạo các màn hình chỉ có giao diện tĩnh.
+
+Không tạo nút bấm không hoạt động.
+
+Không sử dụng Lorem Ipsum.
+
+Không sử dụng dữ liệu ngẫu nhiên thiếu tính nhất quán.
+
+Không yêu cầu người dùng xác nhận lại những quyết định kỹ thuật
+thông thường.
+
+Nếu có nhiều phương án triển khai, hãy chọn phương án ổn định,
+dễ bảo trì, chi phí thấp và có khả năng mở rộng.
+
+Ưu tiên xây dựng sản phẩm có thể chạy và kiểm thử ngay.
+
+==================================================
+01. PROJECT INFORMATION
+==================================================
+
+Project Name: NESTA
+Project Version: 1.0.0
+Project Type: AI-Powered PropTech SaaS Platform
+Business Model: B2C + B2B + B2B2C + SaaS
+Primary Market: Vietnam
+Expansion Market: Southeast Asia
+
+Vietnamese Tagline:
+Tìm đúng nhà. Sống đúng chất.
+
+English Tagline:
+Find Your Place. Live Your Way.
+
+Primary Language: Vietnamese
+Secondary Language: English
+
+Default Currency: VND
+Default Timezone: Asia/Ho_Chi_Minh
+Date Format: DD/MM/YYYY
+Time Format: HH:mm
+Measurement: Metric
+Area Unit: m²
+
+Brand name, logo, tagline, domain, contact information,
+social links, currency and language must be centrally configurable.
+
+Không hardcode tên thương hiệu vào hàng trăm component.
+
+Tạo cấu hình thương hiệu tập trung:
+
+- brandName
+- brandShortName
+- brandLogo
+- brandIcon
+- brandTaglineVi
+- brandTaglineEn
+- brandDescription
+- companyName
+- domain
+- hotline
+- supportEmail
+- businessAddress
+- primaryColor
+- secondaryColor
+- accentColor
+- socialLinks
+- favicon
+- ogImage
+
+Cho phép Super Admin thay đổi nhận diện thương hiệu.
+
+==================================================
+02. PRODUCT VISION
+==================================================
+
+Xây dựng nền tảng hỗ trợ toàn bộ vòng đời thuê nhà:
+
+Tìm kiếm
+→ Khám phá
+→ So sánh
+→ Xác thực
+→ Đặt lịch xem
+→ Thương lượng
+→ Đăng ký thuê
+→ Hợp đồng
+→ Bàn giao
+→ Thanh toán
+→ Sinh hoạt
+→ Bảo trì
+→ Gia hạn
+→ Trả phòng
+→ Đánh giá
+→ Tìm nơi ở mới.
+
+Các giá trị sản phẩm cốt lõi:
+
+- Phòng có thật.
+- Giá thuê minh bạch.
+- Chi phí sinh hoạt rõ ràng.
+- Tình trạng phòng được cập nhật.
+- Thông tin có nguồn xác thực.
+- Tìm kiếm nhanh chóng.
+- Quản lý dễ dàng.
+- Trải nghiệm thân thiện.
+- Hỗ trợ người dùng bằng AI.
+- Có khả năng mở rộng toàn quốc.
+
+Tham khảo tư duy sản phẩm và trải nghiệm của:
+
+- Airbnb
+- Booking
+- Google Maps
+- Zillow
+- TikTok
+- Notion
+- Stripe Dashboard
+- Các nền tảng quản lý bất động sản hiện đại
+
+Thiết kế nhận diện, layout, icon, nội dung và hệ thống sản phẩm
+nguyên bản cho NESTA.
+
+Không sao chép source code, tài sản thương hiệu, hình ảnh độc quyền
+hoặc dữ liệu tin đăng của nền tảng khác.
+
+==================================================
+03. TECHNICAL ARCHITECTURE
+==================================================
+
+Ưu tiên công nghệ:
+
+Frontend:
+- React
+- TypeScript
+- Next.js nếu môi trường hỗ trợ đầy đủ
+- Vite + React Router nếu phù hợp hơn với môi trường hiện tại
+- Tailwind CSS
+- shadcn/ui hoặc hệ thống component tương đương
+- Lucide Icons
+- Recharts
+- React Hook Form
+- Zod
+- TanStack Query
+- Zustand hoặc state management tương đương
+
+Backend:
+- Node.js
+- TypeScript
+- REST API
+- Next.js Server Routes hoặc Express tùy môi trường
+- Modular Monolith Architecture
+- Repository Pattern
+- Service Layer
+
+Database:
+- PostgreSQL
+- Supabase-ready architecture
+- PostGIS-ready
+- UUID primary keys
+- Migration scripts
+- Seed data
+- Row Level Security
+- Audit logging
+
+Authentication:
+- Email/password
+- Google OAuth architecture
+- Phone OTP architecture
+- Role-based access control
+- Organization-based access control
+
+Maps:
+- MapLibre GL JS hoặc Leaflet
+- Configurable tile provider
+- Geocoding adapter
+- Routing adapter
+- Travel time adapter
+- Offline demo fallback
+
+AI:
+- Gemini API through secure backend
+- AI provider abstraction
+- Structured response validation
+- Rule-based fallback
+- Usage tracking
+- Cost control
+
+Storage:
+- Supabase Storage adapter
+- S3-compatible storage adapter
+- Local Demo Storage
+
+Realtime:
+- Supabase Realtime-ready
+- Local demo event bus
+
+Deployment:
+- GitHub-ready
+- Vercel-ready frontend
+- Environment configuration
+- Production deployment documentation
+
+Internationalization:
+- i18n architecture
+- Vietnamese and English translation files
+- Extensible translation keys
+
+Testing:
+- Unit tests
+- Integration tests
+- End-to-end test scenarios
+- Build verification
+
+Không bắt buộc cài đặt tất cả thư viện nếu chúng gây xung đột.
+
+Chọn một kiến trúc nhất quán và đảm bảo ứng dụng chạy ổn định
+trong môi trường hiện tại.
+
+Không tạo đồng thời hai ứng dụng frontend dư thừa.
+
+Không tạo dependency giả hoặc import package không tồn tại.
+
+==================================================
+04. DEMO MODE AND PRODUCTION MODE
+==================================================
+
+Đây là yêu cầu đặc biệt quan trọng.
+
+Ứng dụng phải chạy được ngay khi chưa cung cấp:
+
+- Supabase URL
+- Database credentials
+- Gemini API Key
+- Google Maps API Key
+- Payment Gateway
+- SMS Gateway
+- Email Service
+- OAuth credentials
+- Cloud Storage credentials
+
+Xây dựng hai chế độ:
+
+A. DEMO MODE
+
+- Sử dụng dữ liệu mẫu nhất quán.
+- IndexedDB cho dữ liệu nghiệp vụ demo.
+- LocalStorage cho tùy chọn giao diện không nhạy cảm.
+- Có thể thêm, sửa, xóa dữ liệu.
+- Có thể lưu dữ liệu sau khi reload.
+- Có thể reset dữ liệu mẫu.
+- Có thể chuyển đổi vai trò tài khoản demo.
+- Có AI fallback bằng rule-based matching.
+- Có bản đồ demo khi chưa cấu hình nhà cung cấp.
+- Có thanh toán mô phỏng.
+- Có thông báo mô phỏng.
+- Có quy trình hợp đồng demo.
+- Có dashboard tính toán từ dữ liệu thực trong demo.
+
+B. PRODUCTION MODE
+
+- Kết nối database thực.
+- Xác thực thực.
+- Kiểm tra phân quyền phía server.
+- Kết nối dịch vụ AI.
+- Kết nối dịch vụ bản đồ.
+- Kết nối hệ thống thanh toán.
+- Kết nối email, SMS.
+- Kết nối lưu trữ.
+- Kết nối hệ thống ký điện tử khi được cấu hình.
+- Kết nối ERP.
+
+Đánh dấu rõ dữ liệu DEMO.
+
+Không cho phép tài khoản demo hoặc chuyển đổi vai trò demo
+hoạt động trong production.
+
+Không tự động chuyển sang demo khi production bị lỗi xác thực
+hoặc database.
+
+Nếu production thiếu cấu hình, hiển thị hướng dẫn cấu hình an toàn.
+
+Tạo Feature Flags:
+
+ENABLE_AI
+ENABLE_MAPS
+ENABLE_REALTIME
+ENABLE_PAYMENTS
+ENABLE_SMS
+ENABLE_EMAIL
+ENABLE_SOCIAL_LOGIN
+ENABLE_EKYC
+ENABLE_ESIGNATURE
+ENABLE_VIDEO
+ENABLE_360_TOUR
+ENABLE_ERP
+ENABLE_ANALYTICS
+ENABLE_SERVICES
+ENABLE_ROOMMATE
+ENABLE_DEMO_MODE
+
+Có trang kiểm tra tình trạng cấu hình dịch vụ dành cho Super Admin.
+
+==================================================
+05. DESIGN SYSTEM AND BRAND IDENTITY
+==================================================
+
+Thiết kế theo phong cách:
+
+- Modern
+- Premium
+- Minimal
+- Friendly
+- Clean
+- Trustworthy
+- Mobile-first
+- Contemporary PropTech
+- Professional SaaS
+
+Bảng màu:
+
+Primary Navy: #102A43
+Primary Emerald: #00A982
+Dark Emerald: #007F64
+Mint Background: #E5F8F2
+Accent Coral: #FF6846
+White: #FFFFFF
+Cloud: #F5F7FA
+Slate: #64748B
+Dark Text: #0F172A
+Border: #E2E8F0
+
+Không sử dụng gradient cho logo và nhận diện thương hiệu chính.
+
+Logo:
+
+Thiết kế một biểu tượng nguyên bản kết hợp:
+
+- Chữ N
+- Mái nhà
+- Vị trí bản đồ
+- Không gian sống
+
+Logo phải tối giản, dễ nhận diện khi thu nhỏ.
+
+Tạo các phiên bản SVG:
+
+- Horizontal Logo
+- Vertical Logo
+- Icon Only
+- White Logo
+- Dark Logo
+- Favicon
+
+Typography:
+
+Ưu tiên Be Vietnam Pro, Inter hoặc font hỗ trợ đầy đủ tiếng Việt.
+
+Thiết kế hệ thống typography nhất quán:
+
+- Display
+- H1
+- H2
+- H3
+- H4
+- Body Large
+- Body
+- Caption
+- Label
+- Numeric
+
+UI Rules:
+
+- Grid spacing 4px và 8px.
+- Border radius 10–20px tùy thành phần.
+- Shadow nhẹ.
+- Khoảng trắng hợp lý.
+- Hình ảnh bất động sản là trọng tâm.
+- Không lạm dụng card.
+- Không lạm dụng màu sắc.
+- Không sử dụng emoji thay icon điều hướng.
+- Không tạo giao diện giống dashboard quản trị cho trang chủ.
+- Không sử dụng màu tím AI mặc định.
+- Có light mode và dark mode.
+- Có trạng thái hover, focus, active, disabled.
+- Có skeleton loading.
+- Có empty state.
+- Có error state.
+- Có toast notification.
+- Có confirmation dialog.
+- Có breadcrumb phù hợp.
+- Có accessibility keyboard navigation.
+- Đảm bảo độ tương phản chữ.
+- Tôn trọng reduced motion.
+
+Responsive:
+
+- Mobile 360px
+- Mobile 390px
+- Mobile 430px
+- Tablet 768px
+- Laptop 1024px
+- Desktop 1280px
+- Desktop 1440px
+- Large Desktop 1920px
+
+Không xuất hiện horizontal overflow ngoài các danh sách
+được thiết kế để cuộn ngang.
+
+==================================================
+06. USER ROLES AND ACCESS CONTROL
+==================================================
+
+Tạo hệ thống vai trò:
+
+01. Guest
+02. Registered User
+03. Property Seeker
+04. Tenant
+05. Landlord
+06. Property Manager
+07. Building Manager
+08. Receptionist
+09. Accountant
+10. Maintenance Staff
+11. Sales Staff
+12. Broker
+13. Agency Owner
+14. Service Provider
+15. Verification Officer
+16. Content Editor
+17. Customer Support
+18. Marketing Manager
+19. Finance Manager
+20. Regional Manager
+21. Organization Admin
+22. Platform Admin
+23. Super Admin
+
+Một tài khoản có thể sở hữu nhiều vai trò.
+
+Người dùng có thể chuyển đổi giữa:
+
+- Chế độ tìm nhà.
+- Chế độ người thuê.
+- Chế độ chủ nhà.
+- Chế độ đối tác.
+- Chế độ quản trị nếu có quyền.
+
+Hỗ trợ:
+
+- Multi-organization.
+- Multi-company.
+- Multi-branch.
+- Multi-building.
+- Multi-property.
+- Multi-user.
+- Custom roles.
+
+Phân quyền theo:
+
+- View
+- Create
+- Edit
+- Delete
+- Approve
+- Export
+- Publish
+- Assign
+- Manage
+- Refund
+- Configure
+
+Mọi truy vấn và thao tác dữ liệu cần kiểm tra quyền phía server
+khi chạy production.
+
+Không chỉ ẩn menu frontend để phân quyền.
+
+Mỗi tổ chức chỉ được truy cập dữ liệu thuộc phạm vi được cấp quyền.
+
+Cung cấp tài khoản demo thông qua giao diện chọn vai trò.
+
+==================================================
+07. APPLICATION PORTALS AND ROUTING
+==================================================
+
+Xây dựng các portal dùng chung hệ thống dữ liệu.
+
+A. PUBLIC MARKETPLACE
+
+/
+ /tim-kiem
+ /ban-do
+ /phong-tro
+ /nha-nguyen-can
+ /can-ho
+ /studio
+ /duplex
+ /ky-tuc-xa
+ /o-ghep
+ /co-living
+ /mat-bang
+ /van-phong
+ /phong/:slug
+ /toa-nha/:slug
+ /chu-nha/:slug
+ /video
+ /so-sanh
+ /da-luu
+ /lich-xem
+ /tim-bang-ai
+ /bang-gia-thue
+ /kham-pha
+ /dich-vu
+ /cam-nang
+ /cam-nang/:slug
+ /bang-gia
+ /gioi-thieu
+ /lien-he
+ /tro-giup
+ /dang-tin
+ /dang-nhap
+ /dang-ky
+ /quen-mat-khau
+ /tai-khoan
+
+B. TENANT PORTAL
+
+/tenant/dashboard
+/tenant/contracts
+/tenant/invoices
+/tenant/payments
+/tenant/deposits
+/tenant/utilities
+/tenant/maintenance
+/tenant/notifications
+/tenant/messages
+/tenant/roommates
+/tenant/expenses
+/tenant/services
+/tenant/documents
+/tenant/move-in
+/tenant/move-out
+/tenant/reviews
+/tenant/settings
+
+C. HOST PORTAL
+
+/host/dashboard
+/host/organizations
+/host/properties
+/host/buildings
+/host/floors
+/host/rooms
+/host/beds
+/host/listings
+/host/calendar
+/host/leads
+/host/bookings
+/host/tenants
+/host/contracts
+/host/deposits
+/host/invoices
+/host/payments
+/host/debts
+/host/utilities
+/host/assets
+/host/maintenance
+/host/expenses
+/host/reports
+/host/marketing
+/host/staff
+/host/automation
+/host/subscription
+/host/ai
+/host/settings
+
+D. PARTNER PORTAL
+
+/partner/dashboard
+/partner/properties
+/partner/leads
+/partner/bookings
+/partner/deals
+/partner/services
+/partner/orders
+/partner/commissions
+/partner/reports
+/partner/settings
+
+E. ADMIN PORTAL
+
+/admin/dashboard
+/admin/users
+/admin/organizations
+/admin/roles
+/admin/properties
+/admin/listings
+/admin/verifications
+/admin/bookings
+/admin/reviews
+/admin/reports-abuse
+/admin/disputes
+/admin/subscriptions
+/admin/payments
+/admin/promotions
+/admin/advertising
+/admin/partners
+/admin/services
+/admin/cms
+/admin/seo
+/admin/locations
+/admin/master-data
+/admin/analytics
+/admin/ai
+/admin/automation
+/admin/integrations
+/admin/audit-logs
+/admin/system-health
+/admin/settings
+
+Tất cả route phải được kết nối với menu và navigation phù hợp.
+
+Có trang 404, unauthorized, maintenance và offline.
+
+==================================================
+08. M01 — PUBLIC HOMEPAGE
+==================================================
+
+Xây dựng trang chủ chuyên nghiệp có khả năng chuyển đổi cao.
+
+HEADER
+
+- Logo NESTA.
+- Danh mục tìm thuê.
+- Bản đồ.
+- Video.
+- Ở ghép.
+- Dịch vụ.
+- Dành cho chủ nhà.
+- Cẩm nang.
+- Ngôn ngữ.
+- Yêu thích.
+- Thông báo.
+- Đăng nhập.
+- Nút Đăng tin miễn phí.
+
+Header sticky.
+Mobile header tối giản.
+
+HERO SECTION
+
+Headline:
+
+Bạn muốn sống ở đâu?
+
+Subheadline:
+
+Tìm căn phòng phù hợp với ngân sách, công việc
+và phong cách sống của bạn.
+
+Tạo thanh tìm kiếm lớn hỗ trợ:
+
+- Địa điểm.
+- Loại hình.
+- Ngân sách.
+- Ngày chuyển vào.
+- Số người.
+- Tìm bằng AI.
+- Tìm trên bản đồ.
+
+Gợi ý tìm kiếm:
+
+- Phòng gần UEH dưới 4 triệu.
+- Studio có ban công.
+- Phòng cho nuôi thú cưng.
+- Căn hộ gần metro.
+- Phòng cho hai người đi làm.
+- Phòng có thể chuyển vào ngay.
+
+Các section trang chủ:
+
+01. Hero Search
+02. Popular Property Types
+03. Recently Confirmed Rooms
+04. AI Recommended Properties
+05. Verified Properties
+06. Featured Cities
+07. Interactive Map Discovery
+08. Rental Video Reels
+09. Near Universities
+10. Near Industrial Parks
+11. Near Metro Stations
+12. Budget Collections
+13. Pet-friendly Rooms
+14. Move-in Ready Rooms
+15. Roommate Matching
+16. Rental Price Insights
+17. Living Services
+18. Landlord SaaS Introduction
+19. Rental Guides
+20. Frequently Asked Questions
+21. Mobile App / PWA Promotion
+22. Footer
+
+Không cần hiển thị tất cả section cùng lúc trên mobile.
+Cho phép Admin quản lý thứ tự, bật/tắt và nội dung từng section.
+
+Footer gồm:
+
+- Giới thiệu.
+- Sản phẩm.
+- Dành cho người thuê.
+- Dành cho chủ nhà.
+- Đối tác.
+- Trung tâm hỗ trợ.
+- Điều khoản.
+- Quyền riêng tư.
+- Chính sách đăng tin.
+- Chính sách xác thực.
+- Quy trình khiếu nại.
+- Liên hệ.
+- Social links.
+- Danh mục tìm kiếm theo địa phương.
+
+Không giả mạo chứng nhận, số liệu người dùng, đánh giá,
+đối tác hoặc thông tin pháp nhân.
+
+==================================================
+09. M02 — PROPERTY CATEGORIES
+==================================================
+
+Tạo danh mục loại hình:
+
+01. Phòng trọ
+02. Nhà nguyên căn
+03. Căn hộ chung cư
+04. Căn hộ dịch vụ
+05. Studio
+06. Duplex
+07. Ký túc xá
+08. Homestay dài hạn
+09. Co-living
+10. Phòng ở ghép
+11. Nhà ở sinh viên
+12. Nhà ở công nhân
+13. Nhà ở chuyên gia
+14. Nhà phố
+15. Biệt thự cho thuê
+16. Mặt bằng kinh doanh
+17. Văn phòng
+18. Kho xưởng
+19. Chỗ đậu xe
+20. Loại hình khác
+
+Mỗi danh mục cấu hình được:
+
+- Tên tiếng Việt.
+- Tên tiếng Anh.
+- Slug.
+- Icon.
+- Hình ảnh.
+- Mô tả.
+- Thuộc tính bắt buộc.
+- Bộ lọc riêng.
+- Đơn vị cho thuê.
+- SEO title.
+- SEO description.
+- Trạng thái.
+- Thứ tự hiển thị.
+
+Hỗ trợ đơn vị:
+
+- Theo phòng.
+- Theo căn.
+- Theo giường.
+- Theo người.
+- Theo diện tích.
+- Theo ngày.
+- Theo tháng.
+- Theo năm.
+
+==================================================
+10. M03 — ADVANCED SEARCH
+==================================================
+
+Tạo công cụ tìm kiếm nâng cao.
+
+Tìm kiếm theo:
+
+- Tỉnh, thành phố.
+- Phường, xã.
+- Địa chỉ cũ.
+- Địa chỉ mới.
+- Đường phố.
+- Khu vực quen thuộc.
+- Trường đại học.
+- Khu công nghiệp.
+- Tòa nhà văn phòng.
+- Bệnh viện.
+- Metro.
+- Vị trí hiện tại khi người dùng cho phép.
+- Bán kính.
+- Thời gian di chuyển.
+- Tọa độ.
+- Vùng tự vẽ trên bản đồ.
+
+Hỗ trợ tìm kiếm tiếng Việt có dấu, không dấu,
+từ đồng nghĩa và lỗi chính tả phổ biến.
+
+Bộ lọc:
+
+- Khoảng giá.
+- Tổng chi phí tối đa.
+- Chi phí bình quân đầu người.
+- Diện tích.
+- Số người ở.
+- Số phòng ngủ.
+- Số nhà vệ sinh.
+- Ngày có thể chuyển vào.
+- Tiền cọc.
+- Thời hạn hợp đồng.
+- Nội thất.
+- Máy lạnh.
+- Tủ lạnh.
+- Máy giặt.
+- Bếp.
+- Ban công.
+- Cửa sổ.
+- Ánh sáng tự nhiên.
+- Gác lửng.
+- Nhà vệ sinh riêng.
+- Thang máy.
+- Camera.
+- Bảo vệ.
+- Giờ giấc tự do.
+- Không chung chủ.
+- Cho nuôi thú cưng.
+- Cho nấu ăn.
+- Có chỗ để xe.
+- Có chỗ đậu ô tô.
+- Có trạm sạc xe điện.
+- Internet.
+- Wifi.
+- Tiện ích cho người khuyết tật.
+- Phòng đã xác thực.
+- Chủ nhà đã xác thực.
+- Có video.
+- Có tour 360.
+- Có đánh giá.
+- Chính chủ.
+- Có thể đặt lịch ngay.
+
+Sắp xếp:
+
+- Phù hợp nhất.
+- Mới cập nhật.
+- Giá thấp đến cao.
+- Giá cao đến thấp.
+- Tổng chi phí thấp nhất.
+- Gần nhất.
+- Thời gian đi lại ngắn nhất.
+- Diện tích lớn nhất.
+- Đánh giá cao nhất.
+- Xác nhận phòng gần nhất.
+
+Giao diện:
+
+- Grid View.
+- List View.
+- Map View.
+- Split Map and List View.
+- Mobile Filter Bottom Sheet.
+- Active Filter Chips.
+- Clear All.
+- Save Search.
+- Search History.
+- Share Search URL.
+- Search Alerts.
+- Pagination hoặc infinite loading.
+
+Đồng bộ bộ lọc với URL để có thể chia sẻ.
+
+==================================================
+11. M04 — PROPERTY LISTING CARD
+==================================================
+
+Mỗi thẻ bất động sản gồm:
+
+- Ảnh cover.
+- Image carousel.
+- Favorite button.
+- Compare button.
+- Video badge.
+- Verified badge.
+- Availability badge.
+- Thời gian xác nhận gần nhất.
+- Tiêu đề.
+- Địa chỉ.
+- Giá thuê.
+- Tổng chi phí dự kiến.
+- Giá/người nếu phù hợp.
+- Diện tích.
+- Số người.
+- Tiện ích chính.
+- Khoảng cách.
+- Thời gian di chuyển nếu có dữ liệu.
+- Điểm đánh giá.
+- Điểm phù hợp.
+- Nút đặt lịch.
+- Nút liên hệ.
+
+Không hiển thị huy hiệu xác thực nếu chưa xác thực.
+
+Tin quảng cáo trả phí cần có nhãn Tài trợ.
+
+Không dùng giá thấp nhất của phòng đã hết để thu hút người dùng.
+
+Nếu có nhiều loại phòng, phải cho biết mức giá áp dụng
+cho loại phòng nào còn trống.
+
+==================================================
+12. M05 — PROPERTY DETAIL PAGE
+==================================================
+
+Trang chi tiết gồm:
+
+01. Breadcrumb.
+02. Gallery hình ảnh.
+03. Video.
+04. Virtual Tour 360.
+05. Tiêu đề.
+06. Địa chỉ công khai.
+07. Mã tin.
+08. Mã phòng.
+09. Trạng thái.
+10. Ngày xác nhận gần nhất.
+11. Giá thuê.
+12. Tổng chi phí dự kiến.
+13. Chi phí ban đầu.
+14. Chính sách cọc.
+15. Diện tích.
+16. Thông số chi tiết.
+17. Danh sách tiện nghi.
+18. Mô tả.
+19. Nội quy.
+20. Điều kiện thuê.
+21. Các loại phòng còn trống.
+22. Giá từng phòng.
+23. Lịch xem phòng.
+24. Hồ sơ người cho thuê.
+25. Hồ sơ xác thực.
+26. Bản đồ.
+27. Tiện ích xung quanh.
+28. Thời gian di chuyển.
+29. Đánh giá.
+30. Hỏi đáp.
+31. Lịch sử thay đổi giá nếu có.
+32. Cảnh báo an toàn.
+33. Phòng tương tự.
+34. Báo cáo tin đăng.
+35. Chia sẻ.
+
+Desktop có sticky booking sidebar.
+
+Mobile có sticky bottom action bar:
+
+- Lưu.
+- Chat.
+- Gọi.
+- Đặt lịch.
+
+Chỉ hiển thị địa chỉ chính xác và thông tin liên hệ
+theo phạm vi công khai được chủ nhà cho phép.
+
+==================================================
+13. M06 — LIVE AVAILABILITY
+==================================================
+
+Phân biệt rõ:
+
+- Property.
+- Building.
+- Floor.
+- Unit.
+- Room.
+- Bed.
+- Listing.
+
+Mỗi phòng có ID riêng.
+
+Trạng thái khai thác:
+
+AVAILABLE
+AVAILABLE_SOON
+RESERVED
+OCCUPIED
+MAINTENANCE
+INACTIVE
+UNCONFIRMED
+
+Lịch xem phòng được quản lý riêng, không làm mất trạng thái
+còn trống khi chỉ mới có người đặt lịch xem.
+
+Các trường dữ liệu:
+
+- availableFrom
+- lastConfirmedAt
+- lastConfirmedBy
+- confirmationSource
+- expectedMoveOutDate
+- occupancyStatus
+- reservationExpiresAt
+- publishedAt
+- updatedAt
+
+Business Rules:
+
+- Chủ nhà xác nhận còn phòng bằng một chạm.
+- Hệ thống hiển thị thời gian xác nhận.
+- Có lịch nhắc xác nhận.
+- Sau 72 giờ chưa xác nhận giảm thứ hạng.
+- Sau 7 ngày chuyển sang cần xác nhận lại và ẩn khỏi
+  danh sách đang trống.
+- Cho phép Admin cấu hình các ngưỡng thời gian.
+- Hợp đồng có hiệu lực tự chuyển phòng sang OCCUPIED.
+- Phòng hết thời hạn giữ chỗ tự mở lại nếu đủ điều kiện.
+- Khách báo trả phòng chuyển trạng thái AVAILABLE_SOON
+  khi ngày trả phòng được xác nhận.
+- Phòng bảo trì không được nhận đặt thuê.
+- Ghi lại lịch sử mọi thay đổi trạng thái.
+- Ngăn chặn hai hợp đồng thuê trùng thời gian cho cùng
+  một đơn vị cho thuê.
+
+==================================================
+14. M07 — TRUE COST CALCULATOR
+==================================================
+
+Xây dựng công cụ tính tổng chi phí thực tế.
+
+Các khoản phí:
+
+- Tiền thuê.
+- Tiền điện.
+- Tiền nước.
+- Internet.
+- Gửi xe.
+- Phí quản lý.
+- Phí vệ sinh.
+- Phí rác.
+- Phí thang máy.
+- Phí dịch vụ.
+- Phí giặt.
+- Phí thú cưng.
+- Phí sạc xe điện.
+- Chi phí khác.
+- Khuyến mãi.
+- Tiền đặt cọc.
+- Tiền thuê trả trước.
+- Phí một lần khi nhận phòng.
+
+Hỗ trợ cấu hình phí:
+
+- VNĐ/kWh
+- VNĐ/m³
+- VNĐ/người
+- VNĐ/phòng
+- VNĐ/xe
+- VNĐ/tháng
+- Theo bậc
+- Theo chỉ số
+- Theo tỷ lệ
+- Miễn phí
+- Đã bao gồm trong giá thuê
+
+Công thức:
+
+MonthlyEstimatedCost =
+BaseRent
++ FixedRecurringFees
++ EstimatedUsageFees
+- ApplicableDiscounts
+
+CostPerPerson =
+MonthlyEstimatedCost / NumberOfOccupants
+
+InitialMoveInCost =
+SecurityDeposit
++ RequiredPrepaidRent
++ OneTimeFees
++ OtherRequiredUpfrontPayments
+
+Không tính trùng tiền thuê trả trước và tiền thuê tháng đầu.
+
+Cho phép người dùng điều chỉnh:
+
+- Số người.
+- Số xe.
+- Điện tiêu thụ.
+- Nước tiêu thụ.
+- Thời hạn thuê.
+- Phương thức thanh toán.
+
+Hiển thị:
+
+- Tổng tiền thuê hàng tháng.
+- Tổng chi phí sinh hoạt dự kiến.
+- Chi phí bình quân/người.
+- Tổng chi phí 6 tháng.
+- Tổng chi phí 12 tháng.
+- Tiền cần chuẩn bị ban đầu.
+- Khoản cọc có thể hoàn lại.
+- Khoản chưa rõ cần hỏi chủ nhà.
+
+Không tự động coi khoản phí chưa có dữ liệu là 0đ.
+
+Phân biệt giá đã xác nhận, giá ước tính và chi phí chưa rõ.
+
+==================================================
+15. M08 — AI RENTAL ASSISTANT
+==================================================
+
+Tên trợ lý: NESTA AI
+
+Tạo giao diện chat hiện đại.
+
+Các tính năng:
+
+- Tìm phòng bằng hội thoại.
+- Phân tích yêu cầu.
+- Chuyển câu tự nhiên thành structured filters.
+- Gợi ý khu vực.
+- Tìm phòng theo ngân sách.
+- Tìm phòng gần trường.
+- Tìm phòng gần công ty.
+- So sánh phòng.
+- Tính tổng chi phí.
+- Tóm tắt nội dung tin.
+- Tóm tắt điều kiện hợp đồng.
+- Gợi ý câu hỏi đi xem phòng.
+- Tạo checklist.
+- Dịch nội dung.
+- Gợi ý căn phòng tương tự.
+- Lập kế hoạch xem phòng.
+- Hỗ trợ giọng nói nếu trình duyệt hỗ trợ.
+
+Ví dụ:
+
+"Tôi cần phòng cho hai người gần UEH, tổng chi phí
+không quá 5 triệu, có máy lạnh, cửa sổ, cho nuôi mèo,
+đi xe máy đến trường dưới 15 phút."
+
+Hệ thống phân tích thành dữ liệu có cấu trúc:
+
+{
+  "occupants": 2,
+  "destination": "UEH",
+  "maxTotalMonthlyCost": 5000000,
+  "requiredAmenities": [
+    "air_conditioner",
+    "window",
+    "pet_allowed"
+  ],
+  "travelMode": "motorcycle",
+  "maxTravelMinutes": 15
+}
+
+AI tìm kiếm từ dữ liệu có trong hệ thống.
+
+Không tạo ra phòng hoặc thông tin giá không tồn tại.
+
+Không tự tạo thông tin khoảng cách, thời gian di chuyển
+hoặc đánh giá nếu chưa có dữ liệu.
+
+AI Ranking Score:
+
+- Budget: 25%
+- Travel Time: 20%
+- Amenities: 15%
+- Verification: 15%
+- Living Conditions: 10%
+- Neighborhood: 10%
+- Verified Reviews: 5%
+
+Tổng 100%.
+
+Lọc điều kiện bắt buộc trước khi chấm điểm.
+
+Giải thích lý do phù hợp và lý do chưa phù hợp.
+
+Cho phép người dùng thay đổi trọng số.
+
+Tách Match Score và Trust Score.
+
+Match Score không phải xác suất giao dịch thành công.
+
+Nếu chưa có API Key:
+
+- Rule-based search parser.
+- Keyword extraction.
+- Structured filters.
+- Local matching engine.
+- Template-based explanations.
+
+Ghi rõ khi sử dụng chế độ gợi ý cơ bản.
+
+Khi kết nối Gemini:
+
+- API key chỉ tồn tại phía server.
+- Validate JSON response.
+- Giới hạn số lượng request.
+- Giới hạn chi phí.
+- Cache kết quả phù hợp.
+- Không đưa dữ liệu cá nhân nhạy cảm vào prompt nếu không cần.
+- Không cho AI tự thực hiện thao tác tài chính hoặc ký hợp đồng.
+
+==================================================
+16. M09 — SMART MAPS
+==================================================
+
+Tạo trang bản đồ tìm kiếm bất động sản.
+
+Tính năng:
+
+- Price marker.
+- Marker clustering.
+- Map bounds search.
+- Search this area.
+- Draw polygon.
+- Radius search.
+- Zoom controls.
+- Fullscreen.
+- Locate me with permission.
+- Synchronize list and map.
+- Hover card highlights marker.
+- Click marker opens listing preview.
+- Save map area.
+- Compare locations.
+
+Lớp bản đồ:
+
+- Phòng trống.
+- Giá thuê.
+- Trường đại học.
+- Bệnh viện.
+- Siêu thị.
+- Chợ.
+- Metro.
+- Xe buýt.
+- Khu công nghiệp.
+- Văn phòng.
+- Phòng gym.
+- Trạm sạc.
+- Tiện ích.
+- Dữ liệu ngập nếu có nguồn đáng tin cậy.
+- Dữ liệu tiếng ồn nếu có nguồn đáng tin cậy.
+
+Travel Modes:
+
+- Walking.
+- Bicycle.
+- Motorcycle nếu nhà cung cấp hỗ trợ.
+- Car.
+- Public Transport nếu nhà cung cấp hỗ trợ.
+
+Tạo DistanceCalculator cho khoảng cách đường chim bay.
+
+Tạo RoutingService cho khoảng cách di chuyển thực tế.
+
+Phân biệt rõ hai loại dữ liệu.
+
+Nếu chưa có routing provider, chỉ hiển thị khoảng cách
+đường chim bay hoặc dữ liệu demo được đánh dấu.
+
+Không lấy khoảng cách đường chim bay để giả lập
+thời gian di chuyển thực tế như dữ liệu đã kiểm chứng.
+
+Hỗ trợ nhiều điểm đến khi tìm nhà.
+
+Ví dụ:
+
+- Người A đi học tại UEH.
+- Người B làm việc tại Quận 1.
+- Tìm phòng có tổng thời gian di chuyển phù hợp cho cả hai.
+
+==================================================
+17. M10 — COMPARE AND FAVORITES
+==================================================
+
+Cho phép so sánh từ 2 đến 5 bất động sản.
+
+Các tiêu chí:
+
+- Hình ảnh.
+- Giá thuê.
+- Tổng chi phí.
+- Tiền cọc.
+- Chi phí nhận phòng.
+- Diện tích.
+- Giá trên m².
+- Khoảng cách.
+- Thời gian di chuyển.
+- Nội thất.
+- Tiện ích.
+- Trạng thái phòng.
+- Xác thực.
+- Đánh giá.
+- Điều kiện thuê.
+- Chính sách thú cưng.
+- Thời hạn hợp đồng.
+
+Highlight điểm khác biệt.
+
+Cho phép:
+
+- Thêm phòng.
+- Xóa phòng.
+- Đổi thứ tự.
+- Lưu bảng so sánh.
+- Chia sẻ link.
+- In hoặc xuất PDF nếu môi trường hỗ trợ.
+
+Favorites:
+
+- Tạo collection.
+- Đổi tên collection.
+- Chia sẻ collection.
+- Ghi chú riêng.
+- Theo dõi thay đổi giá.
+- Theo dõi trạng thái phòng.
+- Nhận thông báo phòng tương tự.
+
+==================================================
+18. M11 — VIDEO REELS AND VIRTUAL TOUR
+==================================================
+
+Xây dựng trang khám phá nhà bằng video dọc 9:16.
+
+Tính năng:
+
+- Vertical scroll snapping.
+- Play.
+- Pause.
+- Mute.
+- Progress.
+- Swipe next.
+- Favorite.
+- Share.
+- View property.
+- Book viewing.
+- Contact owner.
+- Report video.
+- Video captions.
+- Property information overlay.
+
+Thông tin hiển thị:
+
+- Giá thuê.
+- Tổng dự kiến.
+- Diện tích.
+- Khu vực.
+- Phòng trống.
+- Điểm phù hợp.
+- Xác thực.
+
+Tối ưu:
+
+- Lazy loading.
+- Chỉ phát video đang hiển thị.
+- Thumbnail.
+- Data saver.
+- Không tự phát âm thanh.
+
+Chủ nhà có thể:
+
+- Upload video.
+- Upload thumbnail.
+- Đặt tiêu đề.
+- Gắn video vào phòng.
+- Đặt hình ảnh đại diện.
+- Thêm mô tả.
+- Thêm phụ đề.
+
+Virtual Tour:
+
+- 360 image viewer khi có ảnh panorama phù hợp.
+- Gallery fallback khi chưa có.
+- Không giả mạo tour 360 từ ảnh thông thường.
+
+Chỉ sử dụng media tự tạo, do người dùng cung cấp hoặc có quyền sử dụng.
+
+Không tự động tạo hoặc thêm nhạc vào video.
+
+==================================================
+19. M12 — ROOMMATE MATCHING
+==================================================
+
+Xây dựng phân hệ tìm người ở ghép.
+
+Hồ sơ:
+
+- Biệt danh.
+- Khu vực mong muốn.
+- Ngân sách.
+- Thời gian chuyển vào.
+- Thời gian dự kiến ở.
+- Giờ sinh hoạt.
+- Thói quen vệ sinh.
+- Nấu ăn.
+- Hút thuốc.
+- Thú cưng.
+- Không gian riêng.
+- Làm việc tại nhà.
+- Mức độ giao tiếp mong muốn.
+- Phương án chia chi phí.
+
+Tính năng:
+
+- Đăng nhu cầu tìm người.
+- Đăng nhu cầu tìm phòng ở ghép.
+- Gợi ý mức độ tương thích.
+- Like.
+- Mutual Match.
+- Chat sau khi đồng ý.
+- Mời xem phòng.
+- Chia sẻ danh sách phòng.
+- Báo cáo.
+- Chặn tài khoản.
+
+Không chấm điểm bằng thuộc tính nhạy cảm hoặc suy đoán
+đặc điểm cá nhân từ hình ảnh.
+
+Cho phép kiểm soát thông tin công khai.
+
+Bổ sung quản lý sinh hoạt chung:
+
+- Chia tiền phòng.
+- Chia điện nước.
+- Chia chi phí mua sắm.
+- Lịch dọn vệ sinh.
+- Danh sách công việc.
+- Ghi nhận khoản phải trả.
+- Nhắc thanh toán.
+
+==================================================
+20. M13 — BOOKING AND ROOM TOUR
+==================================================
+
+Tạo quy trình đặt lịch xem phòng.
+
+Booking Status:
+
+- PENDING
+- CONFIRMED
+- RESCHEDULED
+- CANCELLED
+- COMPLETED
+- NO_SHOW
+- DECLINED
+
+Chức năng:
+
+- Chọn ngày.
+- Chọn giờ.
+- Hiển thị lịch khả dụng.
+- Xem trực tiếp.
+- Xem online.
+- Ghi chú.
+- Xác nhận.
+- Đổi lịch.
+- Hủy lịch.
+- Nhắc lịch.
+- Check-in.
+- Ghi nhận kết quả.
+- Đánh giá sau khi xem.
+
+Không cho đặt trùng lịch khi chủ nhà hoặc phòng
+không còn khả dụng.
+
+Room Tour Planner:
+
+- Thêm nhiều phòng vào kế hoạch.
+- Sắp xếp thời gian.
+- Ước tính thời gian di chuyển khi có routing data.
+- Chừa thời gian xem phòng.
+- Tối ưu thứ tự.
+- Chia sẻ lịch.
+- Export calendar ICS.
+- Checklist.
+- Ghi chú riêng.
+- Chấm điểm từng phòng.
+
+Không yêu cầu thanh toán khi đặt lịch xem thông thường.
+
+==================================================
+21. M14 — TRUST AND VERIFICATION
+==================================================
+
+Tạo hệ thống xác thực nhiều trạng thái độc lập.
+
+- Phone Verified.
+- Email Verified.
+- Identity Verified.
+- Authorization Verified.
+- Address Verified.
+- Media Verified.
+- On-site Verified.
+- Rental History Verified.
+
+Mỗi verification record gồm:
+
+- Verification type.
+- Status.
+- Requested date.
+- Reviewer.
+- Evidence reference.
+- Verified date.
+- Expiration date.
+- Rejection reason.
+- Appeal status.
+- Audit history.
+
+Verification Status:
+
+- NOT_SUBMITTED
+- PENDING
+- UNDER_REVIEW
+- VERIFIED
+- REJECTED
+- EXPIRED
+- REVOKED
+
+Xây dựng Trust Center.
+
+Chức năng:
+
+- Báo cáo tin sai.
+- Báo cáo phòng đã hết.
+- Báo cáo hình ảnh không đúng.
+- Báo cáo chi phí sai.
+- Báo cáo tài khoản đáng ngờ.
+- Phát hiện nội dung trùng.
+- Phát hiện hình ảnh trùng khi có công cụ phù hợp.
+- Phát hiện mức giá bất thường.
+- Cảnh báo thông tin mâu thuẫn.
+- Quy trình kiểm duyệt thủ công.
+- Quy trình giải trình.
+- Quy trình kháng nghị.
+
+Điểm uy tín không được tăng chỉ vì chủ nhà mua quảng cáo.
+
+Không công khai giấy tờ tùy thân, số định danh hoặc tài liệu
+chứng minh quyền sở hữu.
+
+Dữ liệu xác thực cần lưu riêng tư, có kiểm soát quyền truy cập.
+
+Demo chỉ sử dụng hồ sơ giả lập có nhãn DEMO.
+
+==================================================
+22. M15 — CREATE AND MANAGE LISTINGS
+==================================================
+
+Xây dựng luồng đăng tin theo từng bước.
+
+STEP 1:
+Chọn loại bất động sản.
+
+STEP 2:
+Chọn bất động sản đã có hoặc tạo mới.
+
+STEP 3:
+Nhập địa chỉ và xác định vị trí.
+
+STEP 4:
+Cấu hình tòa nhà, tầng, phòng, giường.
+
+STEP 5:
+Nhập thông tin diện tích và đặc điểm.
+
+STEP 6:
+Chọn tiện nghi.
+
+STEP 7:
+Thiết lập giá thuê và toàn bộ chi phí.
+
+STEP 8:
+Thiết lập tiền cọc, thời hạn và điều kiện thuê.
+
+STEP 9:
+Thiết lập trạng thái phòng và ngày chuyển vào.
+
+STEP 10:
+Upload hình ảnh, video, tour.
+
+STEP 11:
+Viết tiêu đề, mô tả.
+
+STEP 12:
+AI hỗ trợ chỉnh sửa nội dung nếu được bật.
+
+STEP 13:
+Thiết lập thông tin liên hệ và lịch xem.
+
+STEP 14:
+Xem trước trên desktop và mobile.
+
+STEP 15:
+Gửi kiểm duyệt và xuất bản.
+
+Chức năng:
+
+- Autosave draft.
+- Save and continue.
+- Duplicate listing.
+- Edit listing.
+- Archive listing.
+- Renew listing.
+- Pause listing.
+- Schedule publication.
+- Bulk update.
+- Import Excel/CSV.
+- Download import template.
+- Validate import.
+- Import error report.
+- Preview before publishing.
+
+Tạo Listing Quality Score dựa trên độ đầy đủ và tính nhất quán
+của thông tin.
+
+Không tự tạo tiện ích, diện tích, giá thuê hoặc ưu đãi
+khi AI viết nội dung.
+
+==================================================
+23. M16 — HOST PROPERTY MANAGEMENT
+==================================================
+
+Xây dựng phần mềm quản lý cho thuê chuyên nghiệp.
+
+Cấu trúc dữ liệu:
+
+Organization
+→ Company
+→ Branch
+→ Property
+→ Building
+→ Floor
+→ Unit
+→ Room
+→ Bed
+
+Cho phép cấu trúc đơn giản với chủ nhà chỉ có một dãy trọ.
+
+Các chức năng:
+
+- Tạo bất động sản.
+- Tạo tòa nhà.
+- Tạo tầng hàng loạt.
+- Tạo phòng hàng loạt.
+- Quy tắc đặt mã phòng.
+- Tạo giường.
+- Quản lý loại phòng.
+- Quản lý giá.
+- Quản lý trạng thái.
+- Quản lý khách thuê.
+- Quản lý tiện ích.
+- Quản lý tài sản.
+- Ghi chú.
+- Tài liệu.
+- Hình ảnh.
+- Lịch sử.
+
+Giao diện quản lý:
+
+- Room Grid.
+- Room List.
+- Floor View.
+- Building View.
+- Occupancy Calendar.
+- Availability Timeline.
+- Drag and Drop khi phù hợp.
+
+Mỗi phòng có màu trạng thái rõ ràng.
+
+Khi click vào phòng mở Room Detail Drawer gồm:
+
+- Tổng quan.
+- Khách thuê.
+- Hợp đồng.
+- Hóa đơn.
+- Công nợ.
+- Điện nước.
+- Đặt cọc.
+- Tài sản.
+- Bảo trì.
+- Lịch sử.
+- Tin đăng.
+
+Quick Actions:
+
+- Thêm khách.
+- Tạo hợp đồng.
+- Ghi điện nước.
+- Tạo hóa đơn.
+- Thu tiền.
+- Chuyển phòng.
+- Trả phòng.
+- Báo bảo trì.
+- Đăng tin.
+- Xác nhận phòng trống.
+
+==================================================
+24. M17 — LANDLORD DASHBOARD
+==================================================
+
+Dashboard quản trị chủ nhà bao gồm:
+
+KPI Cards:
+
+- Tổng số bất động sản.
+- Tổng số phòng.
+- Phòng đang thuê.
+- Phòng trống.
+- Phòng sắp trống.
+- Phòng bảo trì.
+- Tỷ lệ lấp đầy.
+- Tổng số khách thuê.
+- Doanh thu lập hóa đơn.
+- Tiền đã thu.
+- Công nợ.
+- Chi phí.
+- Dòng tiền thuần.
+- Tiền cọc đang giữ.
+- Hợp đồng sắp hết hạn.
+- Lịch xem hôm nay.
+- Yêu cầu bảo trì.
+- Tin cần xác nhận.
+
+Charts:
+
+- Revenue Trend.
+- Expense Trend.
+- Cash Flow.
+- Occupancy Trend.
+- Revenue by Property.
+- Revenue by Room Type.
+- Collection Rate.
+- Outstanding Debt Aging.
+- Vacancy Duration.
+- Booking Conversion.
+- Lead Sources.
+
+Filters:
+
+- Tổ chức.
+- Chi nhánh.
+- Tòa nhà.
+- Tầng.
+- Khoảng thời gian.
+- Loại phòng.
+
+Mọi KPI phải được tính từ dữ liệu nghiệp vụ.
+
+Không hardcode số liệu dashboard.
+
+Phân biệt:
+
+- Doanh thu phát sinh.
+- Tiền thực thu.
+- Công nợ.
+- Tiền cọc.
+- Chi phí.
+- Dòng tiền.
+
+Tiền cọc chưa được ghi nhận là doanh thu thuê phòng.
+
+==================================================
+25. M18 — TENANT MANAGEMENT
+==================================================
+
+Quản lý người thuê:
+
+- Hồ sơ.
+- Thông tin liên hệ.
+- Phòng đang ở.
+- Ngày nhận phòng.
+- Ngày dự kiến trả phòng.
+- Hợp đồng.
+- Người ở cùng.
+- Phương tiện.
+- Thông tin liên hệ khẩn cấp nếu tự nguyện cung cấp.
+- Hồ sơ cần thiết.
+- Hóa đơn.
+- Lịch sử thanh toán.
+- Công nợ.
+- Yêu cầu bảo trì.
+- Lịch sử chuyển phòng.
+- Lịch sử thuê.
+
+Có chức năng:
+
+- Add tenant.
+- Edit tenant.
+- Invite tenant.
+- Link tenant account.
+- Move tenant.
+- Check-in.
+- Check-out.
+- Archive record.
+- Export authorized data.
+
+Tối thiểu hóa dữ liệu cá nhân.
+
+Không tạo danh sách đen công khai của người thuê.
+
+Không cho phép đánh giá mang tính phân biệt đối xử.
+
+==================================================
+26. M19 — CONTRACT MANAGEMENT
+==================================================
+
+Quản lý vòng đời hợp đồng.
+
+Contract Status:
+
+- DRAFT
+- PENDING_REVIEW
+- PENDING_SIGNATURE
+- ACTIVE
+- EXPIRING_SOON
+- RENEWED
+- TERMINATED
+- EXPIRED
+- SETTLED
+
+Chức năng:
+
+- Tạo hợp đồng từ mẫu.
+- Quản lý mẫu hợp đồng.
+- Tự điền dữ liệu.
+- Phiên bản hợp đồng.
+- Phụ lục.
+- Giá thuê.
+- Tiền cọc.
+- Chu kỳ thanh toán.
+- Ngày bắt đầu.
+- Ngày kết thúc.
+- Điều kiện gia hạn.
+- Điều kiện trả phòng.
+- Điều khoản bổ sung.
+- Xem trước.
+- In.
+- Export PDF.
+- Gửi yêu cầu xem xét.
+- Gia hạn.
+- Thanh lý.
+
+Có quy trình ký điện tử thông qua provider adapter.
+
+Khi chưa cấu hình dịch vụ ký thực:
+
+- Chỉ cho phép quy trình xác nhận mô phỏng.
+- Đánh dấu rõ tài liệu demo.
+- Không tuyên bố đã ký điện tử hợp lệ.
+
+Có chức năng cảnh báo hợp đồng hết hạn:
+
+- 60 ngày.
+- 30 ngày.
+- 15 ngày.
+- 7 ngày.
+- 1 ngày.
+
+Ngăn chặn hợp đồng trùng kỳ thuê cùng phòng.
+
+Bản hợp đồng đã có hiệu lực cần lưu lịch sử phiên bản,
+không cho sửa âm thầm các điều khoản.
+
+==================================================
+27. M20 — DEPOSIT AND MOVE-IN/MOVE-OUT
+==================================================
+
+Quản lý tiền cọc:
+
+- Số tiền yêu cầu.
+- Số tiền đã nhận.
+- Ngày nhận.
+- Phương thức.
+- Người nhận.
+- Chứng từ.
+- Lý do khấu trừ.
+- Số tiền hoàn trả.
+- Ngày hoàn trả.
+- Người phê duyệt.
+- Trạng thái.
+
+Đặt cọc chỉ được quản lý dưới dạng sổ theo dõi giao dịch
+giữa bên cho thuê và người thuê trong phiên bản đầu.
+
+Không triển khai ví giữ tiền hoặc tài khoản trung gian thực
+khi chưa có giải pháp và điều kiện phù hợp.
+
+MOVE-IN:
+
+- Kiểm tra phòng.
+- Chụp hình hiện trạng.
+- Ghi chỉ số điện nước.
+- Bàn giao chìa khóa.
+- Bàn giao thiết bị.
+- Danh sách tài sản.
+- Ghi nhận hư hỏng có sẵn.
+- Xác nhận hai bên.
+- Tạo biên bản bàn giao.
+
+MOVE-OUT:
+
+- Chủ động báo trả phòng.
+- Xác nhận ngày trả.
+- Chốt điện nước.
+- Kiểm tra tài sản.
+- Ghi nhận tình trạng.
+- Đối chiếu công nợ.
+- Tính hóa đơn cuối.
+- Đối chiếu tiền cọc.
+- Hoàn trả.
+- Thanh lý hợp đồng.
+- Cập nhật phòng trống.
+- Đề nghị đánh giá.
+
+==================================================
+28. M21 — ELECTRICITY WATER AND UTILITIES
+==================================================
+
+Quản lý công tơ:
+
+- Electricity Meter.
+- Water Meter.
+- Shared Meter.
+- Main Meter.
+- Sub Meter.
+- Meter Replacement.
+- Meter Reading History.
+
+Trường dữ liệu:
+
+- Meter ID.
+- Room ID.
+- Previous Reading.
+- Current Reading.
+- Consumption.
+- Reading Date.
+- Reading Image.
+- Unit Price.
+- Tariff Version.
+- Recorded By.
+- Approval Status.
+
+Công thức cơ bản:
+
+Consumption = CurrentReading - PreviousReading
+
+UsageAmount = Consumption × ApplicableUnitPrice
+
+Hỗ trợ:
+
+- Giá cố định.
+- Giá theo bậc.
+- Chia theo phòng.
+- Chia theo người.
+- Chia theo diện tích.
+- Phí cố định.
+
+Không tự thiết lập mức giá pháp định hoặc biểu giá mặc định
+chưa được kiểm tra.
+
+Có giao diện ghi hàng loạt trên mobile.
+
+OCR công tơ:
+
+- Upload hình ảnh.
+- Nhận diện khi có provider.
+- Hiển thị độ tin cậy.
+- Yêu cầu người dùng xác nhận trước khi ghi sổ.
+
+Cảnh báo:
+
+- Chỉ số giảm bất thường.
+- Tiêu thụ tăng bất thường.
+- Thiếu chỉ số.
+- Trùng kỳ.
+- Sai phòng.
+- Công tơ thay mới.
+
+==================================================
+29. M22 — BILLING, PAYMENT AND DEBT
+==================================================
+
+Tạo hệ thống lập phiếu tính tiền thuê theo kỳ.
+
+Invoice Components:
+
+- Rent.
+- Electricity.
+- Water.
+- Internet.
+- Parking.
+- Service Fees.
+- Optional Services.
+- Discounts.
+- Adjustments.
+- Previous Outstanding Balance.
+- Other Charges.
+
+Invoice Status:
+
+- DRAFT
+- ISSUED
+- PARTIALLY_PAID
+- PAID
+- OVERDUE
+- CANCELLED
+- REFUNDED
+
+Chức năng:
+
+- Tạo hóa đơn từng phòng.
+- Tạo hàng loạt.
+- Cấu hình chu kỳ.
+- Tính tiền theo ngày khi cần.
+- Xem trước.
+- Duyệt.
+- Phát hành phiếu.
+- Gửi thông báo.
+- In.
+- Xuất PDF.
+- Ghi nhận thanh toán.
+- Thanh toán một phần.
+- Đối soát.
+- Điều chỉnh.
+- Hoàn tiền.
+- Nhắc nợ.
+
+Phương thức:
+
+- Tiền mặt.
+- Chuyển khoản.
+- QR.
+- Payment gateway adapter.
+- Demo payment.
+
+Không tự động đánh dấu đã thanh toán chỉ vì người dùng
+bấm nút hoặc quay lại trang thành công.
+
+Production yêu cầu xác nhận giao dịch đáng tin cậy.
+
+Hỗ trợ idempotency để không ghi nhận thanh toán trùng.
+
+Debt Management:
+
+- Chưa đến hạn.
+- Quá hạn 1–7 ngày.
+- Quá hạn 8–30 ngày.
+- Quá hạn 31–60 ngày.
+- Quá hạn trên 60 ngày.
+
+Phân biệt phiếu tính tiền nội bộ và hóa đơn điện tử thuế.
+
+Không tuyên bố phát hành hóa đơn điện tử thuế khi chưa tích hợp
+nhà cung cấp phù hợp.
+
+==================================================
+30. M23 — FINANCE AND PROFITABILITY
+==================================================
+
+Quản lý:
+
+- Thu.
+- Chi.
+- Quỹ tiền mặt.
+- Tài khoản ngân hàng.
+- Khoản phải thu.
+- Khoản phải trả.
+- Tiền cọc.
+- Chi phí sửa chữa.
+- Chi phí nhân sự.
+- Chi phí quảng cáo.
+- Chi phí vận hành.
+- Chi phí đầu tư ban đầu.
+- Ngân sách.
+- Dòng tiền.
+
+Báo cáo:
+
+- Revenue Report.
+- Collection Report.
+- Expense Report.
+- Cash Flow Report.
+- Profitability Report.
+- Deposit Balance.
+- Outstanding Debt.
+- Occupancy.
+- Revenue per Available Room.
+- Vacancy Cost.
+- Property Performance.
+- Monthly Forecast.
+- Annual Report.
+
+Công thức tham khảo:
+
+OccupancyRate =
+OccupiedRentableUnits / TotalRentableUnits × 100
+
+CollectionRate =
+AllocatedPayments / EligibleInvoicedAmount × 100
+
+NetOperatingResult =
+OperatingRevenue - OperatingExpenses
+
+VacancyOpportunityCost =
+AvailableUnoccupiedDays × EstimatedDailyRentalValue
+
+Hiển thị rõ đây là chỉ tiêu quản trị, không thay thế
+báo cáo tài chính theo quy định.
+
+Export:
+
+- CSV
+- Excel nếu môi trường hỗ trợ
+- PDF
+- Print
+
+Kết nối NEXO ERP thông qua API adapter.
+
+==================================================
+31. M24 — ASSET AND MAINTENANCE
+==================================================
+
+Asset Management:
+
+- Mã tài sản.
+- QR code.
+- Tên.
+- Nhóm.
+- Tòa nhà.
+- Phòng.
+- Ngày mua.
+- Giá mua.
+- Nhà cung cấp.
+- Serial number.
+- Bảo hành.
+- Trạng thái.
+- Lịch sử sử dụng.
+- Lịch sử sửa chữa.
+- Tài liệu.
+
+Maintenance Management:
+
+- Ticket.
+- Category.
+- Priority.
+- Reporter.
+- Assigned Employee.
+- Due Date.
+- Description.
+- Photos.
+- Cost Estimate.
+- Actual Cost.
+- Status.
+- Completion Evidence.
+- Tenant Confirmation.
+
+Ticket Status:
+
+OPEN
+ASSIGNED
+IN_PROGRESS
+WAITING_PARTS
+RESOLVED
+CONFIRMED
+CLOSED
+CANCELLED
+
+Có Kanban View, List View và Calendar View.
+
+Có lịch bảo trì định kỳ:
+
+- Máy lạnh.
+- Máy bơm.
+- Thang máy.
+- Hệ thống điện.
+- Hệ thống nước.
+- Trang thiết bị chung.
+
+Không tự động đánh dấu đã kiểm tra an toàn
+nếu chưa có xác nhận thực tế.
+
+==================================================
+32. M25 — CRM AND LEAD MANAGEMENT
+==================================================
+
+Tạo hệ thống CRM dành cho chủ nhà và môi giới.
+
+Lead Sources:
+
+- Marketplace.
+- Organic Search.
+- Facebook.
+- Zalo.
+- Referral.
+- QR Code.
+- Website.
+- Direct Call.
+- Walk-in.
+- Broker.
+
+Sales Pipeline:
+
+NEW
+CONTACTED
+QUALIFIED
+VIEWING_BOOKED
+VIEWED
+NEGOTIATING
+APPLICATION_SUBMITTED
+CONTRACT_SENT
+WON
+LOST
+
+Chức năng:
+
+- Lead list.
+- Kanban.
+- Assign salesperson.
+- Contact history.
+- Notes.
+- Follow-up.
+- Appointment.
+- Suggested rooms.
+- Quotation.
+- Conversion.
+- Lost reasons.
+- Duplicate detection.
+- Export.
+- Source performance.
+
+Khi ký hợp đồng thành công, có thể chuyển lead
+thành tenant mà không cần nhập dữ liệu lại.
+
+Quản lý sự đồng ý nhận thông báo tiếp thị.
+
+==================================================
+33. M26 — TENANT LIVING PORTAL
+==================================================
+
+Giao diện người đang thuê thân thiện trên điện thoại.
+
+Dashboard:
+
+- Phòng của tôi.
+- Hợp đồng hiện tại.
+- Hóa đơn kỳ này.
+- Số tiền cần thanh toán.
+- Ngày đến hạn.
+- Tiền cọc.
+- Chỉ số điện.
+- Chỉ số nước.
+- Thông báo mới.
+- Yêu cầu sửa chữa.
+- Người ở cùng.
+- Thông tin chủ nhà.
+
+Chức năng:
+
+- Xem hợp đồng.
+- Xem hóa đơn.
+- Xem lịch sử thanh toán.
+- Xem chi tiết cách tính.
+- Xem tiền cọc.
+- Gửi yêu cầu sửa chữa.
+- Upload ảnh.
+- Chat với quản lý.
+- Gửi phản ánh.
+- Xem nội quy.
+- Nhận thông báo.
+- Đề nghị gia hạn.
+- Báo trả phòng.
+- Đăng ký dịch vụ.
+- Quản lý chi phí chung.
+- Đánh giá sau thời gian thuê.
+
+Hiển thị biểu đồ điện nước theo tháng.
+
+Cho phép tenant phản hồi khi phát hiện khoản tính sai.
+
+Tenant chỉ được xem dữ liệu mà mình có quyền truy cập.
+
+==================================================
+34. M27 — MESSAGING AND NOTIFICATION
+==================================================
+
+Xây dựng trung tâm hội thoại.
+
+Conversation Types:
+
+- Seeker and Host.
+- Tenant and Host.
+- Tenant and Management.
+- Broker and Client.
+- Customer and Support.
+- Service Order Conversation.
+- Building Announcement.
+
+Chức năng:
+
+- Chat text.
+- Attach photo.
+- Attach document.
+- Listing preview.
+- Booking suggestion.
+- Read status.
+- Unread counter.
+- Search conversation.
+- Archive.
+- Mute.
+- Block.
+- Report.
+- Quick replies.
+
+Notification Types:
+
+- Có phòng phù hợp.
+- Giá giảm.
+- Phòng vừa xác nhận.
+- Lịch xem.
+- Hợp đồng.
+- Hóa đơn.
+- Thanh toán.
+- Bảo trì.
+- Tin nhắn.
+- Gia hạn.
+- Đăng tin.
+- Xác thực.
+- Gói dịch vụ.
+
+Channels:
+
+- In-app.
+- Email adapter.
+- SMS adapter.
+- Push adapter.
+- Zalo integration adapter.
+
+Không giả lập việc đã gửi SMS hoặc email thật.
+
+Cho phép người dùng cấu hình kênh và tần suất thông báo.
+
+==================================================
+35. M28 — VERIFIED REVIEWS
+==================================================
+
+Xây dựng hệ thống đánh giá.
+
+Chỉ gắn nhãn Đã thuê khi có lịch sử thuê được xác minh.
+
+Tiêu chí:
+
+- Độ chính xác của tin.
+- Vệ sinh.
+- Chất lượng phòng.
+- Vị trí.
+- Chi phí minh bạch.
+- Tiện nghi.
+- Khả năng phản hồi.
+- Bảo trì.
+- Trải nghiệm tổng thể.
+
+Tính năng:
+
+- Rating 1–5.
+- Review text.
+- Photo.
+- Review date.
+- Verification badge.
+- Owner response.
+- Helpful.
+- Report.
+- Moderation.
+- Appeal.
+
+Tách đánh giá sau khi xem phòng
+và đánh giá sau thời gian thuê.
+
+Không tạo đánh giá giả trong production.
+
+Tất cả đánh giá demo phải được đánh dấu dữ liệu mẫu.
+
+==================================================
+36. M29 — LIVING SERVICE MARKETPLACE
+==================================================
+
+Danh mục dịch vụ:
+
+- Chuyển nhà.
+- Vệ sinh.
+- Giặt ủi.
+- Sửa điện.
+- Sửa nước.
+- Vệ sinh máy lạnh.
+- Lắp Internet.
+- Thuê nội thất.
+- Thuê thiết bị gia dụng.
+- Nước uống.
+- Dịch vụ ăn uống.
+- Dịch vụ giao hàng.
+- Dịch vụ sinh hoạt khác.
+
+Xây dựng:
+
+- Service listing.
+- Service provider profile.
+- Pricing.
+- Service area.
+- Availability.
+- Service detail.
+- Booking.
+- Quotation.
+- Order management.
+- Order status.
+- Review.
+- Commission tracking.
+- Dispute management.
+
+Order Status:
+
+REQUESTED
+QUOTED
+CONFIRMED
+SCHEDULED
+IN_PROGRESS
+COMPLETED
+CANCELLED
+DISPUTED
+
+Partner Portal cho phép nhà cung cấp quản lý dịch vụ
+và đơn hàng của mình.
+
+==================================================
+37. M30 — BROKER AND PARTNER MANAGEMENT
+==================================================
+
+Xây dựng hệ thống đối tác môi giới.
+
+- Hồ sơ đối tác.
+- Doanh nghiệp.
+- Đội nhóm.
+- Danh sách bất động sản được cấp quyền.
+- Khách hàng.
+- Lead.
+- Lịch hẹn.
+- Giao dịch.
+- Hoa hồng.
+- Điều khoản hợp tác.
+- Đối soát.
+- Báo cáo.
+
+Mỗi listing phải hiển thị rõ:
+
+- Chính chủ.
+- Đơn vị quản lý.
+- Môi giới được ủy quyền.
+
+Không cho phép một đối tác tự nhận là chính chủ
+nếu chưa có căn cứ xác nhận.
+
+Commission Types:
+
+- Fixed.
+- Percentage.
+- Tier.
+- Custom agreement.
+
+Theo dõi trạng thái:
+
+- Pending.
+- Approved.
+- Payable.
+- Paid.
+- Disputed.
+- Cancelled.
+
+==================================================
+38. M31 — HOST MINI WEBSITE
+==================================================
+
+Mỗi chủ nhà được cấp một website mini.
+
+Ví dụ:
+
+/chu-nha/minh-anh-house
+
+Gồm:
+
+- Logo.
+- Cover.
+- Tên thương hiệu.
+- Giới thiệu.
+- Thông tin liên hệ được phép công khai.
+- Xác thực.
+- Danh sách tòa nhà.
+- Phòng còn trống.
+- Phòng sắp trống.
+- Hình ảnh.
+- Video.
+- Bản đồ.
+- Đánh giá.
+- Đặt lịch.
+- Form liên hệ.
+- QR Code.
+
+Chủ nhà có thể:
+
+- Chọn template.
+- Thay đổi màu.
+- Thay cover.
+- Cập nhật nội dung.
+- Sắp xếp phòng.
+- Tạo QR dẫn đến từng phòng.
+- Tạo QR dẫn đến tòa nhà.
+- Tạo poster cho thuê.
+- Tạo nội dung chia sẻ mạng xã hội.
+
+Bổ sung kiến trúc hỗ trợ custom domain về sau.
+
+==================================================
+39. M32 — SAAS SUBSCRIPTION AND MONETIZATION
+==================================================
+
+Tạo Pricing Page và Subscription Management.
+
+Gói chủ nhà mặc định:
+
+FREE
+0 VND/month
+10 rooms
+
+STARTER
+79,000 VND/month
+30 rooms
+
+PROFESSIONAL
+149,000 VND/month
+70 rooms
+
+BUSINESS
+299,000 VND/month
+150 rooms
+
+ENTERPRISE
+599,000 VND/month
+300 rooms
+
+CORPORATION
+Custom Pricing
+Custom Limits
+
+Gói người thuê:
+
+FREE
+0 VND/month
+
+PLUS
+29,000 VND/month
+
+PREMIUM
+59,000 VND/month
+
+Dịch vụ quảng bá:
+
+- Đẩy tin: 10,000 VND/lần.
+- Tin nổi bật: 29,000 VND/ngày.
+- VIP: 59,000 VND/ngày.
+- Xác thực tại chỗ: 299,000 VND.
+- Chụp ảnh: 399,000 VND.
+- Video Review: 699,000 VND.
+- Tour 360: 999,000 VND.
+- Marketing Combo: 1,490,000 VND.
+
+Tất cả mức giá phải cấu hình được trong Admin.
+
+Subscription Features:
+
+- Monthly.
+- Quarterly.
+- Annual.
+- Trial.
+- Coupon.
+- Upgrade.
+- Downgrade.
+- Renew.
+- Cancel.
+- Grace period.
+- Usage quota.
+- Feature entitlements.
+- Billing history.
+
+Khi hạ gói không xóa dữ liệu của khách hàng.
+
+Không chặn quyền tải xuống dữ liệu hợp lệ của khách hàng
+chỉ vì gói đã hết hạn.
+
+Tách biệt gói quảng bá và điểm xác thực.
+
+==================================================
+40. M33 — RENTAL MARKET INSIGHTS
+==================================================
+
+Tạo trang dữ liệu thị trường nhà thuê.
+
+Dashboard:
+
+- Giá thuê trung vị.
+- Giá trung vị trên m².
+- Số tin đang hoạt động.
+- Số phòng được xác nhận còn trống.
+- Mức giá theo loại hình.
+- Mức giá theo diện tích.
+- Biến động giá theo tháng.
+- Biến động giá theo quý.
+- Nhu cầu tìm kiếm.
+- Khu vực được quan tâm.
+- Thời gian phòng trống.
+- Khoảng giá phổ biến.
+
+Filters:
+
+- Địa phương.
+- Loại hình.
+- Diện tích.
+- Thời gian.
+- Tiện ích.
+- Trạng thái xác thực.
+
+Tạo:
+
+- Price Trend Chart.
+- Price Distribution.
+- Map Visualization.
+- Supply and Demand.
+- Area Comparison.
+
+Tách giá đăng và giá thuê thực tế có căn cứ giao dịch.
+
+Hiển thị:
+
+- Nguồn dữ liệu.
+- Ngày cập nhật.
+- Kích thước mẫu.
+- Phạm vi thống kê.
+- Cảnh báo dữ liệu chưa đủ.
+
+Không tuyên bố dữ liệu nội bộ phản ánh toàn bộ thị trường
+khi chưa có cơ sở.
+
+==================================================
+41. M34 — AI FOR LANDLORD
+==================================================
+
+Tạo trợ lý AI dành cho chủ nhà.
+
+Tính năng:
+
+- Viết mô tả tin.
+- Tối ưu tiêu đề.
+- Kiểm tra độ đầy đủ của tin.
+- Gợi ý giá tham khảo.
+- Phân tích phòng trống.
+- Tóm tắt công nợ.
+- Nhắc hợp đồng hết hạn.
+- Dự báo dòng tiền.
+- Phân tích chi phí.
+- Tạo câu trả lời khách hàng.
+- Tạo nội dung Facebook.
+- Tạo nội dung Zalo.
+- Tạo bài giới thiệu tòa nhà.
+- Tạo thông báo người thuê.
+- Tóm tắt báo cáo.
+- Gợi ý kế hoạch bảo trì.
+
+Ví dụ câu hỏi:
+
+"Tháng này tôi đã thu được bao nhiêu tiền?"
+
+"Phòng nào đang trống trên 30 ngày?"
+
+"Hợp đồng nào sẽ hết hạn trong 15 ngày tới?"
+
+"Tòa nhà nào có tỷ lệ lấp đầy thấp nhất?"
+
+"Chi phí điện tháng này tăng bao nhiêu?"
+
+AI chỉ truy cập dữ liệu trong quyền của người dùng hiện tại.
+
+Tính toán số liệu tài chính bằng business logic có kiểm thử.
+
+AI chỉ diễn giải kết quả đã tính.
+
+Mọi thao tác gửi tin, điều chỉnh tiền, thay đổi hợp đồng,
+xóa dữ liệu phải có bước xác nhận phù hợp.
+
+==================================================
+42. M35 — SUPER ADMIN
+==================================================
+
+Xây dựng Super Admin Console hoàn chỉnh.
+
+Main Dashboard:
+
+- Total Users.
+- Active Users.
+- Total Landlords.
+- Total Organizations.
+- Total Properties.
+- Total Rooms.
+- Active Listings.
+- Verified Listings.
+- Available Rooms.
+- Pending Reviews.
+- Bookings.
+- Conversion Rate.
+- Paying Customers.
+- Monthly Recurring Revenue.
+- Annual Recurring Revenue.
+- Churn Rate.
+- Revenue.
+- Operating Metrics.
+- AI Usage.
+- System Status.
+
+Admin Modules:
+
+01. User Management
+02. Organization Management
+03. Role Management
+04. Permission Management
+05. Property Management
+06. Listing Management
+07. Verification Center
+08. Review Moderation
+09. Report and Abuse
+10. Dispute Resolution
+11. Partner Management
+12. Service Providers
+13. Subscription Plans
+14. Payment Transactions
+15. Coupon Management
+16. Advertising Management
+17. Campaign Management
+18. CMS
+19. SEO
+20. Media Library
+21. Locations
+22. Amenities
+23. Property Categories
+24. Master Data
+25. Notification Templates
+26. Email Templates
+27. AI Management
+28. Automation
+29. Integration Settings
+30. Audit Logs
+31. Data Import
+32. Data Export
+33. Feature Flags
+34. System Health
+35. Brand Settings
+36. Application Settings
+37. Language Management
+38. Support Tickets
+39. Homepage Builder
+40. Navigation Builder
+
+Có bảng dữ liệu chuyên nghiệp:
+
+- Search.
+- Filter.
+- Sort.
+- Pagination.
+- Column visibility.
+- Bulk actions.
+- Export.
+- Detail drawer.
+- Status badge.
+- Action menu.
+- Confirmation dialog.
+
+Các thao tác nhạy cảm phải có audit log.
+
+==================================================
+43. M36 — CMS AND SEO
+==================================================
+
+Xây dựng CMS tích hợp.
+
+Content Types:
+
+- Blog.
+- Rental Guide.
+- City Guide.
+- University Guide.
+- Area Guide.
+- Price Report.
+- FAQ.
+- Landing Page.
+- News.
+- Help Center.
+- Legal Page.
+- Promotion.
+
+Editor Features:
+
+- Title.
+- Slug.
+- Excerpt.
+- Rich text.
+- Cover image.
+- Gallery.
+- Category.
+- Tags.
+- Author.
+- Publish schedule.
+- Draft.
+- Preview.
+- Revision history.
+- SEO title.
+- Meta description.
+- Canonical URL.
+- Open Graph.
+- Related posts.
+
+SEO:
+
+- Semantic HTML.
+- Sitemap.
+- Robots configuration.
+- Canonical.
+- Breadcrumb.
+- Structured data phù hợp với nội dung thực.
+- Social sharing metadata.
+- Clean URL.
+- Vietnamese slug.
+- English localization.
+- Responsive images.
+- Image alt.
+- Lazy loading.
+- Internal linking.
+- Pagination.
+- Redirect management.
+- 404 handling.
+
+Ưu tiên SSR hoặc prerender cho các trang public
+khi framework hỗ trợ.
+
+Nếu đang dùng SPA, lập tài liệu rõ các giới hạn SEO
+và phương án nâng cấp SSR.
+
+Không tạo hàng nghìn trang SEO rỗng.
+
+Không index bộ lọc trùng lặp hoặc trang chưa có nội dung hữu ích.
+
+Tạo landing pages mẫu:
+
+- Phòng trọ TP.HCM.
+- Phòng trọ Hà Nội.
+- Phòng trọ Đà Nẵng.
+- Phòng trọ Cần Thơ.
+- Phòng trọ gần UEH.
+- Phòng trọ gần HUTECH.
+- Phòng trọ gần Đại học Văn Lang.
+- Phòng trọ gần khu công nghiệp.
+- Phòng dưới 3 triệu.
+- Studio dưới 5 triệu.
+- Phòng cho nuôi thú cưng.
+- Phòng gần metro.
+- Ký túc xá sinh viên.
+- Phòng trọ có máy lạnh.
+- Phòng trọ không chung chủ.
+
+==================================================
+44. M37 — MARKETING AND GROWTH
+==================================================
+
+Tạo Marketing Center.
+
+Features:
+
+- Campaign Management.
+- Referral Program.
+- Invite Landlord.
+- Invite Tenant.
+- Promo Codes.
+- Discount Coupons.
+- UTM Tracking.
+- QR Campaign.
+- Lead Sources.
+- Conversion Funnel.
+- Landing Pages.
+- Audience Segments.
+- Notification Campaign.
+- Email Campaign Adapter.
+- Social Sharing.
+- Marketing Calendar.
+- Listing Promotion.
+- Performance Report.
+
+Tạo Poster Generator sử dụng dữ liệu tin đăng:
+
+- Hình ảnh.
+- Giá.
+- Diện tích.
+- Địa chỉ công khai.
+- Tiện ích.
+- QR Code.
+- Logo.
+- Thông tin liên hệ được phép.
+
+Kích thước:
+
+- 1080x1080.
+- 1080x1350.
+- 1080x1920.
+- A4.
+
+Cho phép tải poster PNG hoặc PDF nếu hỗ trợ.
+
+Kết nối n8n bằng webhook có xác thực.
+
+Không tự động đăng lên mạng xã hội hoặc gửi quảng cáo
+khi chưa có cấu hình và sự cho phép.
+
+==================================================
+45. M38 — MASTER DATA MANAGEMENT
+==================================================
+
+Xây dựng trang quản lý dữ liệu gốc.
+
+Master Data Categories:
+
+01. Countries
+02. Provinces
+03. Wards
+04. Legacy Administrative Areas
+05. Streets
+06. Address Aliases
+07. Universities
+08. Industrial Parks
+09. Metro Stations
+10. Hospitals
+11. Landmarks
+12. Property Types
+13. Room Types
+14. Bed Types
+15. Amenities
+16. Furniture
+17. Utilities
+18. Fee Types
+19. Measurement Units
+20. Payment Methods
+21. Contract Types
+22. Contract Templates
+23. Booking Status
+24. Room Status
+25. Verification Types
+26. Maintenance Categories
+27. Asset Categories
+28. Expense Categories
+29. Revenue Categories
+30. Lead Sources
+31. Sales Pipeline
+32. Service Categories
+33. Subscription Plans
+34. Promo Types
+35. Notification Templates
+36. Email Templates
+37. User Roles
+38. Permissions
+39. Review Categories
+40. Report Reasons
+41. Languages
+42. Currencies
+43. SEO Templates
+44. AI Templates
+45. System Parameters
+
+Hỗ trợ:
+
+- CRUD.
+- Import CSV/Excel.
+- Export.
+- Activate.
+- Deactivate.
+- Version.
+- Effective date.
+- Parent-child hierarchy.
+- Duplicate detection.
+
+Địa giới hành chính:
+
+Hỗ trợ dữ liệu địa chỉ hiện hành và địa chỉ lịch sử.
+
+Không bắt buộc mọi địa chỉ phải có cấp quận/huyện.
+
+Lưu mapping giữa tên cũ, tên mới và tên thường gọi.
+
+Cho phép cập nhật bộ dữ liệu hành chính từ nguồn chính thức
+mà không cần sửa source code.
+
+Không tự tạo bộ địa giới toàn quốc thiếu kiểm chứng.
+
+==================================================
+46. DATABASE SCHEMA
+==================================================
+
+Thiết kế database chuẩn hóa, có migration và quan hệ đầy đủ.
+
+Các bảng chính:
+
+AUTHORIZATION
+
+users
+profiles
+organizations
+organization_members
+companies
+branches
+roles
+permissions
+role_permissions
+user_roles
+invitations
+user_preferences
+user_consents
+
+LOCATION
+
+countries
+administrative_units
+administrative_unit_versions
+address_aliases
+streets
+landmarks
+addresses
+geographic_points
+
+PROPERTY
+
+property_types
+properties
+buildings
+floors
+units
+rooms
+beds
+room_types
+amenities
+property_amenities
+room_amenities
+property_media
+room_media
+room_status_history
+availability_confirmations
+availability_periods
+
+MARKETPLACE
+
+listings
+listing_units
+listing_media
+listing_prices
+listing_price_history
+listing_fee_rules
+listing_views
+listing_promotions
+listing_quality_scores
+favorites
+favorite_collections
+saved_searches
+search_alerts
+comparison_lists
+comparison_items
+search_history
+
+BOOKING
+
+viewing_slots
+viewing_bookings
+booking_participants
+booking_history
+tour_plans
+tour_stops
+rental_applications
+reservations
+
+TRUST
+
+verification_requests
+verification_documents
+verification_results
+trust_events
+reviews
+review_responses
+review_votes
+reports
+moderation_cases
+disputes
+appeals
+
+TENANCY
+
+tenants
+tenant_occupants
+tenant_vehicles
+tenant_documents
+contracts
+contract_versions
+contract_parties
+contract_appendices
+contract_signatures
+contract_renewals
+occupancies
+deposits
+deposit_transactions
+handover_reports
+handover_items
+move_in_records
+move_out_records
+
+UTILITIES
+
+utility_types
+utility_tariffs
+utility_tariff_tiers
+meters
+meter_readings
+meter_replacements
+service_fee_rules
+billing_cycles
+
+FINANCE
+
+invoices
+invoice_items
+payments
+payment_allocations
+payment_transactions
+refunds
+receipts
+expenses
+income_entries
+financial_accounts
+cash_transactions
+debt_adjustments
+budgets
+financial_periods
+
+OPERATIONS
+
+assets
+asset_assignments
+asset_history
+maintenance_tickets
+maintenance_assignments
+maintenance_comments
+maintenance_costs
+maintenance_schedules
+vendors
+staff
+staff_assignments
+
+CRM
+
+leads
+lead_sources
+lead_activities
+lead_assignments
+sales_pipelines
+deals
+quotations
+follow_ups
+
+COMMUNICATION
+
+conversations
+conversation_members
+messages
+message_attachments
+notifications
+notification_preferences
+notification_deliveries
+announcements
+
+ROOMMATE
+
+roommate_profiles
+roommate_preferences
+roommate_matches
+shared_households
+shared_expenses
+shared_expense_splits
+household_tasks
+
+SERVICES
+
+service_categories
+service_providers
+services
+service_areas
+service_orders
+service_order_items
+service_reviews
+
+PARTNERS
+
+partners
+agencies
+broker_assignments
+commission_rules
+commissions
+commission_settlements
+
+SAAS
+
+plans
+plan_features
+subscriptions
+subscription_usage
+subscription_invoices
+coupons
+coupon_redemptions
+advertising_campaigns
+promotion_orders
+
+CMS
+
+pages
+posts
+post_categories
+post_tags
+post_revisions
+media_library
+menus
+menu_items
+homepage_sections
+faqs
+seo_metadata
+redirects
+
+AI AND ANALYTICS
+
+ai_conversations
+ai_messages
+ai_usage_logs
+recommendations
+analytics_events
+market_snapshots
+price_statistics
+automation_rules
+automation_runs
+
+SYSTEM
+
+system_settings
+brand_settings
+feature_flags
+integration_settings
+webhook_events
+audit_logs
+import_jobs
+export_jobs
+support_tickets
+background_jobs
+
+Có thể hợp nhất các bảng tương đồng nếu thiết kế hợp lý hơn.
+
+Yêu cầu database:
+
+- UUID.
+- Foreign keys.
+- Indexes.
+- Unique constraints.
+- Check constraints.
+- Created timestamps.
+- Updated timestamps.
+- Organization ownership.
+- Soft delete khi phù hợp.
+- Data retention policy.
+- Audit history.
+- Transaction integrity.
+- Row Level Security.
+- Controlled cascading.
+- Geospatial indexes khi hỗ trợ.
+- Timezone-aware timestamps.
+- Money stored as integer VND hoặc decimal chính xác.
+- Không dùng floating point cho tiền.
+
+Có ERD dạng Mermaid trong tài liệu dự án.
+
+==================================================
+47. API AND SERVICE LAYER
+==================================================
+
+Tách business logic khỏi UI.
+
+Tạo service interfaces:
+
+AuthService
+UserService
+OrganizationService
+RoleService
+LocationService
+PropertyService
+BuildingService
+RoomService
+BedService
+ListingService
+SearchService
+AvailabilityService
+CostCalculatorService
+MapService
+RoutingService
+AIService
+RecommendationService
+VerificationService
+BookingService
+TenantService
+ContractService
+DepositService
+UtilityService
+BillingService
+PaymentService
+FinanceService
+AssetService
+MaintenanceService
+CRMService
+NotificationService
+MessagingService
+ReviewService
+RoommateService
+PartnerService
+SubscriptionService
+CMSService
+AnalyticsService
+AutomationService
+IntegrationService
+AuditService
+StorageService
+
+Mỗi service cần có:
+
+- TypeScript interfaces.
+- Input validation.
+- Error handling.
+- Demo repository.
+- Production repository hoặc adapter rõ ràng.
+- Permission checking phù hợp.
+- Consistent return types.
+
+API response format:
+
+{
+  "success": true,
+  "data": {},
+  "meta": {},
+  "error": null
+}
+
+Hỗ trợ:
+
+- Pagination.
+- Filtering.
+- Sorting.
+- Search.
+- Validation errors.
+- Error codes.
+- Rate limiting.
+- Idempotent financial operations.
+
+Tạo tài liệu API.
+
+==================================================
+48. DEMO DATA
+==================================================
+
+Tạo seed data có chất lượng cao, nhất quán và phù hợp
+với bối cảnh Việt Nam.
+
+Địa phương demo:
+
+- TP.HCM.
+- Hà Nội.
+- Đà Nẵng.
+- Cần Thơ.
+- Huế.
+- Hải Phòng.
+- Khánh Hòa.
+- Lâm Đồng.
+
+Ưu tiên dữ liệu TP.HCM.
+
+Số lượng dữ liệu demo mục tiêu:
+
+- 20 tổ chức.
+- 50 chủ nhà.
+- 30 tòa nhà mẫu có cấu trúc chi tiết.
+- 300 phòng.
+- 50 giường ký túc xá.
+- 150 tin đăng.
+- 100 người thuê.
+- 100 hợp đồng liên kết hợp lệ.
+- 300 hóa đơn các kỳ.
+- 200 giao dịch thanh toán mẫu.
+- 80 lịch xem.
+- 100 khách hàng tiềm năng.
+- 30 yêu cầu bảo trì.
+- 100 tài sản.
+- 50 đánh giá mẫu.
+- 30 hồ sơ ở ghép.
+- 20 dịch vụ.
+- 10 nhà cung cấp.
+- 20 bài viết cẩm nang.
+- 20 FAQ.
+
+Có thể sử dụng deterministic seed generator
+để tạo dữ liệu hiệu quả.
+
+Dữ liệu phải liên kết đúng:
+
+- Phòng đã thuê có occupancy phù hợp.
+- Hóa đơn thuộc hợp đồng hợp lệ.
+- Thanh toán khớp hóa đơn.
+- Công nợ khớp số đã thu.
+- Phòng trống không có hợp đồng đang hiệu lực.
+- Số phòng trên dashboard khớp room list.
+- Thời gian demo tương đối với ngày hiện tại.
+- Không dùng tên thật và thông tin cá nhân thật của người khác.
+- Không sử dụng số điện thoại có thể vô tình liên hệ người thật.
+- Không giả mạo bất động sản đang cho thuê thực tế.
+
+Ảnh minh họa đẹp, đúng bối cảnh:
+
+- Studio hiện đại.
+- Phòng có gác.
+- Căn hộ mini.
+- Phòng sinh viên.
+- Ký túc xá.
+- Căn hộ có ban công.
+- Nhà nguyên căn.
+- Phòng có cửa sổ.
+- Tòa nhà.
+- Không gian sống.
+
+Ưu tiên ảnh có quyền sử dụng và nguồn rõ ràng.
+
+Có fallback khi ảnh bị lỗi.
+
+Không sử dụng một ảnh lặp lại cho toàn bộ danh sách.
+
+Tạo các tài khoản demo:
+
+- Người tìm nhà.
+- Người đang thuê.
+- Chủ nhà nhỏ.
+- Chủ nhà nhiều tòa.
+- Quản lý tòa nhà.
+- Kế toán.
+- Nhân viên bảo trì.
+- Môi giới.
+- Nhà cung cấp dịch vụ.
+- Admin.
+- Super Admin.
+
+Có nút trải nghiệm nhanh từng vai trò trong Demo Mode.
+
+==================================================
+49. INTEGRATION ARCHITECTURE
+==================================================
+
+Thiết kế Integration Center.
+
+Các integration:
+
+01. Gemini AI
+02. Supabase
+03. Map Provider
+04. Geocoding Provider
+05. Routing Provider
+06. Email Provider
+07. SMS Provider
+08. Push Notification
+09. Payment Gateway
+10. Bank Transfer Reconciliation
+11. E-signature Provider
+12. Identity Verification
+13. Cloud Storage
+14. n8n
+15. NEXO ERP
+16. VinaOffice AI
+17. VinaChat
+18. ViecAI
+19. Analytics
+20. Error Monitoring
+
+Tạo integration adapters.
+
+Integration status:
+
+- Not Configured.
+- Demo.
+- Connected.
+- Error.
+- Disabled.
+
+Không hiển thị Connected nếu chưa kiểm tra thành công.
+
+NEXO ERP integration dự kiến:
+
+- Customers.
+- Vendors.
+- Organizations.
+- Invoices.
+- Payments.
+- Expenses.
+- Accounting entries.
+- Assets.
+- Financial reports.
+
+VinaOffice AI integration dự kiến:
+
+- Documents.
+- Contract templates.
+- Approval workflow.
+- Calendar.
+- Tasks.
+- File management.
+
+ViecAI integration dự kiến:
+
+- Tìm nhà gần địa điểm làm việc.
+- Gợi ý khu vực theo nhu cầu người dùng.
+- Chỉ chia sẻ thông tin khi có sự đồng ý.
+
+Không tự phát minh endpoint chính thức của các hệ thống
+chưa được cung cấp tài liệu API.
+
+Tạo mock adapters và tài liệu mapping để tích hợp về sau.
+
+==================================================
+50. AUTOMATION AND WEBHOOKS
+==================================================
+
+Tạo Automation Center.
+
+Triggers:
+
+- user.created
+- property.created
+- room.available
+- room.confirmation_due
+- listing.published
+- listing.expired
+- listing.price_changed
+- booking.created
+- booking.confirmed
+- booking.cancelled
+- tenant.created
+- contract.activated
+- contract.expiring
+- contract.terminated
+- invoice.issued
+- invoice.overdue
+- payment.received
+- maintenance.created
+- maintenance.completed
+- review.created
+- subscription.expiring
+
+Actions:
+
+- Create notification.
+- Send email through configured provider.
+- Create task.
+- Update authorized status.
+- Create reminder.
+- Call authorized webhook.
+- Generate report.
+- Add CRM activity.
+
+Có giao diện:
+
+- Rule Builder.
+- Conditions.
+- Actions.
+- Active/Inactive.
+- Test Mode.
+- Execution History.
+- Error Log.
+- Retry.
+- Duplicate prevention.
+
+Demo Mode sử dụng local simulation.
+
+Production sử dụng scheduled jobs hoặc n8n
+sau khi được cấu hình.
+
+==================================================
+51. SECURITY AND PRIVACY
+==================================================
+
+Yêu cầu bảo mật:
+
+- Server-side authorization.
+- Strong authentication architecture.
+- Organization data isolation.
+- Input validation.
+- Output encoding.
+- Safe database queries.
+- Secure session handling.
+- Rate limiting.
+- CSRF protection khi cần.
+- Secure headers.
+- Private document storage.
+- Signed file URLs.
+- Upload type validation.
+- Upload size limits.
+- Audit logs.
+- Secrets management.
+- Sensitive data redaction.
+- Secure password reset.
+- Session expiration.
+- Production MFA-ready.
+- Backup and restore documentation.
+- Account deletion workflow.
+- Data export workflow.
+- Consent management.
+
+Không lưu:
+
+- API keys trong frontend.
+- Mật khẩu plaintext.
+- Thông tin ngân hàng nhạy cảm trong localStorage.
+- Giấy tờ cá nhân trong public storage.
+- Service role keys trong biến public.
+
+Không hardcode tài khoản Super Admin production.
+
+Không cho phép người dùng sửa role của mình thông qua frontend.
+
+Các thao tác tài chính cần kiểm tra quyền,
+chống thao tác trùng và có nhật ký.
+
+Tài liệu chính sách:
+
+- Terms of Service.
+- Privacy Policy.
+- Listing Policy.
+- Verification Policy.
+- Review Policy.
+- Complaint Process.
+- Refund Policy.
+- Data Retention Policy.
+
+Tạo bản dự thảo để chủ dự án rà soát.
+
+Không tự tuyên bố ứng dụng đã đáp ứng đầy đủ
+mọi nghĩa vụ pháp lý khi chưa được đánh giá.
+
+==================================================
+52. PERFORMANCE AND PWA
+==================================================
+
+Tối ưu:
+
+- Route-based code splitting.
+- Lazy loaded components.
+- Lazy loaded images.
+- Responsive image sizes.
+- Image compression.
+- WebP/AVIF khi có thể.
+- Thumbnail generation.
+- Query caching.
+- Search debounce.
+- Pagination.
+- Virtualized large tables.
+- Efficient state updates.
+- Database indexes.
+- Bundle size control.
+- Avoid unnecessary re-render.
+- Error boundaries.
+- Retry strategies.
+
+PWA:
+
+- Web manifest.
+- App icons.
+- Install prompt.
+- Standalone display.
+- Basic offline shell.
+- Offline notification.
+- Update available notification.
+- Mobile safe areas.
+- Touch-friendly controls.
+- Bottom navigation.
+- Responsive forms.
+
+Không cache công khai thông tin hợp đồng,
+giấy tờ hoặc dữ liệu tài chính nhạy cảm.
+
+Mục tiêu hiệu năng:
+
+- LCP dưới 2.5 giây khi điều kiện kiểm thử phù hợp.
+- CLS dưới 0.1.
+- INP dưới 200ms.
+- Lighthouse Performance từ 90.
+- Accessibility từ 90.
+- SEO từ 90.
+- Best Practices từ 90.
+
+Đây là mục tiêu kiểm thử.
+
+Chỉ công bố kết quả thực tế nếu đã đo bằng công cụ.
+
+==================================================
+53. BUSINESS LOGIC TEST SCENARIOS
+==================================================
+
+Tạo test cases cho các luồng sau.
+
+TEST 01:
+Người dùng tìm phòng dưới 4 triệu.
+
+Kết quả:
+Chỉ hiển thị phòng phù hợp điều kiện giá đã chọn.
+
+TEST 02:
+Người dùng lọc tổng chi phí dưới 5 triệu.
+
+Kết quả:
+Không dùng riêng tiền thuê để lọc.
+Khoản phí chưa rõ phải được cảnh báo.
+
+TEST 03:
+Chủ nhà thay đổi giá phòng.
+
+Kết quả:
+Marketplace cập nhật.
+Price history ghi nhận.
+Cost calculator tính lại.
+
+TEST 04:
+Chủ nhà tạo hợp đồng có hiệu lực.
+
+Kết quả:
+Phòng chuyển sang đã thuê.
+Tin phòng tương ứng ngừng nhận đặt thuê.
+Dashboard cập nhật.
+
+TEST 05:
+Hợp đồng hết hạn và hoàn tất trả phòng.
+
+Kết quả:
+Phòng chuyển sang trạng thái phù hợp.
+Có thể yêu cầu xác nhận trước khi xuất bản lại.
+
+TEST 06:
+Ghi chỉ số điện nước.
+
+Kết quả:
+Mức tiêu thụ và phí tính đúng.
+
+TEST 07:
+Tạo hóa đơn hàng loạt.
+
+Kết quả:
+Không trùng kỳ.
+Không tính trùng khoản phí.
+
+TEST 08:
+Thanh toán một phần.
+
+Kết quả:
+Công nợ giảm đúng.
+Trạng thái PARTIALLY_PAID.
+
+TEST 09:
+Thanh toán đủ.
+
+Kết quả:
+Trạng thái PAID.
+Không thể ghi nhận giao dịch trùng.
+
+TEST 10:
+Người thuê báo sự cố.
+
+Kết quả:
+Quản lý nhận ticket.
+Nhân viên được phân công.
+Người thuê thấy tiến độ.
+
+TEST 11:
+Đặt lịch xem.
+
+Kết quả:
+Slot được ghi nhận.
+Chủ nhà thấy lịch.
+Người thuê nhận thông báo.
+
+TEST 12:
+Đặt lịch trùng.
+
+Kết quả:
+Hệ thống từ chối và gợi ý giờ khác.
+
+TEST 13:
+So sánh 5 phòng.
+
+Kết quả:
+Hiển thị đúng dữ liệu.
+Không cho thêm phòng thứ 6.
+
+TEST 14:
+Người dùng tổ chức A truy cập dữ liệu tổ chức B.
+
+Kết quả:
+Bị từ chối.
+
+TEST 15:
+Không có Gemini API Key.
+
+Kết quả:
+Ứng dụng vẫn chạy.
+Tìm kiếm rule-based hoạt động.
+
+TEST 16:
+Không có Supabase credentials trong Demo Mode.
+
+Kết quả:
+Ứng dụng chạy bằng dữ liệu demo.
+
+TEST 17:
+Reload trình duyệt.
+
+Kết quả:
+Dữ liệu đã thay đổi trong demo vẫn tồn tại.
+
+TEST 18:
+Xóa dữ liệu demo.
+
+Kết quả:
+Reset về trạng thái seed ban đầu sau xác nhận.
+
+TEST 19:
+Hạ gói thuê bao.
+
+Kết quả:
+Không mất dữ liệu.
+Áp dụng giới hạn tính năng phù hợp.
+
+TEST 20:
+Tin phòng chưa xác nhận lại sau 7 ngày.
+
+Kết quả:
+Không xuất hiện như một phòng đang trống đã xác nhận.
+
+TEST 21:
+Chuyển đổi giữa mobile và desktop.
+
+Kết quả:
+Không mất dữ liệu và không vỡ giao diện.
+
+TEST 22:
+Tiền cọc được nhận.
+
+Kết quả:
+Không cộng trực tiếp vào doanh thu thuê phòng.
+
+TEST 23:
+Phòng chỉ mới có lịch xem.
+
+Kết quả:
+Không tự chuyển thành đã thuê.
+
+TEST 24:
+Production bị lỗi xác thực.
+
+Kết quả:
+Không tự bật Demo Mode và không cấp quyền truy cập.
+
+TEST 25:
+AI trả về thông tin phòng không tồn tại.
+
+Kết quả:
+Loại bỏ kết quả không hợp lệ.
+Không hiển thị thông tin bịa đặt.
+
+==================================================
+54. PROJECT STRUCTURE
+==================================================
+
+Tổ chức source code rõ ràng theo framework đã chọn.
+
+Tham khảo:
+
+src/
+  app/
+  routes/
+  components/
+    ui/
+    common/
+    layout/
+    marketplace/
+    property/
+    maps/
+    charts/
+    forms/
+    dashboard/
+  features/
+    auth/
+    users/
+    organizations/
+    properties/
+    listings/
+    search/
+    maps/
+    availability/
+    calculator/
+    ai/
+    bookings/
+    tenants/
+    contracts/
+    invoices/
+    payments/
+    utilities/
+    finance/
+    maintenance/
+    crm/
+    roommate/
+    messaging/
+    services/
+    partners/
+    subscriptions/
+    cms/
+    analytics/
+    admin/
+  services/
+  repositories/
+    demo/
+    production/
+  integrations/
+  hooks/
+  stores/
+  contexts/
+  types/
+  schemas/
+  config/
+  constants/
+  utils/
+  lib/
+  i18n/
+  data/
+    seed/
+  styles/
+  assets/
+
+server/
+  routes/
+  middleware/
+  services/
+  repositories/
+  jobs/
+  validators/
+
+database/
+  migrations/
+  seeds/
+  policies/
+  functions/
+
+public/
+  icons/
+  images/
+  manifest/
+
+tests/
+  unit/
+  integration/
+  e2e/
+
+docs/
+  architecture/
+  database/
+  api/
+  deployment/
+  integrations/
+  product/
+
+Không để toàn bộ ứng dụng trong một file App.tsx.
+
+Không để mọi dữ liệu và business logic trong UI component.
+
+Chia nhỏ component có thể tái sử dụng.
+
+==================================================
+55. REQUIRED DOCUMENTATION
+==================================================
+
+Tạo đầy đủ tài liệu:
+
+01. README.md
+02. PROJECT_OVERVIEW.md
+03. PRODUCT_REQUIREMENTS.md
+04. ARCHITECTURE.md
+05. DATABASE_SCHEMA.md
+06. ERD.md
+07. API_DOCUMENTATION.md
+08. USER_ROLES.md
+09. PERMISSION_MATRIX.md
+10. BUSINESS_RULES.md
+11. DEMO_GUIDE.md
+12. DEMO_ACCOUNTS.md
+13. MASTER_DATA.md
+14. UI_DESIGN_SYSTEM.md
+15. AI_INTEGRATION.md
+16. MAP_INTEGRATION.md
+17. PAYMENT_INTEGRATION.md
+18. NEXO_ERP_INTEGRATION.md
+19. VINAOFFICE_INTEGRATION.md
+20. N8N_AUTOMATION.md
+21. SECURITY.md
+22. PRIVACY_CHECKLIST.md
+23. SEO_GUIDE.md
+24. DEPLOYMENT.md
+25. PRODUCTION_CHECKLIST.md
+26. TEST_PLAN.md
+27. TEST_RESULTS.md
+28. ROADMAP.md
+29. CHANGELOG.md
+30. IMPLEMENTATION_STATUS.md
+31. EXTERNAL_SERVICES.md
+32. KNOWN_LIMITATIONS.md
+33. .env.example
+
+Tài liệu EXTERNAL_SERVICES.md cần có bảng:
+
+- Service.
+- Purpose.
+- Required or Optional.
+- Demo behavior.
+- Production behavior.
+- Environment variables.
+- Setup steps.
+- Cost considerations.
+- Activation status.
+
+Không tự bịa API key hoặc thông tin cấu hình.
+
+==================================================
+56. IMPLEMENTATION PRIORITIES
+==================================================
+
+Dự án có quy mô lớn.
+
+Hãy triển khai theo thứ tự dưới đây nhưng tiếp tục hoàn thiện
+các giai đoạn trong phạm vi khả năng của môi trường.
+
+PHASE 1 — FOUNDATION
+
+- Project structure.
+- Design system.
+- Brand.
+- Routing.
+- Layout.
+- Types.
+- Database schema.
+- Demo repository.
+- Authentication.
+- Role switching.
+- Seed data.
+- Feature flags.
+
+PHASE 2 — MARKETPLACE
+
+- Homepage.
+- Categories.
+- Search.
+- Listing cards.
+- Property detail.
+- Maps.
+- True Cost.
+- Favorites.
+- Compare.
+- Availability.
+- Create listing.
+
+PHASE 3 — HOST CORE
+
+- Host Dashboard.
+- Buildings.
+- Floors.
+- Rooms.
+- Beds.
+- Tenants.
+- Contracts.
+- Deposits.
+- Utilities.
+- Invoices.
+- Payments.
+- Expenses.
+- Reports.
+
+PHASE 4 — TENANT AND BOOKING
+
+- Tenant Portal.
+- Booking.
+- Calendar.
+- Move-in.
+- Move-out.
+- Maintenance.
+- Notifications.
+- Messaging.
+- Reviews.
+
+PHASE 5 — AI AND DIFFERENTIATION
+
+- AI Search.
+- AI Matching.
+- AI Host.
+- Verification.
+- Roommate.
+- Reels.
+- Tour Planner.
+- Insights.
+
+PHASE 6 — COMMERCIAL
+
+- Pricing.
+- Subscriptions.
+- Promotions.
+- CRM.
+- Partner Portal.
+- Services.
+- Mini Website.
+- Marketing.
+
+PHASE 7 — ADMIN AND MANAGEMENT
+
+- Super Admin.
+- Master Data.
+- CMS.
+- SEO.
+- Automation.
+- Integration Center.
+- Analytics.
+- Audit logs.
+- System settings.
+
+PHASE 8 — QUALITY AND DEPLOYMENT
+
+- Responsive testing.
+- Business logic testing.
+- Permission testing.
+- Build fix.
+- Performance.
+- PWA.
+- Documentation.
+- Production checklist.
+
+Ưu tiên hoàn thành các luồng nghiệp vụ xuyên suốt.
+
+Nếu giới hạn môi trường khiến không thể hoàn thành toàn bộ
+trong một lượt:
+
+- Giữ ứng dụng ở trạng thái chạy được.
+- Không xóa chức năng đã hoàn thành.
+- Không thay thế chức năng thật bằng placeholder.
+- Ghi rõ trạng thái từng module.
+- Lưu danh sách công việc còn lại vào IMPLEMENTATION_STATUS.md.
+- Triển khai tiếp các phần khả thi mà không cần hỏi lại.
+- Không tuyên bố toàn bộ dự án đã hoàn thành nếu chưa thực hiện.
+
+==================================================
+57. DEFINITION OF DONE
+==================================================
+
+Ứng dụng chỉ được coi hoàn thành từng module khi:
+
+- Có route hoạt động.
+- Có UI hoàn chỉnh.
+- Có navigation.
+- Có dữ liệu phù hợp.
+- Có thao tác nghiệp vụ thật trong chế độ triển khai tương ứng.
+- Có form validation.
+- Có error handling.
+- Có loading state.
+- Có empty state.
+- Có kiểm tra quyền phù hợp.
+- Có lưu dữ liệu.
+- Có responsive layout.
+- Có test hoặc kịch bản kiểm thử.
+- Không có lỗi build liên quan.
+- Không có nút giả.
+
+Phân loại trạng thái từng module:
+
+IMPLEMENTED
+FUNCTIONAL_DEMO
+PRODUCTION_READY_AFTER_CONFIGURATION
+PARTIAL
+NOT_IMPLEMENTED
+BLOCKED_BY_EXTERNAL_SERVICE
+
+Không dùng từ PRODUCTION READY cho module mới có dữ liệu mẫu
+hoặc chỉ có frontend.
+
+==================================================
+58. FINAL QUALITY CONTROL
+==================================================
+
+Trước khi kết thúc:
+
+1. Kiểm tra toàn bộ source code.
+2. Kiểm tra imports.
+3. Kiểm tra dependencies.
+4. Kiểm tra TypeScript.
+5. Kiểm tra routes.
+6. Kiểm tra navigation.
+7. Kiểm tra mobile layout.
+8. Kiểm tra desktop layout.
+9. Kiểm tra các form.
+10. Kiểm tra CRUD.
+11. Kiểm tra tính nhất quán dữ liệu.
+12. Kiểm tra phép tính tiền.
+13. Kiểm tra phân quyền.
+14. Kiểm tra console errors.
+15. Kiểm tra ảnh lỗi.
+16. Kiểm tra các nút bấm.
+17. Kiểm tra AI fallback.
+18. Kiểm tra Demo Mode.
+19. Kiểm tra reset dữ liệu.
+20. Kiểm tra production configuration.
+21. Chạy build thực tế.
+22. Chạy test có thể thực hiện.
+23. Sửa các lỗi phát hiện.
+24. Cập nhật tài liệu.
+25. Tạo báo cáo triển khai trung thực.
+
+Không ghi test passed nếu chưa chạy test.
+
+Không báo đã kết nối dịch vụ nếu chỉ có adapter.
+
+Không giả lập kết quả kiểm thử hiệu năng.
+
+==================================================
+59. FINAL DELIVERY
+==================================================
+
+Sau khi triển khai, hiển thị báo cáo bằng tiếng Việt gồm:
+
+A. Tổng quan dự án.
+B. Kiến trúc đã sử dụng.
+C. Danh sách module.
+D. Tỷ lệ hoàn thành dựa trên checklist.
+E. Các tính năng chạy được ngay.
+F. Các tài khoản Demo.
+G. Hướng dẫn trải nghiệm từng vai trò.
+H. Các dịch vụ bên ngoài chưa cấu hình.
+I. Các biến môi trường cần bổ sung.
+J. Các tính năng đang ở chế độ mô phỏng.
+K. Các lỗi còn tồn tại.
+L. Kết quả build thực tế.
+M. Kết quả test thực tế.
+N. Hướng dẫn đồng bộ GitHub.
+O. Hướng dẫn triển khai hosting.
+P. Danh sách việc cần làm trước production.
+Q. Đề xuất phiên bản tiếp theo.
+
+==================================================
+60. EXECUTION COMMAND
+==================================================
+
+BÂY GIỜ HÃY BẮT ĐẦU XÂY DỰNG DỰ ÁN NESTA.
+
+Hãy trực tiếp tạo và chỉnh sửa source code trong workspace.
+
+Bắt đầu bằng việc kiểm tra môi trường hiện tại,
+khởi tạo kiến trúc phù hợp và triển khai ứng dụng.
+
+Ưu tiên chất lượng trải nghiệm giao diện ngay từ phiên bản đầu.
+
+Trang chủ phải đủ đẹp để giới thiệu với khách hàng thực tế
+và nhà đầu tư.
+
+Host Dashboard phải đủ chuyên nghiệp để chủ nhà có thể
+trải nghiệm quy trình quản lý.
+
+Tenant Portal phải thân thiện với người dùng phổ thông.
+
+Admin Portal phải có khả năng quản trị dữ liệu và cấu hình.
+
+Mọi module phải dùng chung dữ liệu nghiệp vụ nhất quán.
+
+Mọi thay đổi ở một module phải phản ánh đúng sang module liên quan.
+
+Ứng dụng phải chạy được trong Demo Mode mà không cần API Key
+hoặc đăng ký dịch vụ trả phí.
+
+Khi chưa có dịch vụ production, hãy xây dựng adapter,
+fallback an toàn và tài liệu cấu hình rõ ràng.
+
+Không dành toàn bộ lượt xử lý để giải thích kế hoạch.
+
+Hãy thực sự triển khai sản phẩm.
+
+PROJECT NAME: NESTA
+VERSION: 1.0.0
+LANGUAGE: VIETNAMESE FIRST
+DESIGN: PREMIUM MODERN PROPTECH
+ARCHITECTURE: MODULAR MULTI-TENANT SAAS
+DEFAULT MODE: FUNCTIONAL DEMO
+TARGET: COMMERCIAL WEB APPLICATION
+
+START IMPLEMENTATION NOW.

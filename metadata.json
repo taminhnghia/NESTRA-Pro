@@ -1,0 +1,6 @@
+{
+  "name": "NESTRA – Smart Rental & Living Platform",
+  "description": "Tổ ấm thông minh. Cuộc sống tốt hơn. Nền tảng tìm thuê và quản lý nhà ở thông minh tích hợp AI, bản đồ, quản lý phòng trọ và cổng cư dân.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
