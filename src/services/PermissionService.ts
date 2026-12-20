@@ -26,6 +26,11 @@ export const ALL_ROLES: UserRole[] = [
   "customer_support",
   "admin",
   "super_admin",
+  "property_owner",
+  "rental_operator",
+  "agency_owner",
+  "agency_manager",
+  "referrer",
 ];
 
 export const ALL_PERMISSION_ACTIONS: PermissionAction[] = [
@@ -65,6 +70,11 @@ export const ROLE_LABELS_VI: Record<UserRole, string> = {
   customer_support: "Hỗ trợ khách hàng",
   admin: "Quản trị viên",
   super_admin: "Super Admin",
+  property_owner: "Chủ sở hữu bất động sản",
+  rental_operator: "Đơn vị vận hành thuê - cho thuê lại",
+  agency_owner: "Chủ sàn môi giới",
+  agency_manager: "Quản lý nhóm môi giới",
+  referrer: "Cộng tác viên giới thiệu",
 };
 
 const ALL_ACTIONS_SET: PermissionAction[] = [...ALL_PERMISSION_ACTIONS];
@@ -137,17 +147,38 @@ export const PERMISSION_MATRIX: Record<UserRole, PermissionAction[]> = {
   customer_support: ["VIEW", "UPDATE", "ASSIGN"],
   admin: [...ALL_ACTIONS_SET],
   super_admin: [...ALL_ACTIONS_SET],
+  property_owner: ["VIEW", "EXPORT", "VIEW_FINANCIAL_REPORTS", "APPROVE"],
+  rental_operator: [...ALL_ACTIONS_SET],
+  agency_owner: ["VIEW", "CREATE", "UPDATE", "ASSIGN", "EXPORT", "PUBLISH", "VIEW_FINANCIAL_REPORTS"],
+  agency_manager: ["VIEW", "CREATE", "UPDATE", "ASSIGN", "EXPORT", "PUBLISH"],
+  referrer: ["VIEW", "CREATE"],
 };
 
 export const GLOBAL_ADMIN_ROLES: UserRole[] = ["admin", "super_admin"];
 export const HOST_PORTAL_ROLES: UserRole[] = [
   "landlord",
   "org_owner",
+  "rental_operator",
   "property_manager",
   "building_manager",
   "receptionist",
   "accountant",
   "maintenance",
+  "sales_staff",
+  "admin",
+  "super_admin",
+];
+export const OWNER_PORTAL_ROLES: UserRole[] = [
+  "property_owner",
+  "landlord",
+  "admin",
+  "super_admin",
+];
+export const BROKER_PORTAL_ROLES: UserRole[] = [
+  "broker",
+  "agency_owner",
+  "agency_manager",
+  "referrer",
   "sales_staff",
   "admin",
   "super_admin",
@@ -199,6 +230,14 @@ export const PermissionService = {
         m.status === "ACTIVE" &&
         HOST_PORTAL_ROLES.includes(m.role)
     );
+  },
+
+  canAccessOwnerPortal(account: DemoAccount): boolean {
+    return OWNER_PORTAL_ROLES.includes(account.role) || Boolean(account.ownerId);
+  },
+
+  canAccessBrokerPortal(account: DemoAccount): boolean {
+    return BROKER_PORTAL_ROLES.includes(account.role) || Boolean(account.brokerId);
   },
 
   canAccessOrganization(

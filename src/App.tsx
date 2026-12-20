@@ -23,6 +23,10 @@ import { HostPortal } from "@/src/pages/host/HostPortal";
 import { TenantPortal } from "@/src/pages/tenant/TenantPortal";
 import { PartnerPortal } from "@/src/pages/partner/PartnerPortal";
 import { AdminPortal } from "@/src/pages/admin/AdminPortal";
+import { QRResolverPage } from "@/src/pages/public/QRResolverPage";
+import { RentalSimulatorPage } from "@/src/pages/public/RentalSimulatorPage";
+import { OwnerPortal } from "@/src/pages/owner/OwnerPortal";
+import { BrokerPortal } from "@/src/pages/broker/BrokerPortal";
 
 function NotFoundPage() {
   return (
@@ -81,6 +85,18 @@ export default function App() {
           {/* Partner Portal */}
           <Route path="/partner" element={<Navigate to="/partner/dashboard" replace />} />
           <Route path="/partner/*" element={<PartnerPortal />} />
+
+          {/* V1.3.0 Public Resolver & Simulator */}
+          <Route path="/qr/:token" element={<QRResolverPage />} />
+          <Route path="/tools/rental-business-simulator" element={<RentalSimulatorPage />} />
+
+          {/* Owner Portal (Strict Owner Isolation) */}
+          <Route path="/owner" element={<Navigate to="/owner/dashboard" replace />} />
+          <Route path="/owner/*" element={<OwnerPortal />} />
+
+          {/* Broker Portal (Mobile-first) */}
+          <Route path="/broker" element={<Navigate to="/broker/dashboard" replace />} />
+          <Route path="/broker/*" element={<BrokerPortal />} />
 
           {/* Admin Portal */}
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />

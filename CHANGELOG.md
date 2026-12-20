@@ -1,5 +1,20 @@
 # Changelog — NESTRA PRO
 
+## [1.3.0] — 2026-12-20 — Rental Business, Broker Network & Financial Operations
+### Added
+- **Group A — Core Fixes & Safety**: Future-dated Room Transfer Orders (`OperationsService`), non-cash Deposit Carry Forward (`DepositService`), idempotent double-entry `FinancialPostingService`, CSPRNG opaque QR tokens (`crypto.getRandomValues`) with `/qr/:token` (`QRResolverPage`), and configurable `CommissionService.calculateServiceOrderCommission` replacing hardcoded `0.12` in `PartnerPortal`.
+- **Group B — Rental Business & Owner Portal**: `RentalBusinessService` (Master Leases, Sublease guard, separate Owner Deposit ledger, Management Agreements, Revenue Sharing excluding deposits, Investments, strict Owner-scoped view), `/host/rental-business`, and `/owner/*` (`OwnerPortal`).
+- **Group C — Broker Network & Agency Portal**: `BrokerNetworkService` (Agency summary, assigned inventory, PII-safe `hashContactPII` duplicate lead detection 24h–30d, disputes, deals), `/host/brokers-commissions`, and mobile-first `/broker/*` (`BrokerPortal`).
+- **Group D — Commission Engine**: `CommissionService` with isolated `RENTAL_COMMISSION` / `SERVICE_COMMISSION` / `PRODUCT_COMMISSION`, 8-level scope priority, immutable snapshots, multi-party 100% split with VND rounding, eligibility gate, settlement, dispute, and reversal; 6 seeded policies.
+- **Group E — Financial Engine & Simulator**: `FinanceEngineService` (AP aging, safe recurring bills for 28/29/30/31-day months, Utility reconciliation excluding `SUB_INTERMEDIATE`, 3-scenario Cash Flow forecast excluding held deposits, Profitability, safe Break-even), `/host/accounts-payable`, and `/tools/rental-business-simulator`.
+- **Group F — Future Foundation (`ARCHITECTURE_ONLY` / `DEMO FOUNDATION`)**: `FutureFoundationService` & `/host/foundation` with safety guards (blocks `DEBT_OVERDUE` lockouts, strips private `ROOM` cameras, returnable container math, unified billing dedup, automation templates).
+- **RBAC & Migration**: Expanded `PermissionService` to **22 roles × 16 actions**, added 5 V1.3 demo accounts, updated `IndexedDBRepository` to `SCHEMA_VERSION = "1.3.0"` / `DATA_VERSION = 3` / `DB_VERSION = 3` with idempotent `migrateStateToV13` (preserving `migrateStateToV12` at `"1.2.0"` / `2`).
+- **Tests & Docs**: Added `src/tests/unit/v13CoreAndBusiness.test.ts` (**12 tests**), total **82/82 Vitest tests passed** across 4 files; added `V1.3_PRE_UPGRADE_AUDIT.md`, `V1.3_IMPLEMENTATION_STATUS.md`, `V1.3_TEST_RESULTS.md`, `V1.3_BROWSER_TESTS.md` (`NOT EXECUTED`), and updated `MASTER_MODULE_TRACKER.md` (`M01–M65`).
+
+### Fixed
+- `T46` in `src/tests/unit/coreServices.test.ts` updated to assert `"1.2.0"` for `migrateStateToV11` (which delegates to `migrateStateToV12`).
+- Removed hardcoded `0.12` commission rate from `PartnerPortal.tsx`.
+
 ## [1.2.0] — 2026-12-20 — Advanced Property Management & Operational Excellence
 ### Added
 - **A01 Pending Invoice Recovery (`BillingService.ts`)**: `getMissingInvoiceData`, `validateInvoiceForIssue`, `recalculateInvoice`, `approveInvoice`, `issueInvoice`, `recalculatePendingBatch`, `refreshPendingInvoicesAfterMeterReading`, `getInvoiceStatusStats`. `generateBatchInvoices` cập nhật hóa đơn `PENDING_DATA`/`DRAFT` tại chỗ, giữ nguyên `invoiceId` và lưu `recalculationHistory`.

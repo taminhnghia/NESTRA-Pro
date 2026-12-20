@@ -17,7 +17,12 @@ export type UserRole =
   | "verification_staff"
   | "customer_support"
   | "admin"
-  | "super_admin";
+  | "super_admin"
+  | "property_owner"
+  | "rental_operator"
+  | "agency_owner"
+  | "agency_manager"
+  | "referrer";
 
 export type PermissionAction =
   | "VIEW"
@@ -910,6 +915,9 @@ export interface DemoAccount {
   roleLabel: string;
   organizationId?: string;
   tenantId?: string;
+  ownerId?: string;
+  brokerId?: string;
+  agencyId?: string;
   defaultPath: string;
   description: string;
 }
@@ -1094,7 +1102,16 @@ export interface CashTransaction {
   date: string;
   counterparty: string;
   paymentMethod: "cash" | "bank_transfer" | "qr_demo";
-  referenceType?: "INVOICE_PAYMENT" | "DEPOSIT_TX" | "EXPENSE" | "MANUAL" | "TRANSFER";
+  referenceType?:
+    | "INVOICE_PAYMENT"
+    | "DEPOSIT_TX"
+    | "EXPENSE"
+    | "MANUAL"
+    | "TRANSFER"
+    | "COMMISSION"
+    | "MASTER_LEASE"
+    | "PAYABLE"
+    | "OWNER_DEPOSIT";
   referenceId?: string;
   description: string;
   createdBy: string;
@@ -1140,7 +1157,9 @@ export type QRCodeType =
   | "ASSET"
   | "MAINTENANCE"
   | "BOOKING"
-  | "HANDOVER";
+  | "HANDOVER"
+  | "BROKER_REFERRAL"
+  | "PRODUCT";
 
 export interface QRCodeRecord {
   id: string;
@@ -1216,4 +1235,45 @@ export interface AppStateData {
   sharedExpenses: Array<{ id: string; title: string; amount: number; paidBy: string; splitCount: number; date: string; settled: boolean }>;
   verificationRequests: Array<{ id: string; listingId: string; title: string; type: string; status: "PENDING" | "VERIFIED" | "REJECTED"; submittedAt: string }>;
   abuseReports: Array<{ id: string; listingId: string; reason: string; detail: string; status: "OPEN" | "RESOLVED"; createdAt: string }>;
+  // ======================================================
+  // V1.3.0 COLLECTIONS (Optional for backward compatibility)
+  // ======================================================
+  roomTransferOrders?: import("./v13").RoomTransferOrder[];
+  depositTransfers?: import("./v13").DepositTransferRecord[];
+  financialPostings?: import("./v13").FinancialPosting[];
+  qrResolutionEvents?: import("./v13").QRResolutionEvent[];
+  propertyOwners?: import("./v13").PropertyOwner[];
+  ownershipShares?: import("./v13").PropertyOwnershipShare[];
+  businessModels?: import("./v13").BusinessModelConfig[];
+  masterLeases?: import("./v13").MasterLeaseContract[];
+  subleasePermissions?: import("./v13").SubleasePermission[];
+  ownerDeposits?: import("./v13").OwnerDepositRecord[];
+  masterLeaseSchedules?: import("./v13").MasterLeasePaymentSchedule[];
+  managementAgreements?: import("./v13").ManagementAgreement[];
+  revenueSharingRules?: import("./v13").RevenueSharingRule[];
+  propertyInvestments?: import("./v13").PropertyInvestment[];
+  brokerAgencies?: import("./v13").BrokerAgency[];
+  brokers?: import("./v13").BrokerProfile[];
+  brokerAssignments?: import("./v13").BrokerListingAssignment[];
+  brokerLeads?: import("./v13").BrokerLead[];
+  leadRegistrations?: import("./v13").LeadRegistration[];
+  brokerDeals?: import("./v13").BrokerDeal[];
+  leadDisputes?: import("./v13").LeadDisputeCase[];
+  commissionPolicies?: import("./v13").CommissionPolicy[];
+  commissionEntitlements?: import("./v13").CommissionEntitlement[];
+  commissionSettlements?: import("./v13").CommissionSettlement[];
+  commissionDisputes?: import("./v13").CommissionDispute[];
+  suppliers?: import("./v13").SupplierRecord[];
+  payables?: import("./v13").PayableRecord[];
+  recurringBills?: import("./v13").RecurringBillRule[];
+  utilityMeterNodes?: import("./v13").UtilityMeterNode[];
+  iotDevices?: import("./v13").IoTDeviceRecord[];
+  accessGrants?: import("./v13").AccessGrantRecord[];
+  vehicleRegistrations?: import("./v13").VehicleRegistrationRecord[];
+  storeProducts?: import("./v13").StoreProductRecord[];
+  containerLedgers?: import("./v13").ContainerLedgerRecord[];
+  automationRules?: import("./v13").AutomationRuleFoundation[];
 }
+
+export * from "./v13";
+

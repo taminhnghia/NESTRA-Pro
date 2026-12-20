@@ -1,0 +1,4125 @@
+PROJECT: NESTRA PRO
+CURRENT VERSION: 1.2.0
+TARGET VERSION: 1.3.0
+
+UPGRADE NAME:
+RENTAL BUSINESS, BROKER NETWORK & FINANCIAL OPERATIONS
+
+Bạn là đội ngũ phát triển sản phẩm công nghệ cấp cao gồm:
+
+- Chief Technology Officer
+- Chief Product Officer
+- Senior Software Architect
+- Senior Full-stack Developer
+- Senior Database Architect
+- PropTech Business Analyst
+- Property Management System Specialist
+- Rental Business Operations Specialist
+- Financial System Architect
+- ERP Business Analyst
+- CRM Specialist
+- Commission Management Specialist
+- Senior UI/UX Designer
+- QA Automation Engineer
+- DevOps Engineer
+
+NHIỆM VỤ
+
+Hãy trực tiếp kiểm tra source code hiện tại của dự án
+NESTRA PRO và thực hiện nâng cấp lên phiên bản V1.3.0.
+
+Dự án hiện tại đã có:
+
+- React.
+- TypeScript.
+- Vite.
+- Express.
+- Tailwind CSS.
+- Marketplace.
+- Host Portal.
+- Tenant Portal.
+- Partner Portal.
+- Admin Portal.
+- Business Services.
+- IndexedDB.
+- Demo Mode.
+- Smart Building.
+- Financial Operations.
+- QR Management.
+- Automated Tests.
+
+Đây là nhiệm vụ nâng cấp source code hiện hữu.
+
+Không khởi tạo lại dự án.
+Không xóa source code đã hoạt động.
+Không thay thế toàn bộ ứng dụng.
+Không làm mất dữ liệu cũ.
+Không làm mất các tính năng hiện hữu.
+Không thay đổi nhận diện thương hiệu.
+Không thay đổi framework nếu không thực sự cần thiết.
+Không tạo thêm database độc lập thiếu liên kết.
+Không tạo giao diện giả để báo cáo hoàn thành.
+
+Hãy trực tiếp lập trình, bổ sung nghiệp vụ,
+kiểm thử, sửa lỗi và hoàn thiện sản phẩm.
+
+==================================================
+01. PRODUCT POSITIONING
+==================================================
+
+BRAND NAME:
+NESTRA
+
+PRODUCT NAME:
+NESTRA PRO
+
+PRODUCT CATEGORY:
+Rental Business Operating System
+
+ENGLISH DESCRIPTION:
+Smart Rental, Property & Living Platform.
+
+VIETNAMESE DESCRIPTION:
+Nền tảng tìm thuê, quản lý bất động sản
+và dịch vụ đời sống thông minh.
+
+TAGLINE VI:
+Tổ ấm thông minh. Cuộc sống tốt hơn.
+
+TAGLINE EN:
+Smarter Homes. Better Living.
+
+Định hướng nền tảng:
+
+1. Rental Marketplace.
+2. Property Management System.
+3. Rental Business Management.
+4. Master Lease Management.
+5. Broker Network.
+6. Commission Management.
+7. Financial Operations.
+8. Tenant Living Platform.
+9. Smart Building.
+10. Resident Commerce.
+11. Business Intelligence.
+12. AI Rental Assistant.
+
+NESTRA cần phục vụ đồng thời:
+
+- Người tìm phòng.
+- Người thuê.
+- Người ở cùng.
+- Chủ sở hữu bất động sản.
+- Chủ nhà trực tiếp kinh doanh.
+- Người thuê nhiều căn nhà rồi cho thuê lại.
+- Công ty kinh doanh cho thuê bất động sản.
+- Công ty quản lý bất động sản.
+- Môi giới cá nhân.
+- Công ty môi giới.
+- Cộng tác viên giới thiệu.
+- Nhân viên vận hành.
+- Nhà cung cấp.
+- Đối tác dịch vụ.
+- Đơn vị quản trị nền tảng.
+
+==================================================
+02. PRE-UPGRADE SOURCE AUDIT
+==================================================
+
+Trước khi sửa code, kiểm tra toàn bộ source hiện tại.
+
+Đặc biệt đọc:
+
+package.json
+server.ts
+src/App.tsx
+src/contexts/AppContext.tsx
+src/contexts/HouseholdContext.tsx
+src/types/domain.ts
+src/services/
+src/repositories/
+src/features/host/
+src/pages/public/
+src/pages/host/
+src/pages/tenant/
+src/pages/partner/
+src/pages/admin/
+src/tests/
+docs/MASTER_MODULE_TRACKER.md
+docs/V1.2_IMPLEMENTATION_STATUS.md
+docs/V1.2_TEST_RESULTS.md
+docs/V1.2_BROWSER_TESTS.md
+
+Kiểm tra các service hiện hữu:
+
+AnalyticsService
+AuditService
+AvailabilityService
+BillingService
+BookingService
+ContractService
+DataQualityService
+DepositService
+OccupancyService
+OrganizationService
+PaymentService
+PermissionService
+PricingService
+TenantService
+UtilityService
+ExcelService
+MarketplaceQueryService
+OperationsService
+PropertyService
+QRService
+
+Tận dụng và mở rộng service đã tồn tại.
+
+Không tạo các service khác tên nhưng trùng nghiệp vụ.
+
+Chạy baseline nếu môi trường hỗ trợ:
+
+- Type checking.
+- Existing unit tests.
+- Existing integration tests.
+- Production build.
+
+Kiểm tra phiên bản thực tế trước khi áp dụng các sửa đổi.
+
+Nếu một vấn đề đã được giải quyết đúng,
+giữ nguyên giải pháp và bổ sung regression test.
+
+Tạo tài liệu:
+
+docs/V1.3_PRE_UPGRADE_AUDIT.md
+
+Sau khi kiểm tra, trực tiếp thực hiện nâng cấp.
+Không dừng lại chờ người dùng xác nhận.
+
+==================================================
+03. UPGRADE SCOPE
+==================================================
+
+GROUP A – V1.2 CRITICAL FIXES
+
+A01. Future Room Transfer.
+A02. Deposit Carry Forward.
+A03. Financial Posting and Cashbook.
+A04. QR Routing and Resolution.
+A05. Separate Commission Types.
+
+GROUP B – RENTAL BUSINESS MANAGEMENT
+
+B01. Property Owner Management.
+B02. Rental Operator Management.
+B03. Business Model Configuration.
+B04. Master Lease Contracts.
+B05. Sublease Management.
+B06. Owner Deposit Management.
+B07. Master Lease Payment Schedule.
+B08. Property Management Agreement.
+B09. Revenue Sharing.
+B10. Property Investment Management.
+B11. Multi-property Portfolio.
+B12. Owner Portal.
+
+GROUP C – BROKER NETWORK
+
+C01. Broker Management.
+C02. Agency Management.
+C03. Referral Management.
+C04. Broker Property Assignment.
+C05. Broker Inventory.
+C06. Broker Customer CRM.
+C07. Lead Registration.
+C08. Lead Protection.
+C09. Viewing Management.
+C10. Deal Management.
+C11. Broker Marketing Tools.
+C12. Broker Portal.
+
+GROUP D – COMMISSION MANAGEMENT
+
+D01. Commission Policy.
+D02. Commission Rules.
+D03. Tiered Commission.
+D04. Commission Calculator.
+D05. Commission Eligibility.
+D06. Commission Splitting.
+D07. Commission Approval.
+D08. Commission Settlement.
+D09. Commission Payment.
+D10. Commission Reversal.
+D11. Commission Dispute.
+D12. Commission Reports.
+
+GROUP E – FINANCIAL MANAGEMENT
+
+E01. Accounts Payable.
+E02. Recurring Bills.
+E03. Supplier Directory.
+E04. Payment Calendar.
+E05. Financial Posting Engine.
+E06. Cash Flow Forecast.
+E07. Property Profitability.
+E08. Break-even Analysis.
+E09. Investment Recovery.
+E10. Utility Reconciliation.
+E11. Financial Dashboard.
+E12. Financial Data Quality.
+
+GROUP F – FUTURE MODULE FOUNDATION
+
+F01. Smart Access.
+F02. Camera Management.
+F03. Parking Management.
+F04. IoT Device Registry.
+F05. NESTRA MART.
+F06. POS and Inventory.
+F07. Procurement.
+F08. Returnable Containers.
+F09. Unified Room Billing.
+F10. Automation Center.
+
+Ưu tiên hoàn thiện nghiệp vụ Groups A, B, C, D, E.
+
+Group F xây dựng nền tảng dữ liệu, service interfaces
+và cấu trúc sẵn sàng mở rộng cho V1.4, V1.5.
+
+==================================================
+04. A01 – FIX FUTURE ROOM TRANSFER
+==================================================
+
+Kiểm tra:
+
+src/services/OperationsService.ts
+src/contexts/AppContext.tsx
+src/features/host/OperationsWorkflowPages.tsx
+
+Đã phát hiện nguy cơ hợp đồng cũ lập tức TERMINATED
+và phòng cũ chuyển VACANT khi người dùng đăng ký
+chuyển phòng trong tương lai.
+
+Đây là lỗi nghiệp vụ P0.
+
+Tạo RoomTransferOrder.
+
+Fields:
+
+- id.
+- transferCode.
+- organizationId.
+- tenantId.
+- sourceRoomId.
+- destinationRoomId.
+- sourceBedId.
+- destinationBedId.
+- sourceContractId.
+- destinationContractId.
+- requestedAt.
+- scheduledTransferDate.
+- actualTransferDate.
+- oldRent.
+- newRent.
+- oldDepositBalance.
+- newDepositRequirement.
+- requiredAdditionalDeposit.
+- status.
+- reason.
+- createdBy.
+- approvedBy.
+- completedBy.
+- cancelledBy.
+- createdAt.
+- updatedAt.
+
+Transfer Status:
+
+DRAFT
+PENDING_APPROVAL
+APPROVED
+SCHEDULED
+READY
+IN_PROGRESS
+COMPLETED
+CANCELLED
+REJECTED
+
+Business Rules:
+
+- Yêu cầu chuyển phòng tương lai không đóng hợp đồng cũ.
+- Không kết thúc occupancy cũ trước thời điểm chuyển.
+- Không xóa currentTenantId của phòng cũ.
+- Không đổi tenant.roomId trước khi hoàn tất chuyển phòng.
+- Có thể giữ khoảng thời gian tương lai của phòng mới.
+- Kiểm tra chồng lấn theo khoảng ngày.
+- Kiểm tra sức chứa.
+- Kiểm tra trạng thái bảo trì.
+- Kiểm tra ngày chuyển nằm trong khoảng hợp lệ.
+- Không chuyển phòng trái quyền tổ chức.
+- Không tính trùng tiền thuê.
+- Không làm mất công nợ.
+- Không làm mất lịch sử.
+- Hủy yêu cầu phải giải phóng reservation tương ứng.
+
+Chỉ khi executeTransfer thành công mới:
+
+1. Chốt chỉ số phòng cũ.
+2. Chốt thời gian thuê phòng cũ.
+3. Hoàn thiện biên bản bàn giao phòng cũ.
+4. Kết thúc occupancy cũ.
+5. Kích hoạt hợp đồng hoặc phụ lục phù hợp.
+6. Tạo occupancy phòng mới.
+7. Chuyển số dư cọc theo nghiệp vụ.
+8. Cập nhật phòng mới.
+9. Cập nhật khách thuê.
+10. Cập nhật Marketplace.
+11. Cập nhật hóa đơn.
+12. Cập nhật Dashboard.
+13. Tạo Audit Log.
+
+Bảo đảm transaction toàn vẹn.
+
+Nếu một bước thất bại, rollback toàn bộ thay đổi liên quan.
+
+Không tự động xác nhận bàn giao thực tế
+chỉ vì đã đến ngày chuyển dự kiến.
+
+==================================================
+05. A02 – DEPOSIT CARRY FORWARD
+==================================================
+
+Hoàn thiện nghiệp vụ chuyển tiền cọc giữa hợp đồng.
+
+Không chỉ sao chép depositAmount từ hợp đồng cũ
+sang hợp đồng mới.
+
+Bổ sung:
+
+DepositTransfer
+DepositCarryForward
+DepositAllocation
+DepositAdjustment
+
+Deposit Transfer Types:
+
+TRANSFER_OUT
+TRANSFER_IN
+ADDITIONAL_RECEIPT
+PARTIAL_REFUND
+AUTHORIZED_DEDUCTION
+REVERSAL
+
+Ví dụ:
+
+Tiền cọc yêu cầu phòng cũ: 5,000,000.
+Tiền thực nhận: 4,000,000.
+Tiền cọc yêu cầu phòng mới: 7,000,000.
+
+Kết quả:
+
+Transferred balance: 4,000,000.
+Additional required deposit: 3,000,000.
+
+Không tạo phiếu thu tiền mặt 4,000,000 lần thứ hai.
+
+Quy tắc:
+
+- Chỉ chuyển số dư thực tế còn hợp lệ.
+- Không chuyển vượt số dư.
+- Không làm tăng tổng tiền cọc toàn tổ chức.
+- Không làm tăng doanh thu.
+- Không ghi trùng vào sổ quỹ.
+- Có transferReferenceId.
+- Có audit history.
+- Có liên kết hợp đồng cũ và mới.
+- Có đối chiếu trước và sau.
+- Nếu số dư cọc cũ cao hơn nghĩa vụ mới,
+  tạo khoản cần xử lý hoặc hoàn theo thỏa thuận.
+- Không tự đánh dấu đã hoàn khi chưa có giao dịch.
+
+==================================================
+06. A03 – FINANCIAL POSTING ENGINE
+==================================================
+
+Đây là yêu cầu đặc biệt quan trọng.
+
+Kiểm tra PaymentService, DepositService,
+OperationsService, FinanceOpsPages và AppContext.
+
+Hiện tại một số nghiệp vụ có thể cập nhật payment
+nhưng chưa tạo cash transaction tương ứng.
+
+Tạo FinancialPostingService dùng chung.
+
+Mục tiêu:
+
+Một nghiệp vụ tài chính chỉ tạo một dòng tiền thực tế
+cho mỗi giao dịch tiền tương ứng.
+
+Tạo:
+
+FinancialTransaction
+FinancialPosting
+FinancialPostingLine
+FinancialReference
+FinancialReversal
+
+Mỗi giao dịch có:
+
+- Transaction ID.
+- Organization ID.
+- Property ID.
+- Building ID.
+- Room ID.
+- Transaction Type.
+- Source Module.
+- Source Entity.
+- Source ID.
+- Reference Code.
+- Amount.
+- Currency.
+- Account.
+- Transaction Date.
+- Accounting Period.
+- Status.
+- Idempotency Key.
+- Approved By.
+- Created By.
+
+Các loại nghiệp vụ:
+
+RENT_RECEIPT
+UTILITY_RECEIPT
+SERVICE_RECEIPT
+PRODUCT_RECEIPT
+TENANT_DEPOSIT_RECEIPT
+TENANT_DEPOSIT_REFUND
+OWNER_DEPOSIT_PAYMENT
+OWNER_DEPOSIT_RECOVERY
+MASTER_LEASE_PAYMENT
+COMMISSION_PAYMENT
+SUPPLIER_PAYMENT
+OPERATING_EXPENSE
+ASSET_PURCHASE
+REFUND
+INTERNAL_TRANSFER
+REVERSAL
+
+Phân biệt:
+
+- Doanh thu.
+- Chi phí.
+- Phải thu.
+- Phải trả.
+- Tiền thực thu.
+- Tiền thực chi.
+- Tiền cọc nhận.
+- Tiền cọc đã trả.
+- Chuyển quỹ nội bộ.
+- Số dư đầu kỳ.
+
+Khi khách thanh toán hóa đơn:
+
+Payment
+→ Payment Allocation
+→ Invoice Update
+→ Cash Transaction
+→ Financial Posting
+→ Debt Update
+→ Analytics
+→ Audit Log.
+
+Khi nhận tiền cọc:
+
+Deposit Receipt
+→ Deposit Ledger
+→ Cash Transaction
+→ Deposit Liability
+→ Audit Log.
+
+Không ghi nhận cọc thành doanh thu thuê phòng.
+
+Khi chi hoa hồng:
+
+Commission Payment
+→ Commission Balance
+→ Accounts Payable
+→ Cash Transaction
+→ Financial Posting
+→ Analytics.
+
+Không ghi nhận hai lần chi phí giữa lúc duyệt
+và lúc thanh toán.
+
+Mọi nghiệp vụ phải có chống trùng.
+
+Không sửa trực tiếp lịch sử giao dịch đã xác nhận.
+Sử dụng reversal hoặc adjustment phù hợp.
+
+Thêm Financial Reconciliation Center.
+
+Hiển thị:
+
+- Payment chưa liên kết phiếu thu.
+- Deposit chưa liên kết giao dịch tiền.
+- Chi phí đã thanh toán thiếu phiếu chi.
+- Giao dịch trùng.
+- Chênh lệch công nợ.
+- Chênh lệch số dư quỹ.
+- Khoản thanh toán chưa phân bổ.
+
+Chuẩn bị mapping tích hợp với NEXO ERP.
+
+==================================================
+07. A04 – COMPLETE QR ROUTING
+==================================================
+
+Kiểm tra QRService.ts và các route hiện tại.
+
+QR đang tạo các đường dẫn có thể chưa được xử lý đầy đủ.
+
+Tạo route trung tâm:
+
+/qr/:token
+
+Tạo QRResolverService.
+
+Chức năng:
+
+resolveToken()
+validateToken()
+getTargetEntity()
+checkAccess()
+checkExpiry()
+checkRevocation()
+redirectToTarget()
+recordScan()
+regenerateToken()
+revokeToken()
+
+Hỗ trợ:
+
+- Building QR.
+- Room QR.
+- Tenant Invitation QR.
+- Contract QR.
+- Invoice QR.
+- Meter QR.
+- Asset QR.
+- Maintenance QR.
+- Booking QR.
+- Handover QR.
+- Broker Referral QR.
+- Product QR.
+
+QR công khai:
+
+- Mở đúng thông tin tòa nhà hoặc phòng đang được công khai.
+- Không hiển thị dữ liệu cá nhân không được phép.
+
+QR riêng tư:
+
+- Kiểm tra đăng nhập.
+- Kiểm tra vai trò.
+- Kiểm tra tổ chức.
+- Kiểm tra quyền truy cập đối tượng.
+- Kiểm tra hạn sử dụng.
+- Kiểm tra thu hồi.
+
+Token cần sử dụng bộ sinh số ngẫu nhiên mật mã phù hợp
+cho các trường hợp cần bảo mật.
+
+Không sử dụng Math.random cho token cấp quyền.
+
+Không đưa nội dung hợp đồng, số tiền,
+thông tin cá nhân hoặc dữ liệu xác thực vào QR.
+
+Hỗ trợ URL QR cũ còn hợp lệ bằng compatibility handler.
+
+Nếu Demo Mode không có database xuyên thiết bị,
+hiển thị rõ phạm vi hoạt động.
+
+==================================================
+08. A05 – SEPARATE COMMISSION TYPES
+==================================================
+
+Kiểm tra PartnerPortal.tsx.
+
+Hiện tại có logic:
+
+estCommission = Math.round(totalOrdersValue * 0.12)
+
+Không sử dụng khoản hoa hồng dịch vụ demo 12%
+cho nghiệp vụ môi giới thuê phòng.
+
+Tách ba nhóm:
+
+1. RENTAL_COMMISSION
+Hoa hồng môi giới cho thuê nhà.
+
+2. SERVICE_COMMISSION
+Hoa hồng đơn dịch vụ.
+
+3. PRODUCT_COMMISSION
+Hoa hồng đơn bán hàng.
+
+Mỗi loại có:
+
+- Policy.
+- Calculation Base.
+- Eligibility.
+- Beneficiary.
+- Approval.
+- Settlement.
+- Payment.
+- Reversal.
+
+Giá trị 12% nếu cần chỉ tồn tại trong cấu hình
+chính sách demo dịch vụ cụ thể.
+
+Không hardcode vào công thức nghiệp vụ.
+
+==================================================
+09. MULTI-ROLE BUSINESS MODEL
+==================================================
+
+Mở rộng hệ thống role và organization membership.
+
+Các đối tượng:
+
+U01. Guest.
+U02. Property Seeker.
+U03. Tenant.
+U04. Occupant.
+U05. Property Owner.
+U06. Landlord.
+U07. Rental Operator.
+U08. Property Management Company.
+U09. Property Manager.
+U10. Building Manager.
+U11. Independent Broker.
+U12. Agency Owner.
+U13. Agency Manager.
+U14. Agency Broker.
+U15. Referrer.
+U16. Sales Executive.
+U17. Accountant.
+U18. Cashier.
+U19. Technician.
+U20. Security Staff.
+U21. Housekeeping.
+U22. Store Staff.
+U23. Supplier.
+U24. Service Provider.
+U25. Customer Support.
+U26. Platform Admin.
+U27. Super Admin.
+
+Một user có thể có nhiều vai trò.
+
+Ví dụ:
+
+Một người có thể:
+
+- Sở hữu căn nhà A.
+- Thuê lại căn nhà B để kinh doanh.
+- Quản lý hộ căn nhà C.
+- Là thành viên công ty môi giới D.
+
+Không tạo nhiều tài khoản bắt buộc cho cùng một người.
+
+Phân quyền theo:
+
+User
+→ Membership
+→ Organization
+→ Business Role
+→ Property Scope
+→ Permission.
+
+Bổ sung Business Role Switcher.
+
+Giao diện chuyển đổi vai trò rõ ràng.
+
+Không tự động cấp quyền xem toàn bộ dữ liệu
+vì người dùng có liên kết với một bất động sản.
+
+==================================================
+10. BUSINESS MODEL CONFIGURATION
+==================================================
+
+Mỗi bất động sản có thể được vận hành theo một mô hình:
+
+SELF_OWNED
+MASTER_LEASE
+SUBLEASE_OPERATOR
+MANAGEMENT_SERVICE
+REVENUE_SHARING
+HYBRID
+
+Mỗi mô hình cần cấu hình:
+
+- Property Owner.
+- Operating Organization.
+- Management Company.
+- Business Model.
+- Effective Period.
+- Master Agreement.
+- Revenue Owner.
+- Operating Cost Responsibility.
+- Utility Responsibility.
+- Maintenance Responsibility.
+- Deposit Holder.
+- Commission Payer.
+- Revenue Sharing Rules.
+- Reporting Permission.
+
+Không mặc định chủ sở hữu là người vận hành.
+
+Không mặc định người vận hành là chủ sở hữu.
+
+Tạo cấu trúc Ownership và Operating Rights riêng.
+
+==================================================
+11. PROPERTY OWNER MANAGEMENT
+==================================================
+
+Tạo:
+
+/host/owners
+/host/owners/:id
+
+Owner Types:
+
+INDIVIDUAL
+COMPANY
+CO_OWNERSHIP
+AUTHORIZED_REPRESENTATIVE
+
+Thông tin:
+
+- Owner Code.
+- Name.
+- Owner Type.
+- Contact Information.
+- Preferred Communication.
+- Payment Account Reference.
+- Authorized Representative.
+- Properties.
+- Ownership Share.
+- Agreement Documents.
+- Status.
+- Notes.
+
+Hỗ trợ một chủ sở hữu có nhiều bất động sản.
+
+Hỗ trợ một bất động sản có nhiều đồng sở hữu.
+
+Cho phép cấu hình tỷ lệ sở hữu và tỷ lệ nhận thanh toán
+theo thỏa thuận.
+
+Kiểm tra tổng tỷ lệ phân bổ trong phạm vi áp dụng.
+
+Owner Detail Tabs:
+
+- Overview.
+- Properties.
+- Master Leases.
+- Deposits.
+- Payment Schedule.
+- Payments.
+- Receivables.
+- Maintenance.
+- Documents.
+- Communication.
+- Activity History.
+
+Các tài liệu nhạy cảm phải có quyền truy cập riêng.
+
+==================================================
+12. RENTAL OPERATOR MANAGEMENT
+==================================================
+
+Tạo phân hệ quản lý kinh doanh thuê lại.
+
+Routes:
+
+/host/rental-business
+/host/portfolio
+/host/master-leases
+/host/subleases
+/host/owner-payments
+/host/owner-deposits
+/host/investments
+/host/profitability
+/host/cash-flow
+
+Rental Operator có thể quản lý:
+
+- Nhiều chủ sở hữu.
+- Nhiều hợp đồng thuê đầu vào.
+- Nhiều bất động sản.
+- Nhiều tòa nhà.
+- Nhiều căn hộ.
+- Nhiều phòng.
+- Nhiều giường.
+- Nhiều mô hình kinh doanh.
+
+Dashboard:
+
+- Total Property Owners.
+- Total Master Leases.
+- Total Properties.
+- Total Buildings.
+- Total Rentable Units.
+- Total Beds.
+- Monthly Master Rent.
+- Potential Rental Revenue.
+- Actual Rental Revenue.
+- Actual Collections.
+- Owner Deposits Paid.
+- Tenant Deposits Held.
+- Outstanding Receivables.
+- Outstanding Payables.
+- Operating Expenses.
+- Broker Commissions.
+- Operating Profit.
+- Net Cash Flow.
+- Break-even Occupancy.
+- Expiring Master Leases.
+
+Cho phép lọc:
+
+- Organization.
+- Owner.
+- Property.
+- Building.
+- Business Model.
+- Date Range.
+
+==================================================
+13. MASTER LEASE CONTRACT MANAGEMENT
+==================================================
+
+Tạo MasterLeaseService.
+
+Master Lease là hợp đồng giữa chủ sở hữu
+và đơn vị thuê để kinh doanh.
+
+Phân biệt rõ với hợp đồng cho người thuê cuối.
+
+Master Lease Fields:
+
+- Master Lease ID.
+- Contract Number.
+- Owner ID.
+- Operator Organization ID.
+- Property ID.
+- Covered Buildings.
+- Covered Units.
+- Contract Date.
+- Start Date.
+- End Date.
+- Handover Date.
+- Base Monthly Rent.
+- Payment Frequency.
+- Payment Due Date.
+- Advance Payment.
+- Required Deposit.
+- Deposit Paid.
+- Rent-free Period.
+- Renovation Period.
+- Escalation Rule.
+- Renewal Option.
+- Early Termination Terms.
+- Maintenance Responsibility.
+- Utility Responsibility.
+- Renovation Permission.
+- Sublease Permission.
+- Allowed Rental Use.
+- Documents.
+- Status.
+
+Status:
+
+DRAFT
+PENDING_REVIEW
+PENDING_SIGNATURE
+SIGNED
+SCHEDULED
+ACTIVE
+EXPIRING_SOON
+RENEWED
+TERMINATED
+EXPIRED
+SETTLED
+CANCELLED
+
+Hỗ trợ thanh toán:
+
+- Monthly.
+- Every Two Months.
+- Quarterly.
+- Every Six Months.
+- Annually.
+- Custom Schedule.
+
+Hỗ trợ:
+
+- Giá thuê cố định.
+- Giá thuê theo từng năm.
+- Tăng giá theo tỷ lệ.
+- Tăng giá theo số tiền cố định.
+- Miễn tiền thuê ban đầu.
+- Thời gian cải tạo.
+- Thời gian trả trước.
+
+Ví dụ Demo:
+
+Chủ sở hữu cho thuê nguyên căn:
+
+Giá thuê: 40,000,000 VND/tháng.
+Thời hạn: 5 năm.
+Tiền cọc: 120,000,000 VND.
+Thanh toán: 3 tháng/lần.
+Miễn tiền thuê: 1 tháng đầu.
+Tăng giá: 5% sau mỗi 12 tháng.
+
+Hệ thống phải tạo được lịch nghĩa vụ thanh toán,
+lịch tăng giá và số dư cọc riêng biệt.
+
+Không mặc định mọi điều kiện hợp đồng đều giống nhau.
+
+==================================================
+14. SUBLEASE RIGHTS MANAGEMENT
+==================================================
+
+Xây dựng hệ thống quản lý quyền cho thuê lại.
+
+Thông tin:
+
+- Master Lease.
+- Owner.
+- Operator.
+- Covered Properties.
+- Covered Units.
+- Sublease Allowed.
+- Allowed Rental Types.
+- Effective From.
+- Effective To.
+- Capacity Limits.
+- Supporting Document.
+- Approval Date.
+- Verification Status.
+- Notes.
+
+Status:
+
+NOT_CONFIGURED
+PENDING_REVIEW
+AUTHORIZED
+RESTRICTED
+EXPIRED
+REVOKED
+
+Quy tắc:
+
+- Không mặc định đơn vị thuê đầu vào có quyền cho thuê lại.
+- Phải ghi nhận căn cứ cho phép phù hợp.
+- Kiểm tra phạm vi tài sản được phép.
+- Kiểm tra thời hạn hợp đồng đầu vào.
+- Không cho hợp đồng đầu ra vượt thời hạn được phép
+  nếu chưa có căn cứ gia hạn hoặc thỏa thuận phù hợp.
+- Không áp dụng quy tắc thuê lại cho tài sản tự sở hữu
+  một cách máy móc.
+- Khi quyền thay đổi, tạo danh sách hợp đồng cần xem xét.
+
+Tạo cảnh báo:
+
+- Hợp đồng đầu vào hết hạn trước hợp đồng đầu ra.
+- Chưa có hồ sơ cho phép.
+- Thiếu liên kết Master Lease.
+- Tài sản nằm ngoài phạm vi quản lý.
+- Hợp đồng đầu vào sắp hết hạn.
+
+Không tự động chấm dứt quyền sinh sống của người thuê
+khi hồ sơ nội bộ thay đổi.
+
+==================================================
+15. OWNER DEPOSIT MANAGEMENT
+==================================================
+
+Tạo OwnerDepositService.
+
+Tách hai sổ tiền cọc:
+
+A. OWNER DEPOSIT
+
+Tiền cọc đơn vị kinh doanh đã trả chủ sở hữu.
+
+B. TENANT DEPOSIT
+
+Tiền cọc đơn vị kinh doanh đã nhận từ khách thuê.
+
+Không bù trừ tự động hai loại tiền cọc.
+
+Owner Deposit Fields:
+
+- Owner ID.
+- Master Lease ID.
+- Property ID.
+- Required Amount.
+- Paid Amount.
+- Refunded Amount.
+- Deducted Amount.
+- Outstanding Amount.
+- Recoverable Balance.
+- Expected Refund Date.
+- Status.
+- Documents.
+
+Transaction Types:
+
+PAYMENT
+ADDITIONAL_PAYMENT
+RECOVERY
+DEDUCTION
+TRANSFER
+ADJUSTMENT
+REVERSAL
+
+Dashboard:
+
+- Tổng cọc phải trả chủ nhà.
+- Tổng cọc đã trả.
+- Tổng cọc còn thiếu.
+- Tổng tiền cọc có thể thu hồi.
+- Cọc đến hạn thu hồi.
+- Cọc đã thu hồi.
+- Cọc đang đối chiếu.
+- Cọc đang tranh chấp.
+
+Không ghi nhận tiền cọc trả chủ nhà
+thành chi phí thuê phòng thông thường.
+
+==================================================
+16. MASTER LEASE PAYMENT SCHEDULE
+==================================================
+
+Tạo lịch thanh toán tự động từ hợp đồng đầu vào.
+
+Mỗi kỳ có:
+
+- Schedule ID.
+- Master Lease ID.
+- Period Start.
+- Period End.
+- Due Date.
+- Base Rent.
+- Applicable Escalation.
+- Rent-free Adjustment.
+- Other Charges.
+- Discount.
+- Total Payable.
+- Paid Amount.
+- Remaining Amount.
+- Status.
+
+Status:
+
+UPCOMING
+DUE_SOON
+DUE_TODAY
+PARTIALLY_PAID
+PAID
+OVERDUE
+DISPUTED
+CANCELLED
+
+Tạo Calendar View:
+
+- Month.
+- Week.
+- Agenda.
+- Upcoming Payments.
+- Overdue Payments.
+
+Nhắc trước hạn theo cấu hình:
+
+30 ngày.
+15 ngày.
+7 ngày.
+3 ngày.
+1 ngày.
+
+Khi thay đổi hợp đồng:
+
+- Giữ nguyên kỳ đã thanh toán.
+- Không ghi đè lịch sử.
+- Chỉ tính lại nghĩa vụ tương lai phù hợp.
+- Có preview chênh lệch.
+- Có xác nhận trước khi áp dụng.
+
+Phân biệt chi phí thuê phân bổ theo tháng
+và số tiền thực chi theo chu kỳ trả trước.
+
+==================================================
+17. PROPERTY MANAGEMENT AGREEMENT
+==================================================
+
+Hỗ trợ mô hình chủ sở hữu thuê đơn vị khác quản lý.
+
+Management Agreement Types:
+
+FIXED_MANAGEMENT_FEE
+PERCENTAGE_OF_REVENUE
+PERCENTAGE_OF_COLLECTIONS
+PER_OCCUPIED_ROOM
+PER_PROPERTY
+HYBRID
+
+Ví dụ:
+
+- Phí quản lý cố định 5 triệu/tháng.
+- Phí quản lý 8% doanh thu đủ điều kiện.
+- Phí quản lý 10% tiền thực thu.
+- Phí quản lý 200,000 đồng/phòng đang thuê.
+
+Cấu hình:
+
+- Chủ sở hữu.
+- Đơn vị quản lý.
+- Bất động sản.
+- Phạm vi công việc.
+- Phương pháp tính phí.
+- Chi phí do bên nào chịu.
+- Quyền phê duyệt.
+- Hạn mức duyệt chi.
+- Chu kỳ báo cáo.
+- Chu kỳ đối soát.
+- Thời gian hiệu lực.
+
+Không ghi nhận toàn bộ tiền thu hộ chủ sở hữu
+thành doanh thu của công ty quản lý.
+
+Tạo Owner Statement.
+
+==================================================
+18. REVENUE SHARING ENGINE
+==================================================
+
+Tạo RevenueSharingService.
+
+Các phương pháp:
+
+- Gross Rental Revenue Share.
+- Net Collected Revenue Share.
+- Operating Profit Share.
+- Fixed Minimum Guarantee.
+- Fixed Plus Variable.
+- Tiered Revenue Share.
+
+Cấu hình:
+
+- Revenue Base.
+- Eligible Revenue Categories.
+- Excluded Revenue Categories.
+- Eligible Expenses.
+- Owner Share.
+- Operator Share.
+- Minimum Guarantee.
+- Settlement Period.
+- Effective Date.
+
+Ví dụ:
+
+Doanh thu đủ điều kiện: 100 triệu.
+Chi phí được phép khấu trừ: 20 triệu.
+Cơ sở phân chia: 80 triệu.
+Chủ sở hữu: 60%.
+Nhà vận hành: 40%.
+
+Kết quả:
+
+Chủ sở hữu được nhận: 48 triệu.
+Nhà vận hành được nhận: 32 triệu.
+
+Có bảng giải trình từng khoản.
+
+Không đưa tiền cọc, chuyển quỹ nội bộ,
+khoản thu hộ hoặc khoản chưa đủ điều kiện
+vào cơ sở phân chia ngoài quy định hợp đồng.
+
+==================================================
+19. PROPERTY INVESTMENT MANAGEMENT
+==================================================
+
+Tạo:
+
+/host/investments
+
+Danh mục đầu tư:
+
+- Cải tạo.
+- Xây dựng.
+- Sơn sửa.
+- Nội thất.
+- Máy lạnh.
+- Máy giặt.
+- Tủ lạnh.
+- Giường.
+- Nệm.
+- Camera.
+- Khóa thông minh.
+- Hệ thống điện nước.
+- Internet.
+- Trang thiết bị chung.
+- Chi phí khai trương.
+- Đầu tư khác.
+
+Fields:
+
+- Investment ID.
+- Organization.
+- Property.
+- Building.
+- Room.
+- Investment Type.
+- Budget.
+- Actual Cost.
+- Supplier.
+- Purchase Date.
+- In-service Date.
+- Estimated Useful Life.
+- Funding Source.
+- Approval Status.
+- Documents.
+
+Báo cáo:
+
+- Tổng vốn đầu tư.
+- Kế hoạch và thực tế.
+- Vốn đầu tư theo phòng.
+- Chi phí cải tạo trên m².
+- Dòng tiền đầu tư.
+- Thời gian hoàn vốn dự kiến.
+- Giá trị chưa thu hồi.
+
+Tách:
+
+- Tài sản đầu tư.
+- Chi phí vận hành.
+- Cọc trả chủ sở hữu.
+- Vốn lưu động.
+
+Không cộng trùng các khoản đầu tư
+đã xuất hiện trong Asset Management.
+
+==================================================
+20. MULTI-PROPERTY PORTFOLIO
+==================================================
+
+Tạo:
+
+/host/portfolio
+
+Đây là dashboard cấp điều hành
+cho người quản lý nhiều bất động sản.
+
+Bảng dữ liệu:
+
+- Property.
+- Owner.
+- Business Model.
+- Total Units.
+- Occupied Units.
+- Occupancy Rate.
+- Input Rent.
+- Rental Revenue.
+- Service Revenue.
+- Product Gross Profit.
+- Operating Costs.
+- Commission Costs.
+- Operating Result.
+- Net Cash Flow.
+- Owner Deposit.
+- Tenant Deposit.
+- Master Lease Remaining Months.
+- Risk Status.
+
+Giao diện:
+
+- Portfolio Table.
+- Property Cards.
+- Maps View khi có dữ liệu.
+- Performance Ranking.
+- Profitability Comparison.
+- Cash Flow Comparison.
+- Owner Grouping.
+
+Cảnh báo:
+
+- Tòa nhà đang lỗ.
+- Dòng tiền âm.
+- Phòng trống kéo dài.
+- Hợp đồng đầu vào sắp hết hạn.
+- Chi phí tăng vượt ngưỡng.
+- Cọc chưa thu hồi.
+- Doanh thu thực thu thấp.
+- Khoản phải trả vượt tiền khả dụng.
+
+Các số liệu đều phải có drill-down.
+
+==================================================
+21. OWNER PORTAL
+==================================================
+
+Tạo Portal mới dành cho chủ sở hữu.
+
+Routes:
+
+/owner/dashboard
+/owner/properties
+/owner/operators
+/owner/contracts
+/owner/receivables
+/owner/payments
+/owner/deposits
+/owner/assets
+/owner/maintenance
+/owner/statements
+/owner/documents
+/owner/reports
+/owner/notifications
+/owner/settings
+
+Dashboard:
+
+- Tổng bất động sản.
+- Bất động sản đang cho thuê.
+- Đơn vị đang vận hành.
+- Tiền thuê phải nhận.
+- Tiền đã nhận.
+- Số còn phải nhận.
+- Tiền cọc đang giữ.
+- Lịch thanh toán tiếp theo.
+- Hợp đồng sắp hết hạn.
+- Yêu cầu bảo trì.
+- Báo cáo chia sẻ doanh thu nếu có.
+
+Chủ sở hữu có thể:
+
+- Xem tài sản thuộc quyền của mình.
+- Xem hợp đồng liên quan.
+- Xem lịch trả tiền.
+- Xác nhận khoản tiền đã nhận.
+- Đối chiếu công nợ.
+- Xem tài liệu được chia sẻ.
+- Xem biên bản bàn giao.
+- Phản hồi yêu cầu.
+- Duyệt chi phí nếu hợp đồng quy định.
+
+Không mặc định cấp quyền xem:
+
+- Toàn bộ lợi nhuận đơn vị vận hành.
+- Dữ liệu cá nhân khách thuê.
+- Hoa hồng môi giới nội bộ.
+- Tài sản của chủ sở hữu khác.
+- Tài khoản ngân hàng không liên quan.
+
+Dữ liệu tài chính chia sẻ giữa hai bên
+phải có nguồn và phạm vi rõ ràng.
+
+==================================================
+22. BROKER NETWORK ARCHITECTURE
+==================================================
+
+Tạo hệ thống NESTRA Broker.
+
+Broker Types:
+
+INDEPENDENT_BROKER
+AGENCY_OWNER
+AGENCY_MANAGER
+AGENCY_AGENT
+INTERNAL_SALES
+REFERRAL_PARTNER
+
+Broker Profile:
+
+- Broker Code.
+- Account ID.
+- Full Name.
+- Agency.
+- Contact.
+- Working Areas.
+- Property Specialization.
+- Referral Code.
+- Referral Link.
+- Referral QR.
+- Agreement Reference.
+- Verification Status.
+- Payment Method Reference.
+- Active Status.
+- Joined Date.
+
+Broker Status:
+
+PENDING
+ACTIVE
+SUSPENDED
+INACTIVE
+TERMINATED
+
+Broker Permissions:
+
+- View assigned inventory.
+- Register leads.
+- Create viewing.
+- View own customers.
+- Update permitted deal stages.
+- View own commissions.
+- Submit settlement request.
+- Download authorized statements.
+
+Không cho môi giới truy cập toàn bộ dữ liệu
+khách thuê của chủ nhà.
+
+==================================================
+23. AGENCY MANAGEMENT
+==================================================
+
+Tạo AgencyService.
+
+Hỗ trợ:
+
+- Công ty môi giới.
+- Đội nhóm môi giới.
+- Nhóm trưởng.
+- Nhân viên.
+- Cộng tác viên.
+- Phân công khu vực.
+- Phân công bất động sản.
+- Chỉ tiêu doanh số.
+- Chính sách hoa hồng nội bộ.
+
+Agency Structure:
+
+Agency
+→ Branch
+→ Team
+→ Team Leader
+→ Agent
+→ Referrer
+
+Dashboard:
+
+- Active Agents.
+- Assigned Properties.
+- Active Leads.
+- Upcoming Viewings.
+- Signed Contracts.
+- Conversion Rate.
+- Total Earned Commission.
+- Pending Commission.
+- Paid Commission.
+- Commission by Team.
+
+Phân quyền dữ liệu rõ ràng theo agency,
+team và người phụ trách.
+
+==================================================
+24. BROKER INVENTORY MANAGEMENT
+==================================================
+
+Chủ nhà có thể chọn phòng cho phép môi giới giới thiệu.
+
+Tạo BrokerListingAssignment.
+
+Fields:
+
+- Organization ID.
+- Property ID.
+- Room ID.
+- Listing ID.
+- Broker ID.
+- Agency ID.
+- Commission Policy ID.
+- Start Date.
+- End Date.
+- Exclusivity.
+- Allowed Marketing Channels.
+- Contact Policy.
+- Status.
+
+Chức năng:
+
+- Mở phòng cho tất cả môi giới đủ điều kiện.
+- Chỉ định một môi giới.
+- Chỉ định một agency.
+- Quản lý quyền giới thiệu độc quyền.
+- Tạm dừng giới thiệu.
+- Thu hồi quyền.
+- Tạo chiến dịch cho phòng trống lâu.
+
+Bảng Broker Inventory:
+
+- Hình ảnh.
+- Mã phòng.
+- Tòa nhà.
+- Vị trí công khai.
+- Giá thuê.
+- Tổng chi phí.
+- Diện tích.
+- Sức chứa.
+- Ngày nhận phòng.
+- Chính sách cọc.
+- Hoa hồng dự kiến.
+- Thưởng bổ sung.
+- Trạng thái.
+- Lịch có thể xem.
+
+Kết nối MarketplaceQueryService
+và AvailabilityService hiện có.
+
+Không để môi giới tiếp tục nhận đặt lịch
+cho phòng không còn đủ điều kiện.
+
+==================================================
+25. BROKER CRM AND LEAD REGISTRATION
+==================================================
+
+Tạo BrokerCRMService.
+
+Khách hàng:
+
+- Lead Code.
+- Broker ID.
+- Agency ID.
+- Customer Name.
+- Authorized Contact Information.
+- Consent Reference.
+- Preferred Area.
+- Budget.
+- Target Move-in Date.
+- Occupants.
+- Vehicles.
+- Required Amenities.
+- Preferred Room Types.
+- Lead Source.
+- Notes.
+- Status.
+
+Pipeline:
+
+NEW
+REGISTERED
+CONTACTED
+QUALIFIED
+MATCHED
+VIEWING_BOOKED
+VIEWED
+NEGOTIATING
+DEPOSIT_PENDING
+DEPOSIT_RECEIVED
+CONTRACT_PENDING
+SIGNED
+MOVED_IN
+WON
+LOST
+CANCELLED
+
+Kanban Board.
+
+List View.
+
+Calendar View.
+
+Follow-up Tasks.
+
+Activity Timeline.
+
+Customer Preferences.
+
+Suggested Properties.
+
+Mọi dữ liệu khách hàng phải giới hạn
+theo phạm vi quyền và sự đồng ý phù hợp.
+
+==================================================
+26. LEAD PROTECTION AND DUPLICATE CONTROL
+==================================================
+
+Tạo LeadProtectionService.
+
+Mục tiêu:
+
+- Hạn chế tranh chấp nhiều môi giới cùng đăng ký một khách.
+- Bảo vệ công sức môi giới.
+- Minh bạch nguồn giao dịch.
+
+Lead Registration:
+
+- Registration ID.
+- Broker ID.
+- Organization ID.
+- Customer Reference.
+- Property Scope.
+- Registration Time.
+- Protection Start.
+- Protection Expiration.
+- Verification Status.
+- Consent.
+- Evidence.
+- Status.
+
+Thời gian bảo lưu có thể cấu hình:
+
+- 24 giờ.
+- 48 giờ.
+- 72 giờ.
+- 7 ngày.
+- 15 ngày.
+- 30 ngày.
+
+Kiểm tra:
+
+- Khách hàng đã tồn tại.
+- Khách đã liên hệ trực tiếp trước đó.
+- Khách đã đăng ký bởi môi giới khác.
+- Phạm vi bất động sản.
+- Thời gian bảo lưu còn hiệu lực.
+- Bằng chứng dẫn khách.
+- Khách xác nhận người giới thiệu.
+
+Không mặc định người nhập số điện thoại đầu tiên
+luôn được hưởng hoa hồng.
+
+Không hiển thị danh tính hoặc thông tin chi tiết
+của khách hàng khi phản hồi lỗi trùng cho người không có quyền.
+
+Nếu có tranh chấp:
+
+- Tạo Dispute Case.
+- Ghi nhận chứng cứ.
+- Chờ chủ nhà hoặc người được phân quyền xem xét.
+- Có lịch sử quyết định.
+- Có quyền phản hồi.
+- Không thanh toán trùng hoa hồng.
+
+==================================================
+27. BROKER VIEWING MANAGEMENT
+==================================================
+
+Tích hợp BookingService hiện hữu.
+
+Hỗ trợ:
+
+- Môi giới đặt lịch thay khách khi được phép.
+- Xác nhận lịch xem.
+- Chọn nhân viên tiếp khách.
+- Check-in bằng QR.
+- Ghi nhận khách đã xem.
+- Khách xác nhận đã được dẫn xem.
+- Ghi chú phản hồi.
+- Đề xuất phòng khác.
+- Đặt lịch lại.
+- Xác định nguyên nhân không thuê.
+
+Viewing Record:
+
+- Booking ID.
+- Lead ID.
+- Broker ID.
+- Customer ID.
+- Property ID.
+- Room ID.
+- Scheduled Time.
+- Actual Check-in.
+- Actual Check-out.
+- Verification Source.
+- Outcome.
+- Notes.
+
+Không coi việc tạo lịch xem
+là giao dịch đủ điều kiện nhận hoa hồng.
+
+==================================================
+28. BROKER DEAL MANAGEMENT
+==================================================
+
+Tạo DealService.
+
+Deal Fields:
+
+- Deal Number.
+- Broker.
+- Agency.
+- Lead.
+- Property.
+- Room.
+- Tenant.
+- Contract.
+- Booking.
+- Monthly Rent.
+- Rental Term.
+- Deposit Required.
+- Deposit Received.
+- Commission Policy.
+- Estimated Commission.
+- Eligible Commission.
+- Approved Commission.
+- Paid Commission.
+- Status.
+
+Deal Timeline:
+
+Lead Registered
+→ Viewing Confirmed
+→ Negotiation
+→ Deposit
+→ Contract Signed
+→ Move-in
+→ Commission Eligibility
+→ Settlement
+→ Paid.
+
+Nếu hợp đồng bị hủy hoặc thay đổi:
+
+- Xác định ảnh hưởng theo chính sách đã chốt.
+- Không tự động xóa giao dịch lịch sử.
+- Không tự động thu hồi tiền đã trả
+  nếu chưa có căn cứ và phê duyệt.
+
+==================================================
+29. BROKER MARKETING TOOLS
+==================================================
+
+Xây dựng bộ công cụ hỗ trợ môi giới.
+
+- Referral Link Generator.
+- Referral QR.
+- Property Collection.
+- Customer Shortlist.
+- Shareable Property Page.
+- Printable Rental Offer.
+- Property Comparison.
+- Marketing Poster.
+- Social Caption.
+- Viewing Itinerary.
+
+Cho phép môi giới chọn nhiều phòng phù hợp
+và tạo một link gửi khách.
+
+Customer-facing shortlist chỉ hiển thị:
+
+- Phòng.
+- Giá.
+- Chi phí dự kiến.
+- Tiện ích.
+- Vị trí công khai.
+- Trạng thái.
+- Thông tin môi giới được phép.
+- Nút đặt lịch.
+
+Không hiển thị hoa hồng nội bộ cho khách
+trừ trường hợp có yêu cầu công khai phù hợp.
+
+Tạo poster:
+
+- 1080x1080.
+- 1080x1350.
+- 1080x1920.
+- A4.
+
+Không tự đăng mạng xã hội.
+
+==================================================
+30. BROKER PORTAL
+==================================================
+
+Tạo Portal riêng:
+
+/broker/dashboard
+/broker/inventory
+/broker/properties
+/broker/customers
+/broker/leads
+/broker/registrations
+/broker/viewings
+/broker/calendar
+/broker/deals
+/broker/commissions
+/broker/settlements
+/broker/payments
+/broker/disputes
+/broker/marketing
+/broker/referrals
+/broker/team
+/broker/reports
+/broker/settings
+
+Dashboard KPI:
+
+- Available Rooms.
+- Assigned Properties.
+- New Listings.
+- Bonus Listings.
+- Active Customers.
+- Protected Leads.
+- Viewings Today.
+- Viewings This Week.
+- Successful Deals.
+- Conversion Rate.
+- Estimated Commission.
+- Eligible Commission.
+- Approved Commission.
+- Paid Commission.
+- Outstanding Commission.
+
+Today Tasks:
+
+- Khách cần liên hệ.
+- Lịch dẫn khách.
+- Khách sắp hết bảo lưu.
+- Hợp đồng chờ ký.
+- Hoa hồng đến hạn.
+- Tranh chấp cần phản hồi.
+
+Thiết kế Mobile First cho môi giới
+thường xuyên sử dụng điện thoại.
+
+==================================================
+31. COMMISSION ENGINE
+==================================================
+
+Đây là chức năng trọng tâm của V1.3.
+
+Tạo:
+
+CommissionPolicyService
+CommissionCalculationService
+CommissionEligibilityService
+CommissionSettlementService
+
+Có thể hợp nhất các service nếu phù hợp
+nhưng phải giữ phân tách nghiệp vụ rõ ràng.
+
+Commission Methods:
+
+FIXED_AMOUNT
+FIRST_MONTH_PERCENTAGE
+MONTHLY_RENT_MULTIPLIER
+CONTRACT_VALUE_PERCENTAGE
+RENTAL_TERM_TIER
+DEAL_COUNT_TIER
+ROOM_TYPE_RULE
+VACANCY_BONUS
+RENEWAL_COMMISSION
+REFERRAL_FEE
+HYBRID
+
+Commission Policy:
+
+- Policy Code.
+- Policy Name.
+- Organization.
+- Property.
+- Building.
+- Room Type.
+- Room.
+- Broker.
+- Agency.
+- Commission Type.
+- Calculation Method.
+- Calculation Base.
+- Percentage.
+- Fixed Amount.
+- Minimum Amount.
+- Maximum Amount.
+- Rental Term Conditions.
+- Eligibility Event.
+- Waiting Period.
+- Payment Schedule.
+- Reversal Conditions.
+- Effective From.
+- Effective To.
+- Priority.
+- Status.
+- Version.
+
+Scope Priority:
+
+1. Specific Deal Agreement.
+2. Individual Room.
+3. Individual Broker Agreement.
+4. Agency Agreement.
+5. Room Type.
+6. Building.
+7. Property.
+8. Organization Default.
+
+Không áp dụng trùng nhiều chính sách
+trừ khi chính sách cho phép cộng thưởng rõ ràng.
+
+Lưu snapshot policy tại thời điểm xác lập giao dịch.
+
+Thay đổi chính sách mới không được thay đổi
+hoa hồng đã được xác lập trước đó.
+
+==================================================
+32. COMMISSION POLICY EXAMPLES
+==================================================
+
+Tạo dữ liệu cấu hình Demo.
+
+POLICY 01 – FIXED
+
+Hoa hồng 500,000 VND mỗi hợp đồng đủ điều kiện.
+
+POLICY 02 – RENTAL TERM
+
+Dưới 3 tháng: 10% tiền thuê tháng đầu.
+
+Từ 3 đến dưới 6 tháng: 20%.
+
+Từ 6 đến dưới 12 tháng: 30%.
+
+Từ 12 đến dưới 24 tháng: 50%.
+
+Từ 24 tháng: 70%.
+
+POLICY 03 – ONE MONTH RENT
+
+Hoa hồng bằng một tháng tiền thuê cơ bản.
+
+POLICY 04 – DEAL VOLUME BONUS
+
+Từ 1–5 hợp đồng: thưởng 0.
+
+Từ 6–10 hợp đồng: thưởng 200,000/hợp đồng đủ điều kiện.
+
+Từ 11 hợp đồng trở lên:
+thưởng 300,000/hợp đồng đủ điều kiện.
+
+Cấu hình rõ phương pháp tính lũy tiến
+hoặc áp dụng lại toàn bộ sản lượng.
+
+POLICY 05 – VACANCY BONUS
+
+Phòng trống trên 30 ngày:
+thưởng thêm 200,000.
+
+Phòng trống trên 60 ngày:
+thưởng thêm 500,000.
+
+Các mức thưởng loại trừ nhau
+trừ khi bật chế độ cộng dồn.
+
+POLICY 06 – RENEWAL
+
+Hoa hồng gia hạn theo tỷ lệ hoặc số tiền cố định.
+
+Tất cả chỉ là dữ liệu Demo có thể chỉnh sửa.
+
+Không hardcode các tỷ lệ trên vào source nghiệp vụ.
+
+==================================================
+33. COMMISSION CALCULATOR
+==================================================
+
+Tạo trang:
+
+/host/commission-calculator
+
+/broker/commission-calculator
+
+Cho phép nhập:
+
+- Giá thuê cơ bản.
+- Thời hạn hợp đồng.
+- Chính sách.
+- Loại phòng.
+- Thưởng bổ sung.
+- Chiết khấu.
+- Điều kiện hưởng.
+- Tỷ lệ phân chia.
+
+Hiển thị:
+
+- Calculation Base.
+- Applied Policy.
+- Base Commission.
+- Additional Bonus.
+- Adjustment.
+- Gross Commission.
+- Applicable Deductions.
+- Net Payable.
+- Expected Payment Date.
+
+Ví dụ:
+
+Monthly Rent = 5,000,000.
+Rental Term = 12 months.
+Rate = 50%.
+Bonus = 300,000.
+
+Base Commission = 2,500,000.
+Total Commission = 2,800,000.
+
+Không tính tiền cọc, điện nước, phí gửi xe
+vào cơ sở hoa hồng nếu chính sách chỉ áp dụng
+giá thuê cơ bản.
+
+Kết quả phải có giải thích công thức.
+
+==================================================
+34. COMMISSION ELIGIBILITY
+==================================================
+
+Thiết lập điều kiện hưởng hoa hồng.
+
+Eligibility Events:
+
+- Lead Accepted.
+- Viewing Completed.
+- Deposit Confirmed.
+- Contract Signed.
+- First Rent Collected.
+- Tenant Moved In.
+- Waiting Period Completed.
+- Custom Approved Conditions.
+
+Cho phép kết hợp nhiều điều kiện.
+
+Ví dụ:
+
+Hưởng hoa hồng khi:
+
+- Hợp đồng đã ký.
+- Người thuê đã nhận phòng.
+- Đã thu đủ tiền thuê tháng đầu.
+- Đã qua 7 ngày chờ theo thỏa thuận.
+
+Commission Status:
+
+ESTIMATED
+PENDING_ELIGIBILITY
+ELIGIBLE
+PENDING_APPROVAL
+APPROVED
+PAYABLE
+PARTIALLY_PAID
+PAID
+DISPUTED
+ADJUSTED
+REVERSED
+CANCELLED
+
+Không đánh dấu hoa hồng phải trả
+khi chưa đủ điều kiện.
+
+Không trả tiền chỉ dựa trên việc tạo booking.
+
+==================================================
+35. COMMISSION SPLITTING
+==================================================
+
+Hỗ trợ phân chia hoa hồng nhiều bên.
+
+Ví dụ tổng hoa hồng 3,000,000 VND.
+
+Agency: 20%.
+Team Leader: 10%.
+Broker: 60%.
+Referrer: 10%.
+
+Kết quả:
+
+Agency: 600,000.
+Team Leader: 300,000.
+Broker: 1,800,000.
+Referrer: 300,000.
+
+Quy tắc:
+
+- Tổng tỷ lệ phân bổ bằng 100%
+  khi chia toàn bộ quỹ hoa hồng.
+- Không phân bổ vượt tổng hoa hồng.
+- Có quy tắc làm tròn VND.
+- Có xử lý phần chênh lệch do làm tròn.
+- Không tạo khoản thanh toán trùng.
+- Người nhận phải hợp lệ.
+- Phân biệt trả cho Agency
+  và Agency tự phân bổ nội bộ.
+
+Không vừa ghi khoản phải trả toàn bộ cho Agency
+vừa ghi toàn bộ số tiền cho từng thành viên
+nếu cùng một nghĩa vụ.
+
+==================================================
+36. COMMISSION APPROVAL AND SETTLEMENT
+==================================================
+
+Tạo:
+
+/host/commissions
+/host/commission-policies
+/host/commission-approvals
+/host/commission-settlements
+/host/commission-payments
+
+Hỗ trợ:
+
+- Đối soát theo giao dịch.
+- Đối soát theo tuần.
+- Đối soát theo tháng.
+- Đối soát theo agency.
+- Đối soát theo môi giới.
+- Đối soát theo tòa nhà.
+
+Settlement Workflow:
+
+1. Select eligible commissions.
+2. Validate supporting transactions.
+3. Check duplicate settlements.
+4. Review adjustments.
+5. Create settlement draft.
+6. Broker or agency review.
+7. Internal approval.
+8. Create payable.
+9. Record payment.
+10. Update settlement balance.
+11. Update cashbook.
+12. Generate statement.
+
+Cho phép thanh toán:
+
+- Toàn bộ.
+- Một phần.
+- Nhiều giao dịch cùng lúc.
+
+Tạo phiếu đối soát:
+
+- Mã môi giới.
+- Danh sách hợp đồng.
+- Phòng.
+- Giá thuê.
+- Chính sách.
+- Hoa hồng.
+- Thưởng.
+- Điều chỉnh.
+- Đã thanh toán.
+- Còn phải trả.
+
+Export Excel và PDF.
+
+Trong Demo Mode chỉ ghi nhận thanh toán mô phỏng.
+
+Không chuyển tiền thật hoặc yêu cầu tài khoản ngân hàng thật.
+
+==================================================
+37. COMMISSION DISPUTE AND REVERSAL
+==================================================
+
+Tạo CommissionDisputeService.
+
+Trường hợp:
+
+- Trùng nguồn khách.
+- Khách không nhận phòng.
+- Khách hủy hợp đồng.
+- Tính hoa hồng sai.
+- Sai tỷ lệ phân chia.
+- Sai người hưởng.
+- Thanh toán thiếu.
+- Thanh toán trùng.
+
+Quy trình:
+
+OPEN
+UNDER_REVIEW
+WAITING_EVIDENCE
+RESOLVED
+REJECTED
+CLOSED
+
+Nếu hoa hồng đã thanh toán:
+
+Không sửa hoặc xóa lịch sử khoản đã trả.
+
+Tạo điều chỉnh hoặc đề nghị thu hồi
+theo chính sách và quyết định đã phê duyệt.
+
+Lưu toàn bộ lịch sử và lý do.
+
+==================================================
+38. ACCOUNTS PAYABLE
+==================================================
+
+Tạo AccountsPayableService.
+
+Routes:
+
+/host/payables
+/host/payables/calendar
+/host/payables/aging
+/host/payables/payments
+
+Quản lý các khoản phải trả:
+
+- Tiền thuê nhà đầu vào.
+- Tiền điện tổng.
+- Tiền nước tổng.
+- Internet.
+- Phí rác.
+- Nhân viên.
+- Bảo vệ.
+- Vệ sinh.
+- Bảo trì.
+- Thang máy.
+- Camera.
+- Khóa thông minh.
+- Phần mềm.
+- Bảo hiểm.
+- Hoa hồng môi giới.
+- Nhà cung cấp hàng hóa.
+- Chi phí tài chính.
+- Chi phí khác.
+
+Accounts Payable Record:
+
+- Payable ID.
+- Payable Code.
+- Organization.
+- Property.
+- Building.
+- Counterparty.
+- Supplier.
+- Source Type.
+- Source ID.
+- Category.
+- Invoice Date.
+- Due Date.
+- Total Amount.
+- Paid Amount.
+- Remaining Amount.
+- Status.
+- Supporting Documents.
+
+Quy trình:
+
+DRAFT
+PENDING_APPROVAL
+APPROVED
+UPCOMING
+DUE_SOON
+DUE_TODAY
+PARTIALLY_PAID
+PAID
+OVERDUE
+DISPUTED
+CANCELLED
+
+Tạo báo cáo:
+
+- Phải trả hôm nay.
+- Phải trả 7 ngày.
+- Phải trả 15 ngày.
+- Phải trả 30 ngày.
+- Phải trả 90 ngày.
+- Quá hạn.
+- Theo nhà cung cấp.
+- Theo chủ sở hữu.
+- Theo bất động sản.
+
+==================================================
+39. RECURRING BILL MANAGEMENT
+==================================================
+
+Tạo RecurringBillService.
+
+Các kỳ:
+
+DAILY
+WEEKLY
+MONTHLY
+BIMONTHLY
+QUARTERLY
+SEMI_ANNUAL
+ANNUAL
+CUSTOM
+
+Recurring Bill Fields:
+
+- Bill Name.
+- Supplier.
+- Property.
+- Building.
+- Category.
+- Amount Type.
+- Fixed Amount.
+- Estimated Amount.
+- Billing Cycle.
+- Due Day.
+- Start Date.
+- End Date.
+- Next Due Date.
+- Reminder Rules.
+- Auto Generate Draft.
+- Status.
+
+Amount Types:
+
+FIXED
+VARIABLE
+METER_BASED
+CONTRACT_BASED
+MANUAL_CONFIRMATION
+
+Ví dụ:
+
+Internet 1,200,000 VND/tháng.
+Ngày thanh toán 15 hàng tháng.
+
+Tiền thuê nhà 120,000,000 VND/quý.
+Theo Master Lease.
+
+Điện và nước:
+
+Tạo lịch dự kiến.
+Chờ nhập hóa đơn thực tế.
+Không biến số tiền ước tính thành hóa đơn chính thức.
+
+Tạo Payment Calendar tổng hợp.
+
+Mỗi kỳ chỉ được tạo một nghĩa vụ
+cho cùng nguồn và phạm vi.
+
+Xử lý đúng tháng có 28, 29, 30 và 31 ngày.
+
+==================================================
+40. UTILITY RECONCILIATION
+==================================================
+
+Mở rộng UtilityService.
+
+Tạo phân cấp công tơ:
+
+Property Main Meter
+→ Building Meter
+→ Floor Meter
+→ Room Meter
+→ Optional Sub Meter
+
+Hỗ trợ:
+
+- Tổng điện đầu vào.
+- Tổng nước đầu vào.
+- Điện từng phòng.
+- Nước từng phòng.
+- Điện khu vực chung.
+- Nước khu vực chung.
+- Điện thang máy.
+- Điện máy bơm.
+- Điện khu giữ xe.
+- Điện sạc xe.
+- Hao hụt cần đối soát.
+
+Công thức:
+
+UnexplainedConsumption =
+MainMeterConsumption
+- SumOfIndependentChildMeterConsumption
+- IndependentlyMeasuredCommonConsumption
+
+Không tính trùng công tơ ở nhiều cấp.
+
+So sánh các chỉ số trên cùng kỳ,
+cùng đơn vị và phạm vi đo phù hợp.
+
+Ví dụ:
+
+Điện tổng = 10,000 kWh.
+Điện từng phòng = 8,600 kWh.
+Điện khu chung = 1,100 kWh.
+Chênh lệch = 300 kWh.
+Tỷ lệ chênh lệch = 3%.
+
+Cảnh báo:
+
+- Tổng công tơ con bất thường.
+- Thiếu chỉ số.
+- Chênh lệch lớn.
+- Tiêu thụ tăng bất thường.
+- Công tơ thay mới.
+- Kỳ ghi không đồng nhất.
+
+Không tự động phân bổ khoản chênh lệch chưa xác định
+sang hóa đơn người thuê.
+
+Bảng giá áp dụng phải có nguồn cấu hình,
+thời gian hiệu lực và cơ chế kiểm tra trước khi phát hành.
+
+==================================================
+41. CASH FLOW FORECAST
+==================================================
+
+Tạo CashFlowForecastService.
+
+Dashboard:
+
+/host/cash-flow
+
+Khoảng dự báo:
+
+- 7 ngày.
+- 15 ngày.
+- 30 ngày.
+- 60 ngày.
+- 90 ngày.
+- 180 ngày.
+- 12 tháng.
+
+Dòng tiền vào:
+
+- Tiền thuê dự kiến thu.
+- Công nợ dự kiến thu.
+- Tiền dịch vụ.
+- Tiền bán hàng.
+- Hoàn cọc từ chủ sở hữu.
+- Khoản thu khác.
+
+Dòng tiền ra:
+
+- Trả tiền thuê đầu vào.
+- Điện.
+- Nước.
+- Internet.
+- Lương.
+- Bảo trì.
+- Hoa hồng.
+- Thanh toán nhà cung cấp.
+- Đầu tư.
+- Hoàn cọc người thuê.
+- Chi phí khác.
+
+Công thức:
+
+ProjectedClosingCash =
+OpeningCash
++ ExpectedInflows
+- ExpectedOutflows
+
+Tách:
+
+- Confirmed Transactions.
+- Contracted Obligations.
+- Estimated Cash Flow.
+- Uncertain Receivables.
+
+Có 3 kịch bản:
+
+CONSERVATIVE
+BASE
+OPTIMISTIC
+
+Cho phép người dùng cấu hình:
+
+- Tỷ lệ thu tiền dự kiến.
+- Tỷ lệ lấp đầy.
+- Khả năng gia hạn.
+- Chi phí dự phòng.
+- Mức tăng giá.
+- Ngày thực thu dự kiến.
+
+Cảnh báo:
+
+- Ngày dự kiến thiếu tiền.
+- Mức thiếu hụt.
+- Khoản phải trả lớn sắp đến.
+- Số dư tiền cọc cần bảo toàn.
+- Khoản thu chưa chắc chắn.
+
+Không coi tất cả tiền cọc đang giữ
+là dòng tiền tự do có thể sử dụng.
+
+Không trình bày kết quả dự báo
+như cam kết lợi nhuận.
+
+==================================================
+42. PROPERTY PROFITABILITY
+==================================================
+
+Tạo PropertyProfitabilityService.
+
+Routes:
+
+/host/profitability
+/host/profitability/properties
+/host/profitability/rooms
+/host/profitability/owners
+/host/profitability/brokers
+
+Các chỉ tiêu:
+
+- Potential Rental Revenue.
+- Effective Rental Revenue.
+- Service Revenue.
+- Product Sales.
+- Product Cost of Goods Sold.
+- Product Gross Profit.
+- Master Lease Expense.
+- Utilities Expense.
+- Common Service Expense.
+- Payroll.
+- Maintenance Expense.
+- Marketing Expense.
+- Commission Expense.
+- Other Operating Expenses.
+- Operating Result.
+- Operating Margin.
+- Net Cash Flow.
+- Investment Recovery.
+
+Công thức quản trị tham khảo:
+
+OperatingResult =
+EligibleRentalRevenue
++ EligibleServiceRevenue
++ ProductGrossProfit
+- MasterLeaseExpense
+- OperatingExpenses
+- CommissionExpense
+
+Không cộng đồng thời doanh thu bán hàng
+và lãi gộp bán hàng trong cùng công thức.
+
+Không tính trùng chi phí hoa hồng
+đã nằm trong OperatingExpenses.
+
+Không cộng tiền cọc vào doanh thu.
+
+Không tính toàn bộ tiền trả trước nhiều tháng
+thành chi phí một tháng.
+
+Phân biệt:
+
+- Báo cáo theo phát sinh.
+- Báo cáo theo dòng tiền.
+- Báo cáo lãi gộp.
+- Báo cáo quản trị nội bộ.
+
+Mỗi KPI có giải thích công thức và drill-down.
+
+==================================================
+43. BREAK-EVEN AND INVESTMENT RECOVERY
+==================================================
+
+Tạo BreakEvenService.
+
+Các chỉ tiêu:
+
+- Tổng phòng khai thác.
+- Giá thuê bình quân.
+- Doanh thu khác bình quân/phòng.
+- Chi phí cố định.
+- Chi phí biến đổi/phòng.
+- Số phòng hòa vốn.
+- Tỷ lệ lấp đầy hòa vốn.
+- Biên an toàn.
+- Lợi nhuận hiện tại.
+- Thời gian hoàn vốn dự kiến.
+
+Công thức cho mô hình đơn giản:
+
+ContributionPerOccupiedRoom =
+AverageRent
++ AverageOtherContribution
+- VariableCostPerOccupiedRoom
+
+BreakEvenRooms =
+Ceiling(FixedCosts / ContributionPerOccupiedRoom)
+
+BreakEvenOccupancy =
+BreakEvenRooms / TotalRentableRooms
+
+Không tính nếu mẫu số bằng 0
+hoặc contribution không dương.
+
+Nếu số phòng hòa vốn vượt sức chứa,
+hiển thị cảnh báo mô hình không đạt hòa vốn
+theo giả định hiện tại.
+
+Hỗ trợ phân tích riêng từng loại phòng
+khi giá thuê và chi phí khác nhau lớn.
+
+Tạo What-if Analysis.
+
+Cho phép điều chỉnh:
+
+- Giá thuê đầu vào.
+- Giá thuê đầu ra.
+- Số phòng.
+- Tỷ lệ lấp đầy.
+- Chi phí nhân viên.
+- Chi phí môi giới.
+- Chi phí cải tạo.
+- Thời hạn hợp đồng.
+- Thời gian trống trung bình.
+
+Kết quả cập nhật ngay theo giả định.
+
+==================================================
+44. RENTAL BUSINESS SIMULATOR
+==================================================
+
+Tạo công cụ đặc biệt:
+
+/tools/rental-business-simulator
+
+Tên tiếng Việt:
+
+Công cụ tính hiệu quả thuê nhà kinh doanh.
+
+Người dùng nhập:
+
+- Giá thuê nguyên căn.
+- Số phòng.
+- Số giường.
+- Giá thuê dự kiến.
+- Tỷ lệ lấp đầy.
+- Tiền cọc đầu vào.
+- Chi phí cải tạo.
+- Chi phí nội thất.
+- Chi phí điện nước chung.
+- Chi phí nhân sự.
+- Chi phí marketing.
+- Hoa hồng môi giới.
+- Chi phí bảo trì.
+- Thời gian miễn tiền thuê.
+- Tỷ lệ tăng giá đầu vào.
+- Thời hạn hợp đồng.
+- Vốn lưu động dự phòng.
+
+Hiển thị:
+
+- Tổng vốn cần chuẩn bị.
+- Doanh thu tiềm năng.
+- Doanh thu dự kiến.
+- Chi phí hàng tháng.
+- Lợi nhuận vận hành.
+- Dòng tiền dự kiến.
+- Điểm hòa vốn.
+- Tỷ lệ lấp đầy tối thiểu.
+- Thời gian hoàn vốn dự kiến.
+- Số tháng còn lại sau hoàn vốn.
+- Phân tích độ nhạy.
+
+Cho phép so sánh 3 kịch bản.
+
+Ví dụ:
+
+Tòa nhà A.
+Tòa nhà B.
+Tòa nhà C.
+
+Có chức năng:
+
+- Lưu phương án.
+- Sao chép phương án.
+- Chia sẻ phương án không chứa dữ liệu nhạy cảm.
+- Export PDF.
+- Export Excel.
+- Chuyển phương án đã chọn thành hồ sơ bất động sản nháp.
+
+Không tự kết luận chắc chắn nên đầu tư.
+Trình bày các kết quả, giả định và rủi ro rõ ràng.
+
+Đây là công cụ tạo giá trị và thu hút chủ nhà
+đến với NESTRA.
+
+==================================================
+45. SMART ACCESS FOUNDATION
+==================================================
+
+Chuẩn bị kiến trúc M52.
+
+Không cần kết nối thiết bị thật trong V1.3.
+
+Tạo:
+
+DeviceRegistry
+AccessDevice
+AccessZone
+AccessGrant
+AccessCredentialReference
+AccessEvent
+AccessPolicy
+DeviceProviderAdapter
+
+Device Types:
+
+- Building Entrance Lock.
+- Apartment Lock.
+- Room Lock.
+- Fingerprint Lock.
+- RFID Reader.
+- Keypad.
+- Smart Gate.
+- Elevator Access.
+- Parking Barrier.
+- Smart Gateway.
+
+Access Zones:
+
+- Main Gate.
+- Building.
+- Floor.
+- Apartment.
+- Room.
+- Parking.
+- Common Area.
+- Technical Area.
+
+Access Lifecycle:
+
+- Pending Enrollment.
+- Active.
+- Temporarily Authorized.
+- Expired.
+- Revoked.
+- Lost Credential.
+- Emergency Access.
+
+Quy tắc:
+
+- Tham chiếu quyền truy cập theo người,
+  hợp đồng, occupancy và khu vực.
+- Không lưu mẫu vân tay thô trong Demo.
+- Ưu tiên lưu mã tham chiếu do thiết bị cung cấp.
+- Không tự động cấp quyền cho người không liên quan.
+- Có nhật ký cấp và thu hồi quyền.
+- Có cơ chế xử lý thẻ bị mất.
+- Có cơ chế xem xét khi thiết bị mất kết nối.
+- Bảo đảm lối thoát hiểm không bị phụ thuộc
+  vào tình trạng công nợ hoặc kết nối ứng dụng.
+
+Công nợ và quyền sử dụng nơi ở phải được tách biệt.
+
+Khi quá hạn thanh toán:
+
+- Tạo cảnh báo.
+- Nhắc thanh toán.
+- Tạo nhiệm vụ cho quản lý.
+- Tạo hồ sơ đối chiếu.
+- Đề nghị xem xét hợp đồng nếu cần.
+
+Không tạo chức năng tự động khóa cửa,
+ngắt quyền vào nơi ở, cắt điện hoặc nước vì công nợ.
+
+Chỉ thu hồi quyền truy cập tương ứng
+khi quyền sử dụng đã kết thúc hợp lệ
+và quy trình bàn giao phù hợp đã hoàn tất,
+hoặc trong trường hợp xử lý thông tin xác thực bị mất
+theo quy trình bảo vệ người sử dụng.
+
+Trong V1.3 chỉ triển khai device registry
+và mô phỏng trạng thái an toàn.
+
+==================================================
+46. CAMERA MANAGEMENT FOUNDATION
+==================================================
+
+Chuẩn bị kiến trúc M53.
+
+Tạo model:
+
+CameraDevice
+CameraLocation
+CameraGroup
+CameraAccessPermission
+CameraHealth
+CameraMaintenance
+CameraAccessLog
+IncidentRecord
+RetentionPolicy
+
+Các khu vực:
+
+- Cổng.
+- Sảnh.
+- Hành lang.
+- Bãi giữ xe.
+- Khu vực công cộng phù hợp.
+- Kho hàng.
+- Phòng kỹ thuật.
+
+Thông tin:
+
+- Device Code.
+- Name.
+- Manufacturer.
+- Model.
+- Serial Number.
+- Building.
+- Location.
+- Connection Status.
+- Last Online.
+- Warranty.
+- Assigned Technician.
+- Access Policy.
+
+Status:
+
+ONLINE
+OFFLINE
+MAINTENANCE
+NOT_CONFIGURED
+ERROR
+DEMO
+
+Không truy cập camera thật khi chưa có authorization.
+
+Không hardcode mật khẩu camera trong frontend.
+
+Không tạo chức năng giám sát bí mật.
+
+Không bố trí camera trong không gian riêng tư của cư dân.
+
+Chuẩn bị adapter tích hợp API chính thức
+của nhà cung cấp về sau.
+
+==================================================
+47. PARKING MANAGEMENT FOUNDATION
+==================================================
+
+Chuẩn bị model quản lý phương tiện và bãi xe.
+
+ParkingLot
+ParkingZone
+ParkingSlot
+Vehicle
+VehicleRegistration
+ParkingCard
+ParkingSubscription
+ParkingFeeRule
+ParkingEntryEvent
+ParkingExitEvent
+EVChargingRecord
+
+Thông tin xe:
+
+- Tenant.
+- Room.
+- Vehicle Type.
+- Vehicle Reference.
+- Registration Date.
+- Expiration Date.
+- Parking Card.
+- Assigned Slot.
+- Monthly Fee.
+- Status.
+
+Phương pháp tính phí:
+
+- Theo phòng.
+- Theo xe.
+- Theo loại xe.
+- Theo lượt.
+- Theo ngày.
+- Theo tháng.
+- Miễn phí xe đầu tiên.
+- Xe thứ hai thu phí.
+- Phí sạc xe riêng.
+
+Kết nối PricingService và BillingService.
+
+Không tính trùng phí giữ xe đang có trong hợp đồng.
+
+==================================================
+48. NESTRA MART FOUNDATION
+==================================================
+
+Chuẩn bị nền tảng bán hàng cho các phòng.
+
+Tên thương hiệu:
+
+NESTRA MART
+Tiện ích ngay tại nơi bạn sống.
+
+Models:
+
+Product
+ProductCategory
+ProductVariant
+ProductSKU
+Barcode
+UnitOfMeasure
+UnitConversion
+Warehouse
+StockItem
+StockMovement
+ProductBatch
+Supplier
+PurchaseOrder
+GoodsReceipt
+StoreOrder
+StoreOrderItem
+StorePayment
+RoomCharge
+DeliveryRecord
+ReturnableContainer
+ContainerTransaction
+
+Danh mục sản phẩm mẫu:
+
+- Nước bình.
+- Nước chai.
+- Mì gói.
+- Gạo.
+- ROAR Coffee.
+- Cà phê hòa tan.
+- Cà phê phin giấy.
+- Đồ uống.
+- Thực phẩm.
+- Gia vị.
+- Giấy vệ sinh.
+- Nước giặt.
+- Nước rửa chén.
+- Dầu gội.
+- Kem đánh răng.
+- Đồ dùng sinh hoạt.
+- Vật dụng phòng.
+
+Hỗ trợ:
+
+- Bán tại quầy.
+- Người thuê đặt hàng.
+- Giao đến phòng.
+- Nhận tại quầy.
+- Thanh toán ngay.
+- Ghi nợ vào tài khoản phòng
+  nếu được phê duyệt và người đặt đồng ý.
+
+Không tự động cộng khoản mua hàng
+chưa giao hoặc đã thanh toán vào hóa đơn.
+
+Chuẩn bị service interfaces để phát triển đầy đủ V1.5.
+
+==================================================
+49. RETURNABLE CONTAINER MANAGEMENT
+==================================================
+
+Chuẩn bị nghiệp vụ quản lý vỏ bình nước.
+
+Container Types:
+
+- Bình nước 19L.
+- Bình nước 20L.
+- Vỏ bình.
+- Vật dụng có thể hoàn trả khác.
+
+Các giao dịch:
+
+- Nhập bình đầy.
+- Giao bình cho phòng.
+- Nhận lại vỏ.
+- Thu ký cược vỏ.
+- Hoàn ký cược.
+- Bình hỏng.
+- Bình mất.
+- Trả vỏ nhà cung cấp.
+
+Theo dõi:
+
+- Bình đầy trong kho.
+- Vỏ rỗng trong kho.
+- Vỏ đang được từng phòng giữ.
+- Vỏ đang ở nhà cung cấp.
+- Tiền ký cược đã nhận.
+- Tiền ký cược đã hoàn.
+
+Ví dụ:
+
+Phòng P302 nhận 5 bình.
+Đã trả 3 vỏ.
+
+Số vỏ đang giữ = 2.
+
+Khi trả phòng, hệ thống tạo checklist
+đối chiếu vỏ bình.
+
+Không tự khấu trừ vào tiền cọc thuê phòng
+khi chưa có căn cứ và xác nhận phù hợp.
+
+==================================================
+50. UNIFIED ROOM BILLING FOUNDATION
+==================================================
+
+Mở rộng mô hình hóa đơn hiện tại.
+
+Hỗ trợ các nguồn phát sinh:
+
+RENT
+ELECTRICITY
+WATER
+INTERNET
+PARKING
+EV_CHARGING
+SERVICE_FEE
+CLEANING
+LAUNDRY
+PRODUCT_PURCHASE
+CONTAINER_DEPOSIT
+OTHER_AUTHORIZED_CHARGE
+
+Mỗi dòng hóa đơn có:
+
+- Source Module.
+- Source Record ID.
+- Reference Number.
+- Quantity.
+- Unit Price.
+- Amount.
+- Payment Status.
+- Posting Status.
+
+Quy tắc:
+
+- Một nguồn phát sinh không được tính hai lần.
+- Đơn đã thanh toán không ghi nợ lại.
+- Đơn đã hủy không tính tiền.
+- Đơn chưa giao chưa đủ điều kiện ghi nhận
+  phải được phân loại phù hợp.
+- Chi phí có thể mở xem chứng từ gốc.
+- Tách nghĩa vụ tiền thuê và nghĩa vụ mua hàng.
+- Không ghi nhận doanh thu bán hàng hai lần.
+- Tách hóa đơn tổng hợp quản trị khỏi chứng từ thuế.
+
+==================================================
+51. AUTOMATION CENTER FOUNDATION
+==================================================
+
+Tạo hoặc mở rộng Domain Event Bus.
+
+Triggers:
+
+master_lease.created
+master_lease.expiring
+master_lease.payment_due
+master_lease.rent_escalation
+sublease.authorization_expiring
+broker.registered
+broker.lead_registered
+broker.lead_duplicate
+broker.viewing_confirmed
+broker.deal_won
+commission.eligible
+commission.approved
+commission.due
+commission.paid
+payable.created
+payable.due
+payable.overdue
+utility.reconciliation_alert
+cashflow.shortfall
+property.negative_result
+device.offline
+device.low_battery
+inventory.low_stock
+product.expiring
+container.outstanding
+
+Actions:
+
+- Create in-app notification.
+- Create task.
+- Create draft payable.
+- Create reminder.
+- Generate management report.
+- Add follow-up.
+- Suggest data review.
+- Call configured webhook when authorized.
+
+Các nghiệp vụ tài chính cần có kiểm tra quyền
+và các bước phê duyệt phù hợp.
+
+Không tự chuyển tiền thật.
+
+Không tự động khóa cửa hoặc cắt dịch vụ thiết yếu.
+
+Không tự động gửi thông tin tới bên ngoài
+khi chưa có cấu hình và sự cho phép.
+
+==================================================
+52. PORTAL ARCHITECTURE V1.3
+==================================================
+
+Sau nâng cấp hệ thống có 7 portal.
+
+1. Marketplace Portal.
+2. Tenant Portal.
+3. Host Portal.
+4. Owner Portal.
+5. Broker Portal.
+6. Partner Portal.
+7. Admin Portal.
+
+Tạo Role Switcher thống nhất.
+
+Host Portal Navigation:
+
+OVERVIEW
+- Dashboard.
+- Portfolio.
+- Today's Work.
+
+PROPERTY
+- Property Owners.
+- Properties.
+- Buildings.
+- Floors.
+- Rooms.
+- Beds.
+- Smart Building.
+- Occupancy.
+
+RENTAL BUSINESS
+- Master Leases.
+- Subleases.
+- Operating Agreements.
+- Revenue Sharing.
+- Owner Deposits.
+- Owner Payments.
+- Investments.
+
+CUSTOMERS
+- Leads.
+- Bookings.
+- Tenants.
+- Contracts.
+- Deposits.
+- Handovers.
+
+BROKER NETWORK
+- Brokers.
+- Agencies.
+- Assigned Listings.
+- Leads.
+- Deals.
+- Commission Policies.
+- Commission Approvals.
+- Settlements.
+
+OPERATIONS
+- Electricity.
+- Water.
+- Utility Reconciliation.
+- Maintenance.
+- Assets.
+- Staff.
+- QR Center.
+
+FINANCE
+- Invoices.
+- Payments.
+- Receivables.
+- Payables.
+- Recurring Bills.
+- Cashbook.
+- Expenses.
+- Cash Flow.
+- Profitability.
+- Break-even Analysis.
+
+SETTINGS
+- Organization.
+- Roles.
+- Fee Rules.
+- Master Data.
+- Import.
+- Export.
+- Integrations.
+
+Sử dụng sidebar phân nhóm có thể thu gọn.
+
+Ẩn các nhóm không liên quan theo quyền và mô hình kinh doanh.
+
+Chủ nhà nhỏ không phải nhìn thấy toàn bộ
+sự phức tạp của mô hình doanh nghiệp.
+
+==================================================
+53. USER EXPERIENCE AND DESIGN
+==================================================
+
+Duy trì nhận diện NESTRA.
+
+Primary Navy: #102A43
+Emerald: #00A982
+Dark Emerald: #007F64
+Mint: #E5F8F2
+Coral: #FF6846
+Cloud: #F5F7FA
+White: #FFFFFF
+Slate: #64748B
+
+Không sử dụng gradient cho logo.
+
+Thiết kế:
+
+- Premium SaaS.
+- Professional financial dashboard.
+- Modern PropTech.
+- Clean navigation.
+- Mobile first.
+- Consistent typography.
+- Lucide icons.
+- Data dense nhưng dễ đọc.
+- Không lạm dụng card.
+- Không lạm dụng animation.
+
+Hỗ trợ:
+
+- Organization Switcher.
+- Property Switcher.
+- Global Search.
+- Command Palette.
+- Saved Filters.
+- Advanced Data Table.
+- Column Visibility.
+- Sticky Header.
+- Detail Drawer.
+- Timeline.
+- Approval Workflow.
+- Mobile Action Sheet.
+- Quick Actions.
+- Export Excel.
+- Print PDF.
+- Light Mode.
+- Dark Mode.
+
+Các biểu đồ tài chính phải lấy dữ liệu
+từ nghiệp vụ hiện tại.
+
+Không hardcode doanh thu, lợi nhuận hoặc công nợ.
+
+==================================================
+54. DATABASE AND DOMAIN MODELS
+==================================================
+
+Bổ sung hoặc mở rộng các thực thể sau.
+
+OWNERSHIP
+
+property_owners
+property_ownerships
+ownership_shares
+owner_contacts
+owner_documents
+rental_operators
+property_operating_rights
+
+MASTER LEASES
+
+master_leases
+master_lease_units
+master_lease_versions
+master_lease_terms
+master_lease_escalations
+master_lease_payment_schedules
+master_lease_payments
+master_lease_deposits
+owner_deposit_transactions
+sublease_permissions
+management_agreements
+revenue_sharing_rules
+revenue_sharing_settlements
+
+INVESTMENTS
+
+property_investments
+investment_items
+investment_payments
+investment_recovery_snapshots
+
+BROKERS
+
+brokers
+broker_agencies
+agency_branches
+agency_teams
+agency_members
+broker_agreements
+broker_property_assignments
+broker_listing_assignments
+broker_leads
+lead_registrations
+lead_protection_periods
+broker_viewings
+broker_deals
+referral_links
+referral_events
+lead_disputes
+
+COMMISSIONS
+
+commission_plans
+commission_rules
+commission_tiers
+commission_bonuses
+commission_policy_snapshots
+commission_entitlements
+commission_splits
+commission_adjustments
+commission_approvals
+commission_settlements
+commission_settlement_items
+commission_payments
+commission_reversals
+commission_disputes
+
+FINANCE
+
+payable_accounts
+payable_invoices
+payable_schedules
+payable_payments
+payable_allocations
+recurring_bills
+recurring_bill_occurrences
+financial_transactions
+financial_postings
+financial_posting_lines
+financial_reconciliations
+cash_flow_forecasts
+cash_flow_scenarios
+property_profitability_snapshots
+
+OPERATIONS
+
+room_transfer_orders
+deposit_transfers
+deposit_allocations
+utility_reconciliations
+meter_relationships
+qr_resolution_events
+
+FUTURE FOUNDATION
+
+iot_devices
+access_zones
+access_grants
+camera_devices
+parking_lots
+parking_slots
+vehicle_registrations
+products
+product_variants
+warehouses
+stock_movements
+purchase_orders
+store_orders
+returnable_containers
+container_transactions
+
+Đây là danh sách thực thể logic.
+
+Không bắt buộc tạo bảng riêng nếu có thể hợp nhất
+đúng vào schema hiện hữu.
+
+Không tạo cấu trúc trùng dữ liệu.
+
+Bổ sung:
+
+- Schema version.
+- Migration version.
+- Foreign key relationships.
+- Organization ownership.
+- Referential integrity.
+- Audit metadata.
+- Effective dates.
+- Unique references.
+- Transaction integrity.
+- Idempotency.
+- IndexedDB persistence.
+- Production schema documentation.
+
+Không xóa dữ liệu V1.2 khi migration.
+
+==================================================
+55. DEMO DATA V1.3
+==================================================
+
+Tạo bộ dữ liệu demo thực tế cho các mô hình mới.
+
+Tất cả dữ liệu phải là dữ liệu minh họa
+và sử dụng thông tin cá nhân giả lập.
+
+DEMO ORGANIZATION 01
+
+NESTRA Rental Management.
+
+- 5 chủ sở hữu.
+- 8 bất động sản thuê lại.
+- 5 tòa nhà.
+- 3 căn hộ.
+- 150 đơn vị cho thuê.
+- Nhiều hợp đồng đầu vào.
+- Nhiều kỳ trả tiền khác nhau.
+
+DEMO ORGANIZATION 02
+
+NESTRA Property Services.
+
+- 3 chủ sở hữu.
+- 5 bất động sản quản lý hộ.
+- Mô hình thu phí quản lý.
+- Mô hình chia sẻ doanh thu.
+
+DEMO AGENCY
+
+- 2 công ty môi giới.
+- 3 nhóm.
+- 12 môi giới.
+- 5 cộng tác viên.
+- 80 lead.
+- 40 lịch xem.
+- 20 giao dịch.
+- Nhiều chính sách hoa hồng.
+
+DEMO FINANCE
+
+- Hợp đồng thuê đầu vào trả theo tháng.
+- Hợp đồng thuê đầu vào trả theo quý.
+- Hợp đồng có thời gian miễn thuê.
+- Hợp đồng tăng giá hàng năm.
+- Cọc đã trả.
+- Cọc chưa trả đủ.
+- Cọc cần thu hồi.
+- Khoản phải trả đến hạn.
+- Khoản phải trả quá hạn.
+- Hoa hồng đủ điều kiện.
+- Hoa hồng đang tranh chấp.
+- Hoa hồng thanh toán một phần.
+- Tòa nhà có lợi nhuận.
+- Tòa nhà đang lỗ.
+- Tòa nhà có nguy cơ thiếu dòng tiền.
+
+DEMO ACCOUNTS
+
+- Property Owner.
+- Rental Operator.
+- Property Management Company.
+- Independent Broker.
+- Agency Owner.
+- Agency Agent.
+- Referrer.
+- Accountant.
+- Tenant.
+- Admin.
+- Super Admin.
+
+Có giao diện trải nghiệm nhanh.
+
+Không yêu cầu người dùng tạo lại dữ liệu.
+
+Seed mới chỉ được bổ sung qua cơ chế có version.
+
+Không ghi đè dữ liệu người dùng hiện hữu.
+
+==================================================
+56. AUTOMATED TESTING V1.3
+==================================================
+
+Giữ lại toàn bộ kiểm thử đang hợp lệ của V1.2.
+
+Bổ sung test có assertions thực tế.
+
+GROUP A – CORE FIXES
+
+T001. Chuyển phòng tương lai không đóng phòng cũ.
+T002. Hủy chuyển phòng giải phóng reservation.
+T003. Thực hiện chuyển phòng đúng thời điểm.
+T004. Không chuyển sang phòng không khả dụng.
+T005. Chuyển số dư cọc thực tế.
+T006. Không tạo trùng khoản thu cọc.
+T007. Thu tiền thuê cập nhật sổ quỹ.
+T008. Hoàn cọc cập nhật sổ quỹ.
+T009. Đảo giao dịch cập nhật đúng số dư.
+T010. QR phòng mở đúng đối tượng.
+T011. QR hết hạn bị từ chối.
+T012. QR riêng tư kiểm tra quyền.
+
+GROUP B – MASTER LEASE
+
+T013. Một operator quản lý nhiều chủ sở hữu.
+T014. Không lẫn dữ liệu giữa các chủ sở hữu.
+T015. Hợp đồng đầu vào tạo lịch thanh toán tháng.
+T016. Hợp đồng đầu vào tạo lịch thanh toán quý.
+T017. Miễn thuê tháng đầu tính đúng.
+T018. Tăng giá thuê đúng ngày hiệu lực.
+T019. Không cho thuê lại khi chưa đủ quyền.
+T020. Hợp đồng đầu ra vượt thời hạn bị kiểm soát.
+T021. Tiền cọc chủ nhà không tính vào chi phí thuê.
+T022. Thu hồi cọc không tính doanh thu thuê.
+T023. Phân chia doanh thu đúng tỷ lệ.
+T024. Không cộng tiền cọc vào doanh thu phân chia.
+T025. Owner Portal chỉ xem dữ liệu được phép.
+
+GROUP C – BROKER
+
+T026. Môi giới chỉ xem phòng được giao.
+T027. Phòng đã hết không nhận booking mới trái quy định.
+T028. Đăng ký lead.
+T029. Phát hiện lead trùng.
+T030. Hết thời gian bảo lưu.
+T031. Khách trực tiếp có lịch sử trước môi giới.
+T032. Đặt lịch dẫn khách.
+T033. Check-in không tự tạo hoa hồng phải trả.
+T034. Deal liên kết đúng hợp đồng.
+T035. Agency chỉ xem dữ liệu thuộc phạm vi.
+
+GROUP D – COMMISSION
+
+T036. Tính hoa hồng cố định.
+T037. Tính hoa hồng 50% tiền thuê tháng đầu.
+T038. Tính hoa hồng theo thời hạn hợp đồng.
+T039. Tính thưởng phòng trống lâu.
+T040. Chia hoa hồng nhiều bên.
+T041. Không phân bổ vượt tổng hoa hồng.
+T042. Không tính cọc vào cơ sở hoa hồng.
+T043. Chưa đủ điều kiện chưa phát sinh payable.
+T044. Hoa hồng được duyệt tạo khoản phải trả.
+T045. Thanh toán hoa hồng một phần.
+T046. Thanh toán đủ cập nhật trạng thái.
+T047. Không thanh toán trùng.
+T048. Không sửa lịch sử hoa hồng đã trả.
+T049. Thay đổi chính sách không sửa snapshot cũ.
+T050. Tranh chấp ngăn chi trả không hợp lệ.
+
+GROUP E – FINANCE
+
+T051. Khoản phải trả định kỳ không nhân đôi.
+T052. Chu kỳ tháng có 28 ngày.
+T053. Chu kỳ tháng có 29 ngày.
+T054. Thanh toán nhà cung cấp giảm số dư quỹ.
+T055. Không ghi trùng chi phí trả trước.
+T056. Không cộng hai lần chi phí môi giới.
+T057. Đối soát điện tổng và điện từng phòng.
+T058. Không tính trùng công tơ trung gian.
+T059. Dòng tiền dự báo đúng.
+T060. Dự báo cảnh báo thiếu tiền.
+T061. Tính hòa vốn chính xác.
+T062. Xử lý contribution âm.
+T063. Không hiển thị Infinity hoặc NaN.
+T064. Lợi nhuận không bao gồm cọc.
+T065. Profitability khớp báo cáo chi tiết.
+
+GROUP F – PERSISTENCE
+
+T066. Migration V1.2 sang V1.3 không mất dữ liệu.
+T067. Repeated migration không tạo trùng.
+T068. Reload giữ dữ liệu.
+T069. Đồng bộ nhiều tab không ghi đè dữ liệu mới.
+T070. Import backup và đối chiếu số dư.
+T071. Demo hoạt động không có API key.
+T072. Không kích hoạt dịch vụ thật trong Demo Mode.
+
+Không tạo test hình thức.
+
+Không thay đổi dữ liệu ban đầu của test
+để che giấu vấn đề nghiệp vụ.
+
+Không bỏ qua test cũ đang thất bại.
+
+==================================================
+57. END-TO-END ACCEPTANCE SCENARIOS
+==================================================
+
+E2E-01 – RENTAL OPERATOR
+
+1. Tạo chủ sở hữu.
+2. Tạo hợp đồng thuê nguyên căn.
+3. Tạo nghĩa vụ tiền cọc.
+4. Ghi nhận cọc đã trả.
+5. Tạo lịch trả tiền thuê.
+6. Tạo tòa nhà.
+7. Tạo 20 phòng.
+8. Cấu hình quyền cho thuê lại.
+9. Cấu hình giá phòng.
+10. Đăng phòng lên Marketplace.
+
+E2E-02 – BROKER DEAL
+
+1. Tạo môi giới.
+2. Gán phòng cho môi giới.
+3. Cấu hình hoa hồng 50%.
+4. Đăng ký khách.
+5. Xác nhận nguồn khách.
+6. Đặt lịch dẫn khách.
+7. Khách xem phòng.
+8. Tạo hợp đồng 5 triệu/tháng.
+9. Thu cọc.
+10. Nhận phòng.
+11. Xác nhận điều kiện hưởng hoa hồng.
+12. Tạo hoa hồng 2.5 triệu.
+13. Phê duyệt.
+14. Thanh toán mô phỏng.
+15. Kiểm tra sổ quỹ và chi phí.
+
+E2E-03 – OWNER PORTAL
+
+1. Đăng nhập tài khoản chủ sở hữu.
+2. Xem hợp đồng đúng phạm vi.
+3. Xem tiền thuê đến hạn.
+4. Operator ghi nhận thanh toán.
+5. Chủ sở hữu xem cập nhật.
+6. Đối chiếu số tiền.
+7. Kiểm tra không truy cập được dữ liệu ngoài quyền.
+
+E2E-04 – MONTHLY FINANCIAL OPERATIONS
+
+1. Ghi điện tổng.
+2. Ghi điện từng phòng.
+3. Đối soát.
+4. Lập hóa đơn.
+5. Thu tiền.
+6. Ghi nhận chi phí định kỳ.
+7. Thanh toán tiền thuê đầu vào.
+8. Thanh toán chi phí.
+9. Đối chiếu sổ quỹ.
+10. Xem lợi nhuận từng tài sản.
+
+E2E-05 – FUTURE ROOM TRANSFER
+
+1. Khách đang ở phòng 201.
+2. Tạo lịch chuyển sang 401 sau 10 ngày.
+3. Kiểm tra khách vẫn ở phòng 201.
+4. Kiểm tra hợp đồng cũ vẫn hợp lệ.
+5. Thực hiện chuyển phòng tại ngày phù hợp.
+6. Chuyển số dư cọc thực tế.
+7. Đối chiếu công nợ.
+8. Kiểm tra không thu trùng.
+
+E2E-06 – CASH FLOW FORECAST
+
+1. Tạo nhiều khoản phải trả.
+2. Tạo nhiều khoản phải thu.
+3. Đặt ngày đến hạn khác nhau.
+4. Tạo kịch bản dự báo.
+5. Xem dòng tiền 30 ngày.
+6. Xác nhận cảnh báo thiếu hụt.
+7. Kiểm tra số liệu nguồn.
+
+Sử dụng Playwright nếu môi trường hỗ trợ.
+
+Nếu chưa thể chạy trên trình duyệt,
+ghi rõ NOT EXECUTED và lưu kịch bản test.
+
+==================================================
+58. MASTER MODULE TRACKER – 65 MODULES
+==================================================
+
+Cập nhật:
+
+docs/MASTER_MODULE_TRACKER.md
+
+Giữ nguyên M01–M48 hiện có.
+
+Bổ sung:
+
+M49. Rental Operator.
+M50. Broker Network.
+M51. Commission Engine.
+M52. Smart Access.
+M53. Camera Management.
+M54. Parking Management.
+M55. Utility Reconciliation.
+M56. Recurring Bills and Accounts Payable.
+M57. NESTRA MART.
+M58. POS and Inventory.
+M59. Unified Room Billing.
+M60. Supplier Management.
+M61. Procurement.
+M62. Cash Flow Forecast.
+M63. Business Profitability.
+M64. IoT Device Center.
+M65. Automation Center.
+
+Mỗi module phải có:
+
+- Module ID.
+- Module Name.
+- Business Purpose.
+- Portal.
+- Routes.
+- Status.
+- Functional Scope.
+- Implemented Features.
+- Missing Features.
+- Source Files.
+- Test Evidence.
+- Browser Test Status.
+- Persistence Status.
+- External Dependencies.
+- Production Readiness.
+- Priority.
+- Target Version.
+
+Trạng thái chuẩn:
+
+NOT_STARTED
+PLANNED
+ARCHITECTURE_ONLY
+PARTIAL
+FUNCTIONAL_DEMO
+IMPLEMENTED
+REQUIRES_CONFIGURATION
+BLOCKED
+PRODUCTION_VERIFIED
+
+Không dùng DONE chung cho mọi tình huống.
+
+Một module chỉ có model hoặc interface phải đánh dấu
+ARCHITECTURE_ONLY.
+
+Một module chỉ có giao diện chưa có nghiệp vụ
+phải đánh dấu PARTIAL.
+
+Không ghi PRODUCTION_VERIFIED
+khi chưa kiểm thử môi trường production thực.
+
+==================================================
+59. DOCUMENTATION
+==================================================
+
+Cập nhật:
+
+README.md
+CHANGELOG.md
+.env.example
+package.json
+
+Version:
+
+1.3.0
+
+Tạo:
+
+docs/V1.3_PRE_UPGRADE_AUDIT.md
+docs/V1.3_IMPLEMENTATION_STATUS.md
+docs/V1.3_ARCHITECTURE.md
+docs/V1.3_BUSINESS_MODELS.md
+docs/V1.3_ROLE_PERMISSION_MATRIX.md
+docs/V1.3_MASTER_LEASE.md
+docs/V1.3_SUBLEASE_RIGHTS.md
+docs/V1.3_OWNER_PORTAL.md
+docs/V1.3_RENTAL_OPERATOR.md
+docs/V1.3_BROKER_NETWORK.md
+docs/V1.3_LEAD_PROTECTION.md
+docs/V1.3_COMMISSION_ENGINE.md
+docs/V1.3_COMMISSION_SETTLEMENT.md
+docs/V1.3_FINANCIAL_POSTING.md
+docs/V1.3_ACCOUNTS_PAYABLE.md
+docs/V1.3_RECURRING_BILLS.md
+docs/V1.3_CASH_FLOW_FORECAST.md
+docs/V1.3_PROPERTY_PROFITABILITY.md
+docs/V1.3_INVESTMENT_ANALYSIS.md
+docs/V1.3_UTILITY_RECONCILIATION.md
+docs/V1.3_FUTURE_MODULE_FOUNDATION.md
+docs/V1.3_DATABASE_SCHEMA.md
+docs/V1.3_DATA_MIGRATION.md
+docs/V1.3_DEMO_ACCOUNTS.md
+docs/V1.3_DEMO_GUIDE.md
+docs/V1.3_TEST_RESULTS.md
+docs/V1.3_BROWSER_TESTS.md
+docs/V1.3_KNOWN_LIMITATIONS.md
+docs/V1.3_PRODUCTION_CHECKLIST.md
+docs/V1.3_NEXT_ROADMAP.md
+
+Có thể hợp nhất tài liệu liên quan để tránh trùng lặp,
+nhưng phải có mục lục và đủ nội dung cần thiết.
+
+==================================================
+60. DEMO MODE AND EXTERNAL SERVICES
+==================================================
+
+Tiếp tục ưu tiên ứng dụng chạy ngay trong Demo Mode.
+
+Không bắt buộc cấu hình:
+
+- Supabase.
+- PostgreSQL external database.
+- Gemini API.
+- Google Maps API.
+- Payment Gateway.
+- Bank API.
+- SMS.
+- Email.
+- eKYC.
+- Digital Signature.
+- Smart Lock API.
+- Camera API.
+- IoT Cloud.
+- Cloud Storage.
+- n8n.
+- NEXO ERP.
+- VinaOffice AI.
+
+Không tự kích hoạt dịch vụ trả phí.
+
+Không tự thực hiện giao dịch tài chính thật.
+
+Không tự gửi email hoặc SMS.
+
+Không kết nối thiết bị thật.
+
+Không tự deploy production.
+
+Chỉ chuẩn bị adapter, cấu hình và tài liệu.
+
+Mọi tính năng Demo phải hoạt động với state
+và dữ liệu được liên kết thực tế trong ứng dụng.
+
+Không hardcode kết quả giao dịch để minh họa.
+
+==================================================
+61. IMPLEMENTATION PRIORITY
+==================================================
+
+PHASE 1 – CRITICAL FIXES
+
+- Future Room Transfer.
+- Deposit Carry Forward.
+- Financial Posting.
+- QR Resolution.
+- Commission Separation.
+
+PHASE 2 – RENTAL BUSINESS CORE
+
+- Property Owners.
+- Rental Operators.
+- Master Leases.
+- Sublease Rights.
+- Owner Deposits.
+- Payment Schedules.
+- Investment Management.
+
+PHASE 3 – OWNER PORTAL
+
+- Owner Dashboard.
+- Contracts.
+- Payments.
+- Statements.
+- Documents.
+- Permission Isolation.
+
+PHASE 4 – BROKER NETWORK
+
+- Brokers.
+- Agencies.
+- Inventory.
+- CRM.
+- Lead Registration.
+- Lead Protection.
+- Viewings.
+- Deals.
+- Broker Portal.
+
+PHASE 5 – COMMISSION ENGINE
+
+- Policies.
+- Calculation.
+- Eligibility.
+- Splitting.
+- Approval.
+- Settlement.
+- Payment.
+- Dispute.
+
+PHASE 6 – FINANCIAL OPERATIONS
+
+- Accounts Payable.
+- Recurring Bills.
+- Payment Calendar.
+- Utility Reconciliation.
+- Cash Flow.
+- Profitability.
+- Break-even Analysis.
+
+PHASE 7 – FUTURE FOUNDATION
+
+- Smart Access.
+- Camera.
+- Parking.
+- IoT.
+- Resident Store.
+- POS.
+- Inventory.
+- Automation.
+
+PHASE 8 – QUALITY ASSURANCE
+
+- Unit tests.
+- Integration tests.
+- Browser tests.
+- Type checking.
+- Production build.
+- Data migration verification.
+- Documentation.
+- Master Tracker.
+
+Nếu giới hạn môi trường không thể thực hiện hết
+trong một lượt:
+
+Ưu tiên hoàn thiện từng quy trình xuyên suốt,
+đặc biệt Phase 1 đến Phase 6.
+
+Không dành phần lớn thời gian cho tài liệu
+trong khi chưa hoàn thiện source code.
+
+Không xóa module cũ để giảm khối lượng.
+
+Không tạo placeholder để đủ số lượng.
+
+Giữ ứng dụng ở trạng thái chạy được.
+
+Ghi nhận chính xác hạng mục nào hoàn thành,
+hạng mục nào còn thiếu.
+
+Tiếp tục thực hiện các phần khả thi
+mà không cần yêu cầu xác nhận lại.
+
+==================================================
+62. FINAL QUALITY CONTROL
+==================================================
+
+Trước khi kết thúc:
+
+1. Kiểm tra source code.
+2. Kiểm tra TypeScript.
+3. Kiểm tra dependency.
+4. Kiểm tra route.
+5. Kiểm tra quyền truy cập.
+6. Kiểm tra Owner Portal.
+7. Kiểm tra Broker Portal.
+8. Kiểm tra Rental Operator.
+9. Kiểm tra hoa hồng.
+10. Kiểm tra tiền cọc.
+11. Kiểm tra sổ quỹ.
+12. Kiểm tra khoản phải trả.
+13. Kiểm tra tính trùng doanh thu.
+14. Kiểm tra tính trùng chi phí.
+15. Kiểm tra trùng giao dịch.
+16. Kiểm tra dữ liệu khi reload.
+17. Kiểm tra migration.
+18. Kiểm tra mobile responsive.
+19. Kiểm tra Dashboard.
+20. Kiểm tra Demo Mode không cần API key.
+21. Chạy automated tests.
+22. Chạy production build.
+23. Sửa lỗi thực tế.
+24. Cập nhật tài liệu.
+25. Cập nhật Master Module Tracker.
+
+Không vô hiệu hóa kiểm tra TypeScript.
+
+Không xóa test thất bại.
+
+Không báo Passed nếu chưa chạy.
+
+Không báo đã kết nối dịch vụ
+nếu chỉ có adapter hoặc demo.
+
+==================================================
+63. FINAL DELIVERY REPORT
+==================================================
+
+Sau khi thực hiện, báo cáo bằng tiếng Việt:
+
+01. Phiên bản trước nâng cấp.
+02. Phiên bản sau nâng cấp.
+03. Kết quả kiểm tra V1.2.
+04. Các lỗi đã sửa.
+05. Tiến độ Group A.
+06. Tiến độ Group B.
+07. Tiến độ Group C.
+08. Tiến độ Group D.
+09. Tiến độ Group E.
+10. Tiến độ Group F.
+11. Danh sách file mới.
+12. Danh sách file chỉnh sửa.
+13. Các portal hoạt động.
+14. Các tài khoản Demo.
+15. Tình trạng 65 module.
+16. Kết quả migration.
+17. Kết quả TypeScript.
+18. Kết quả build.
+19. Tổng test đã viết.
+20. Tổng test đã chạy.
+21. Tổng test Passed.
+22. Tổng test Failed.
+23. Tổng test chưa chạy.
+24. Kết quả Browser E2E.
+25. Các chức năng chưa hoàn thiện.
+26. Dịch vụ production chưa cấu hình.
+27. Các giới hạn kỹ thuật.
+28. Đề xuất V1.4.
+
+Tất cả kết quả phải dựa trên bằng chứng thực tế.
+
+==================================================
+64. EXECUTE NOW
+==================================================
+
+BÂY GIỜ HÃY TRỰC TIẾP TRIỂN KHAI NÂNG CẤP.
+
+PROJECT:
+NESTRA PRO
+
+VERSION:
+1.3.0
+
+UPGRADE:
+RENTAL BUSINESS, BROKER NETWORK
+& FINANCIAL OPERATIONS
+
+IMPORTANT PRIORITIES:
+
+FIX V1.2 BUSINESS DEFECTS.
+
+PRESERVE ALL EXISTING FEATURES.
+
+PRESERVE ALL EXISTING DATA.
+
+IMPLEMENT MULTI-OWNER RENTAL BUSINESS.
+
+IMPLEMENT BROKER NETWORK.
+
+IMPLEMENT COMMISSION ENGINE.
+
+IMPLEMENT ACCOUNTS PAYABLE.
+
+IMPLEMENT FINANCIAL POSTING.
+
+IMPLEMENT CASH FLOW FORECAST.
+
+IMPLEMENT PROPERTY PROFITABILITY.
+
+PREPARE SMART BUILDING AND RESIDENT COMMERCE.
+
+MAINTAIN FUNCTIONAL DEMO MODE.
+
+NO PAID SERVICES REQUIRED.
+
+NO PRODUCTION DEPLOYMENT REQUIRED.
+
+DO NOT STOP AFTER WRITING A PLAN.
+
+Inspect the existing repository, modify the source code,
+implement the business workflows, run available tests,
+fix detected defects and deliver the upgraded application.
+
+START IMPLEMENTATION NOW.

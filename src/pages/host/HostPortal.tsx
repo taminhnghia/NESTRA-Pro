@@ -75,6 +75,10 @@ const StaffPage = lazy(() => import("@/src/features/host/ManagementToolsPages").
 const QRManagementPage = lazy(() => import("@/src/features/host/ManagementToolsPages").then((m) => ({ default: m.QRManagementPage })));
 const ImportExportPage = lazy(() => import("@/src/features/host/ManagementToolsPages").then((m) => ({ default: m.ImportExportPage })));
 const DocumentsCenterPage = lazy(() => import("@/src/features/host/ManagementToolsPages").then((m) => ({ default: m.DocumentsCenterPage })));
+const RentalBusinessHubPage = lazy(() => import("@/src/features/host/RentalBusinessPages").then((m) => ({ default: m.RentalBusinessHubPage })));
+const BrokerCommissionHubPage = lazy(() => import("@/src/features/host/BrokerCommissionPages").then((m) => ({ default: m.BrokerCommissionHubPage })));
+const FinancialEngineHubPage = lazy(() => import("@/src/features/host/FinancialEnginePages").then((m) => ({ default: m.FinancialEngineHubPage })));
+const FutureFoundationHubPage = lazy(() => import("@/src/features/host/FinancialEnginePages").then((m) => ({ default: m.FutureFoundationHubPage })));
 
 const HOST_NAV: PortalNavItem[] = [
   { to: "/host/dashboard", label: "Tổng quan", icon: LayoutDashboard },
@@ -106,6 +110,10 @@ const HOST_NAV: PortalNavItem[] = [
   { to: "/host/qr", label: "NESTRA QR", icon: QrCode },
   { to: "/host/import", label: "Import / Export Excel", icon: FileSpreadsheet },
   { to: "/host/documents", label: "Biểu mẫu in A4", icon: FileText },
+  { to: "/host/rental-business", label: "Thuê tổng & Chủ nhà", icon: Building2 },
+  { to: "/host/brokers-commissions", label: "Môi giới & Hoa hồng", icon: Users },
+  { to: "/host/accounts-payable", label: "Công nợ & Đối soát", icon: Wallet },
+  { to: "/host/foundation", label: "Hạ tầng IoT & MART", icon: Boxes },
   { to: "/host/ai", label: "Trợ lý Host AI", icon: Sparkles },
 ];
 
@@ -1339,6 +1347,10 @@ export function HostPortal() {
         {cleanRoute === "qr" && <QRManagementPage />}
         {(cleanRoute === "import" || cleanRoute === "export") && <ImportExportPage />}
         {cleanRoute === "documents" && <DocumentsCenterPage />}
+        {cleanRoute === "rental-business" && <RentalBusinessHubPage />}
+        {cleanRoute === "brokers-commissions" && <BrokerCommissionHubPage />}
+        {(cleanRoute === "accounts-payable" || cleanRoute === "reconciliation" || cleanRoute === "cashflow") && <FinancialEngineHubPage />}
+        {cleanRoute === "foundation" && <FutureFoundationHubPage />}
       </Suspense>
     </PortalLayout>
   );

@@ -49,6 +49,20 @@ import { PaymentService } from "@/src/services/PaymentService";
 import { OccupancyService } from "@/src/services/OccupancyService";
 import { OrganizationService } from "@/src/services/OrganizationService";
 import { PermissionService } from "@/src/services/PermissionService";
+import { FinancialPostingService } from "@/src/services/FinancialPostingService";
+import { RentalBusinessService } from "@/src/services/RentalBusinessService";
+import { BrokerNetworkService } from "@/src/services/BrokerNetworkService";
+import { CommissionService } from "@/src/services/CommissionService";
+import { FinanceEngineService } from "@/src/services/FinanceEngineService";
+import {
+  BrokerLead,
+  CommissionPolicy,
+  MasterLeaseContract,
+  OwnerDepositTransaction,
+  PayableRecord,
+  PropertyOwner,
+  QRResolutionEvent,
+} from "@/src/types/domain";
 
 const THEME_KEY = "nestra_theme";
 const LEGACY_THEME_KEY = "nesta_theme";
@@ -226,6 +240,31 @@ interface AppContextValue {
   upsertMasterDataItem: (item: Omit<MasterDataItem, "id" | "createdAt" | "updatedAt"> & { id?: string }) => void;
   toggleMasterDataStatus: (id: string) => void;
   markAllNotificationsRead: () => void;
+
+  // V1.3.0 Actions
+  createRoomTransferOrder: (input: { contractId: string; toRoomId: string; scheduledTransferDate: string; newMonthlyRent: number; newDepositRequirement: number; reason: string }) => { ok: boolean; error?: string };
+  approveRoomTransferOrder: (orderId: string) => void;
+  cancelRoomTransferOrder: (orderId: string) => { ok: boolean; error?: string };
+  executeRoomTransferOrder: (orderId: string) => { ok: boolean; error?: string };
+  recordQRScanEvent: (event: QRResolutionEvent) => void;
+  regenerateQRCode: (qrId: string) => void;
+  addPropertyOwner: (owner: Omit<PropertyOwner, "id" | "ownerCode" | "createdAt">) => PropertyOwner;
+  addMasterLease: (lease: Omit<MasterLeaseContract, "id" | "contractNumber">) => MasterLeaseContract;
+  setSubleaseAuthorization: (permissionId: string, allowed: boolean) => void;
+  recordOwnerDepositTx: (ownerDepositId: string, input: { type: OwnerDepositTransaction["type"]; amount: number; reason: string }) => { ok: boolean; error?: string };
+  payMasterLeaseSchedule: (scheduleId: string, amount: number) => { ok: boolean; error?: string };
+  registerBrokerLead: (input: { organizationId: string; brokerId: string; agencyId?: string; customerName: string; rawPhoneOrEmail: string; preferredArea: string; budgetMax: number; occupants: number; vehicles: number; roomId?: string; protectionHours: number; consentGranted: boolean }) => { ok: boolean; duplicate?: boolean; conflictRegistrationId?: string; lead?: BrokerLead; error?: string };
+  createLeadDispute: (leadRegistrationId: string, claimantBrokerId: string, respondentBrokerId: string, reason: string) => void;
+  upsertCommissionPolicy: (policy: CommissionPolicy) => void;
+  approveCommissionEntitlement: (entitlementId: string) => void;
+  payCommissionEntitlement: (entitlementId: string, amount: number) => { ok: boolean; error?: string };
+  reverseCommissionEntitlement: (entitlementId: string, reason: string) => void;
+  createCommissionDispute: (entitlementId: string, reason: string) => void;
+  addPayable: (payable: Omit<PayableRecord, "id" | "payableCode" | "paidAmount" | "remainingAmount" | "status">) => void;
+  payPayable: (payableId: string, amount: number) => { ok: boolean; error?: string };
+  generateRecurringBillsForPeriod: (periodYYYYMM: string) => number;
+  reverseFinancialPosting: (postingId: string, reason: string) => { ok: boolean; error?: string };
+  toggleAutomationRule: (ruleId: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -2045,6 +2084,466 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     notify("Đã thu hồi mã QR.", "info");
   };
 
+  // ==================== V1.3.0 ACTIONS ====================
+  const createRoomTransferOrder: AppContextValue["createRoomTransferOrder"] = (input) => {
+    const contract = state.contracts.find((c) => c.id === input.contractId);
+    const fromRoom = contract ? state.rooms.find((r) => r.id === contract.roomId) : undefined;
+    const toRoom = state.rooms.find((r) => r.id === input.toRoomId);
+    if (!contract || !fromRoom || !toRoom) return { ok: false, error: "Không tìm thấy hợp đồng hoặc phòng." };
+    const srcDep = state.deposits.find((d) => d.contractId === contract.id);
+    const carry = DepositService.computeCarryForward(srcDep, input.newDepositRequirement);
+    const res = OperationsService.createTransferOrder({
+      contract,
+      fromRoom,
+      toRoom,
+      scheduledTransferDate: input.scheduledTransferDate,
+      newMonthlyRent: input.newMonthlyRent,
+      oldDepositBalance: carry.oldDepositBalance,
+      newDepositRequirement: input.newDepositRequirement,
+      existingContracts: state.contracts,
+      existingOrders: state.roomTransferOrders || [],
+      actor: currentAccount.name,
+      reason: input.reason,
+    });
+    if (!res.ok || !res.order || !res.reservedToRoom) return { ok: false, error: res.error };
+    setState((prev) => ({
+      ...prev,
+      roomTransferOrders: [res.order!, ...(prev.roomTransferOrders || [])],
+      rooms: prev.rooms.map((r) => (r.id === res.reservedToRoom!.id ? res.reservedToRoom! : r)),
+    }));
+    notify(`Đã lập lệnh chuyển phòng ${res.order.transferCode} (giữ nguyên phòng cũ).`, "success");
+    return { ok: true };
+  };
+
+  const approveRoomTransferOrder = (orderId: string) => {
+    setState((prev) => ({
+      ...prev,
+      roomTransferOrders: (prev.roomTransferOrders || []).map((o) =>
+        o.id === orderId ? OperationsService.approveTransferOrder(o, currentAccount.name) : o
+      ),
+    }));
+    notify("Đã phê duyệt lệnh chuyển phòng.", "success");
+  };
+
+  const cancelRoomTransferOrder: AppContextValue["cancelRoomTransferOrder"] = (orderId) => {
+    const order = (state.roomTransferOrders || []).find((o) => o.id === orderId);
+    if (!order) return { ok: false, error: "Không tìm thấy lệnh." };
+    const toRoom = state.rooms.find((r) => r.id === order.destinationRoomId);
+    if (!toRoom) return { ok: false, error: "Không tìm thấy phòng đích." };
+    const res = OperationsService.cancelTransferOrder(order, toRoom, currentAccount.name);
+    if (!res.ok || !res.order || !res.releasedToRoom) return { ok: false, error: res.error };
+    setState((prev) => ({
+      ...prev,
+      roomTransferOrders: (prev.roomTransferOrders || []).map((o) => (o.id === orderId ? res.order! : o)),
+      rooms: prev.rooms.map((r) => (r.id === res.releasedToRoom!.id ? res.releasedToRoom! : r)),
+    }));
+    notify("Đã hủy lệnh chuyển phòng và mở lại phòng đích.", "info");
+    return { ok: true };
+  };
+
+  const executeRoomTransferOrder: AppContextValue["executeRoomTransferOrder"] = (orderId) => {
+    const order = (state.roomTransferOrders || []).find((o) => o.id === orderId);
+    if (!order) return { ok: false, error: "Không tìm thấy lệnh chuyển phòng." };
+    const contract = state.contracts.find((c) => c.id === order.sourceContractId);
+    const fromRoom = state.rooms.find((r) => r.id === order.sourceRoomId);
+    const toRoom = state.rooms.find((r) => r.id === order.destinationRoomId);
+    if (!contract || !fromRoom || !toRoom) return { ok: false, error: "Dữ liệu hợp đồng/phòng không hợp lệ." };
+    const exec = OperationsService.executeTransferOrder({
+      order,
+      contract,
+      fromRoom,
+      toRoom,
+      existingContracts: state.contracts,
+      actor: currentAccount.name,
+    });
+    if (!exec.ok) return { ok: false, error: exec.error };
+    const srcDep = state.deposits.find((d) => d.contractId === contract.id);
+    const depRes = srcDep
+      ? DepositService.executeDepositTransfer({
+          sourceDeposit: srcDep,
+          destinationContractId: exec.newContract.id,
+          destinationRoomId: toRoom.id,
+          newDepositRequirement: order.newDepositRequirement,
+          transferReferenceId: order.id,
+          performedBy: currentAccount.name,
+          reason: order.transferCode,
+        })
+      : undefined;
+
+    setState((prev) => ({
+      ...prev,
+      roomTransferOrders: (prev.roomTransferOrders || []).map((o) => (o.id === orderId ? exec.order : o)),
+      contracts: [
+        exec.newContract,
+        ...prev.contracts.map((c) => (c.id === exec.closedContract.id ? exec.closedContract : c)),
+      ],
+      rooms: prev.rooms.map((r) =>
+        r.id === exec.updatedFromRoom.id
+          ? exec.updatedFromRoom
+          : r.id === exec.updatedToRoom.id
+            ? exec.updatedToRoom
+            : r
+      ),
+      deposits:
+        depRes?.ok && depRes.updatedSourceDeposit && depRes.destinationDeposit
+          ? [
+              depRes.destinationDeposit,
+              ...prev.deposits.map((d) => (d.id === depRes.updatedSourceDeposit!.id ? depRes.updatedSourceDeposit! : d)),
+            ]
+          : prev.deposits,
+      depositTransfers:
+        depRes?.ok && depRes.transferRecords
+          ? [...depRes.transferRecords, ...(prev.depositTransfers || [])]
+          : prev.depositTransfers,
+    }));
+    notify(`Đã thực thi chuyển phòng ${order.transferCode} và kết chuyển tiền cọc.`, "success");
+    return { ok: true };
+  };
+
+  const recordQRScanEvent = (event: QRResolutionEvent) => {
+    setState((prev) => ({
+      ...prev,
+      qrResolutionEvents: [event, ...(prev.qrResolutionEvents || []).slice(0, 199)],
+    }));
+  };
+
+  const regenerateQRCode = (qrId: string) => {
+    setState((prev) => ({
+      ...prev,
+      qrCodes: (prev.qrCodes || []).map((q) => (q.id === qrId ? QRService.regenerateToken(q) : q)),
+    }));
+    notify("Đã xoay token CSPRNG mới cho mã QR.", "success");
+  };
+
+  const addPropertyOwner: AppContextValue["addPropertyOwner"] = (input) => {
+    const seq = String((state.propertyOwners?.length || 0) + 1).padStart(3, "0");
+    const owner: PropertyOwner = {
+      ...input,
+      id: `own-${Date.now()}`,
+      ownerCode: `CSH-${seq}`,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setState((prev) => ({ ...prev, propertyOwners: [owner, ...(prev.propertyOwners || [])] }));
+    notify(`Đã thêm chủ sở hữu ${owner.name}.`, "success");
+    return owner;
+  };
+
+  const addMasterLease: AppContextValue["addMasterLease"] = (input) => {
+    const seq = String((state.masterLeases?.length || 0) + 1).padStart(3, "0");
+    const lease: MasterLeaseContract = {
+      ...input,
+      id: `ml-${Date.now()}`,
+      contractNumber: `ML-${new Date().getFullYear()}-${seq}`,
+    };
+    const schedules = RentalBusinessService.generateMasterLeaseSchedule(lease);
+    setState((prev) => ({
+      ...prev,
+      masterLeases: [lease, ...(prev.masterLeases || [])],
+      masterLeaseSchedules: [...schedules, ...(prev.masterLeaseSchedules || [])],
+    }));
+    notify(`Đã tạo HĐ thuê tổng ${lease.contractNumber} và sinh ${schedules.length} kỳ thanh toán.`, "success");
+    return lease;
+  };
+
+  const setSubleaseAuthorization = (permissionId: string, allowed: boolean) => {
+    setState((prev) => {
+      const target = (prev.subleasePermissions || []).find((p) => p.id === permissionId);
+      return {
+        ...prev,
+        subleasePermissions: (prev.subleasePermissions || []).map((p) =>
+          p.id === permissionId
+            ? { ...p, subleaseAllowed: allowed, status: allowed ? "AUTHORIZED" : "RESTRICTED", approvalDate: new Date().toISOString().slice(0, 10) }
+            : p
+        ),
+        masterLeases: target
+          ? (prev.masterLeases || []).map((ml) =>
+              ml.id === target.masterLeaseId ? { ...ml, subleaseAllowed: allowed } : ml
+            )
+          : prev.masterLeases,
+      };
+    });
+    notify(allowed ? "Đã cấp quyền cho thuê lại (sublease)." : "Đã hạn chế quyền cho thuê lại.", "info");
+  };
+
+  const recordOwnerDepositTx: AppContextValue["recordOwnerDepositTx"] = (ownerDepositId, input) => {
+    const rec = (state.ownerDeposits || []).find((d) => d.id === ownerDepositId);
+    if (!rec) return { ok: false, error: "Không tìm thấy hồ sơ cọc chủ nhà." };
+    const res = RentalBusinessService.applyOwnerDepositTx(rec, { ...input, performedBy: currentAccount.name });
+    if (!res.ok || !res.record) return { ok: false, error: res.error };
+    setState((prev) => {
+      const posting = FinancialPostingService.postTransaction(prev.financialPostings || [], {
+        organizationId: rec.organizationId,
+        propertyId: rec.propertyId,
+        type: input.type === "RECOVERY" ? "OWNER_DEPOSIT_RECOVERY" : "OWNER_DEPOSIT_PAYMENT",
+        sourceModule: "MasterLease",
+        sourceEntity: "OwnerDeposit",
+        sourceId: `${rec.id}-${Date.now()}`,
+        referenceCode: res.record!.transactions[0]?.referenceCode || rec.id,
+        amount: input.amount,
+        transactionDate: new Date().toISOString().slice(0, 10),
+        idempotencyKey: `odtx:${rec.id}:${Date.now()}`,
+        createdBy: currentAccount.name,
+        note: input.reason,
+      });
+      return {
+        ...prev,
+        ownerDeposits: (prev.ownerDeposits || []).map((d) => (d.id === ownerDepositId ? res.record! : d)),
+        financialPostings: posting.ok && posting.posting ? [posting.posting, ...(prev.financialPostings || [])] : prev.financialPostings,
+      };
+    });
+    notify("Đã ghi nhận giao dịch cọc chủ nhà (tách biệt cọc khách).", "success");
+    return { ok: true };
+  };
+
+  const payMasterLeaseSchedule: AppContextValue["payMasterLeaseSchedule"] = (scheduleId, amount) => {
+    const sch = (state.masterLeaseSchedules || []).find((s) => s.id === scheduleId);
+    if (!sch) return { ok: false, error: "Không tìm thấy kỳ thanh toán thuê tổng." };
+    if (amount <= 0 || amount > sch.remainingAmount) {
+      return { ok: false, error: "Số tiền vượt quá số còn phải trả của kỳ thuê tổng." };
+    }
+    setState((prev) => {
+      const posting = FinancialPostingService.postTransaction(prev.financialPostings || [], {
+        organizationId: sch.organizationId,
+        propertyId: sch.propertyId,
+        type: "MASTER_LEASE_PAYMENT",
+        sourceModule: "MasterLease",
+        sourceEntity: "MasterLeasePaymentSchedule",
+        sourceId: `${sch.id}-${Date.now()}`,
+        referenceCode: `ML-${sch.periodStart}`,
+        amount,
+        transactionDate: new Date().toISOString().slice(0, 10),
+        idempotencyKey: `mlpay:${sch.id}:${sch.paidAmount + amount}`,
+        createdBy: currentAccount.name,
+      });
+      return {
+        ...prev,
+        masterLeaseSchedules: (prev.masterLeaseSchedules || []).map((s) => {
+          if (s.id !== scheduleId) return s;
+          const paidAmount = s.paidAmount + amount;
+          const remainingAmount = Math.max(0, s.totalPayable - paidAmount);
+          return {
+            ...s,
+            paidAmount,
+            remainingAmount,
+            status: remainingAmount === 0 ? "PAID" : "PARTIALLY_PAID",
+          };
+        }),
+        financialPostings: posting.ok && posting.posting ? [posting.posting, ...(prev.financialPostings || [])] : prev.financialPostings,
+      };
+    });
+    notify("Đã thanh toán kỳ thuê tổng & ghi bút toán FinancialPosting.", "success");
+    return { ok: true };
+  };
+
+  const registerBrokerLead: AppContextValue["registerBrokerLead"] = (input) => {
+    const res = BrokerNetworkService.registerLeadWithProtection({
+      ...input,
+      existingRegistrations: state.leadRegistrations || [],
+    });
+    if (!res.ok || !res.lead || !res.registration) {
+      notify(res.error || "Không thể đăng ký lead.", res.duplicate ? "warning" : "error");
+      return { ok: false, duplicate: res.duplicate, conflictRegistrationId: res.conflictRegistrationId, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      brokerLeads: [res.lead!, ...(prev.brokerLeads || [])],
+      leadRegistrations: [res.registration!, ...(prev.leadRegistrations || [])],
+    }));
+    notify(`Đã đăng ký & bảo hộ lead ${res.lead.leadCode} (${res.registration.protectionHours} giờ).`, "success");
+    return { ok: true, lead: res.lead };
+  };
+
+  const createLeadDispute: AppContextValue["createLeadDispute"] = (leadRegistrationId, claimantBrokerId, respondentBrokerId, reason) => {
+    const dispute = BrokerNetworkService.createLeadDispute({
+      organizationId: activeOrganization?.id || "org-1",
+      leadRegistrationId,
+      claimantBrokerId,
+      respondentBrokerId,
+      reason,
+    });
+    setState((prev) => ({
+      ...prev,
+      leadDisputes: [dispute, ...(prev.leadDisputes || [])],
+    }));
+    notify("Đã mở hồ sơ tranh chấp bảo hộ lead.", "warning");
+  };
+
+  const upsertCommissionPolicy: AppContextValue["upsertCommissionPolicy"] = (policy) => {
+    setState((prev) => {
+      const list = prev.commissionPolicies || [];
+      const exists = list.some((p) => p.id === policy.id);
+      return {
+        ...prev,
+        commissionPolicies: exists ? list.map((p) => (p.id === policy.id ? policy : p)) : [policy, ...list],
+      };
+    });
+    notify(`Đã lưu chính sách hoa hồng ${policy.code}.`, "success");
+  };
+
+  const approveCommissionEntitlement = (entitlementId: string) => {
+    setState((prev) => ({
+      ...prev,
+      commissionEntitlements: (prev.commissionEntitlements || []).map((e) =>
+        e.id === entitlementId ? { ...e, status: "APPROVED", approvedBy: currentAccount.name } : e
+      ),
+    }));
+    notify("Đã duyệt hoa hồng.", "success");
+  };
+
+  const payCommissionEntitlement: AppContextValue["payCommissionEntitlement"] = (entitlementId, amount) => {
+    const ent = (state.commissionEntitlements || []).find((e) => e.id === entitlementId);
+    if (!ent) return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
+    if (amount <= 0 || amount > ent.remainingAmount) return { ok: false, error: "Số tiền thanh toán vượt số còn lại." };
+    setState((prev) => {
+      const posting = FinancialPostingService.postTransaction(prev.financialPostings || [], {
+        organizationId: ent.organizationId,
+        roomId: ent.roomId,
+        type: "COMMISSION_PAYMENT",
+        sourceModule: "Commission",
+        sourceEntity: "CommissionEntitlement",
+        sourceId: `${ent.id}-${Date.now()}`,
+        referenceCode: `HH-${ent.id.slice(-5).toUpperCase()}`,
+        amount,
+        transactionDate: new Date().toISOString().slice(0, 10),
+        idempotencyKey: `commpay:${ent.id}:${ent.paidAmount + amount}`,
+        createdBy: currentAccount.name,
+      });
+      return {
+        ...prev,
+        commissionEntitlements: (prev.commissionEntitlements || []).map((e) => {
+          if (e.id !== entitlementId) return e;
+          const paid = e.paidAmount + amount;
+          const rem = Math.max(0, e.grossAmount - paid);
+          return { ...e, paidAmount: paid, remainingAmount: rem, status: rem === 0 ? "PAID" : "PARTIALLY_PAID" };
+        }),
+        financialPostings: posting.ok && posting.posting ? [posting.posting, ...(prev.financialPostings || [])] : prev.financialPostings,
+      };
+    });
+    notify("Đã thanh toán hoa hồng & ghi bút toán tài chính.", "success");
+    return { ok: true };
+  };
+
+  const reverseCommissionEntitlement = (entitlementId: string, reason: string) => {
+    setState((prev) => ({
+      ...prev,
+      commissionEntitlements: (prev.commissionEntitlements || []).map((e) =>
+        e.id === entitlementId ? CommissionService.reverseEntitlement(e, reason) : e
+      ),
+    }));
+    notify("Đã đảo/thu hồi hoa hồng.", "warning");
+  };
+
+  const createCommissionDispute = (entitlementId: string, reason: string) => {
+    const ent = (state.commissionEntitlements || []).find((e) => e.id === entitlementId);
+    if (!ent) return;
+    const dispute = CommissionService.createDispute(entitlementId, ent.organizationId, currentAccount.name, reason);
+    setState((prev) => ({
+      ...prev,
+      commissionDisputes: [dispute, ...(prev.commissionDisputes || [])],
+      commissionEntitlements: (prev.commissionEntitlements || []).map((e) =>
+        e.id === entitlementId ? { ...e, status: "DISPUTED", disputeId: dispute.id } : e
+      ),
+    }));
+    notify("Đã tạo tranh chấp hoa hồng.", "warning");
+  };
+
+  const addPayable: AppContextValue["addPayable"] = (input) => {
+    const seq = String((state.payables?.length || 0) + 1).padStart(3, "0");
+    const rec: PayableRecord = {
+      ...input,
+      id: `ap-${Date.now()}`,
+      payableCode: `PC-${new Date().getFullYear()}-${seq}`,
+      paidAmount: 0,
+      remainingAmount: input.totalAmount,
+      status: "APPROVED",
+    };
+    setState((prev) => ({ ...prev, payables: [rec, ...(prev.payables || [])] }));
+    notify(`Đã tạo khoản phải trả ${rec.payableCode}.`, "success");
+  };
+
+  const payPayable: AppContextValue["payPayable"] = (payableId, amount) => {
+    const ap = (state.payables || []).find((p) => p.id === payableId);
+    if (!ap) return { ok: false, error: "Không tìm thấy công nợ phải trả." };
+    if (amount <= 0 || amount > ap.remainingAmount) return { ok: false, error: "Số tiền vượt số còn phải trả." };
+    setState((prev) => {
+      const postingType =
+        ap.sourceType === "MASTER_LEASE"
+          ? "MASTER_LEASE_PAYMENT"
+          : ap.sourceType === "COMMISSION"
+            ? "COMMISSION_PAYMENT"
+            : "SUPPLIER_PAYMENT";
+      const posting = FinancialPostingService.postTransaction(prev.financialPostings || [], {
+        organizationId: ap.organizationId,
+        propertyId: ap.propertyId,
+        buildingId: ap.buildingId,
+        type: postingType,
+        sourceModule: "AccountsPayable",
+        sourceEntity: "PayableRecord",
+        sourceId: `${ap.id}-${Date.now()}`,
+        referenceCode: ap.payableCode,
+        amount,
+        transactionDate: new Date().toISOString().slice(0, 10),
+        idempotencyKey: `appay:${ap.id}:${ap.paidAmount + amount}`,
+        createdBy: currentAccount.name,
+      });
+      return {
+        ...prev,
+        payables: (prev.payables || []).map((p) => {
+          if (p.id !== payableId) return p;
+          const paid = p.paidAmount + amount;
+          const rem = Math.max(0, p.totalAmount - paid);
+          return { ...p, paidAmount: paid, remainingAmount: rem, status: rem === 0 ? "PAID" : "PARTIALLY_PAID" };
+        }),
+        financialPostings: posting.ok && posting.posting ? [posting.posting, ...(prev.financialPostings || [])] : prev.financialPostings,
+      };
+    });
+    notify("Đã thanh toán khoản phải trả & ghi bút toán.", "success");
+    return { ok: true };
+  };
+
+  const generateRecurringBillsForPeriod = (periodYYYYMM: string) => {
+    let created = 0;
+    setState((prev) => {
+      const existing = prev.payables || [];
+      const additions: PayableRecord[] = [];
+      for (const rule of prev.recurringBills || []) {
+        const res = FinanceEngineService.generateRecurringPayableForPeriod(rule, periodYYYYMM, [...existing, ...additions]);
+        if (res.ok && res.payable && !res.duplicate) {
+          additions.push(res.payable);
+          created++;
+        }
+      }
+      return { ...prev, payables: [...additions, ...existing] };
+    });
+    notify(created > 0 ? `Đã sinh ${created} khoản chi định kỳ cho kỳ ${periodYYYYMM}.` : `Không có khoản chi mới cần sinh cho kỳ ${periodYYYYMM} (chống trùng).`, "info");
+    return created;
+  };
+
+  const reverseFinancialPosting: AppContextValue["reverseFinancialPosting"] = (postingId, reason) => {
+    const orig = (state.financialPostings || []).find((p) => p.id === postingId);
+    if (!orig) return { ok: false, error: "Không tìm thấy bút toán." };
+    const res = FinancialPostingService.reversePosting(orig, currentAccount.name, reason);
+    if (!res.ok || !res.updatedOriginal || !res.reversalPosting) return { ok: false, error: res.error };
+    setState((prev) => ({
+      ...prev,
+      financialPostings: [
+        res.reversalPosting!,
+        ...(prev.financialPostings || []).map((p) => (p.id === orig.id ? res.updatedOriginal! : p)),
+      ],
+    }));
+    notify(`Đã đảo bút toán ${orig.transactionId}.`, "warning");
+    return { ok: true };
+  };
+
+  const toggleAutomationRule = (ruleId: string) => {
+    setState((prev) => ({
+      ...prev,
+      automationRules: (prev.automationRules || []).map((r) =>
+        r.id === ruleId ? { ...r, enabled: !r.enabled } : r
+      ),
+    }));
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -2133,6 +2632,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         upsertMasterDataItem,
         toggleMasterDataStatus,
         markAllNotificationsRead,
+        createRoomTransferOrder,
+        approveRoomTransferOrder,
+        cancelRoomTransferOrder,
+        executeRoomTransferOrder,
+        recordQRScanEvent,
+        regenerateQRCode,
+        addPropertyOwner,
+        addMasterLease,
+        setSubleaseAuthorization,
+        recordOwnerDepositTx,
+        payMasterLeaseSchedule,
+        registerBrokerLead,
+        createLeadDispute,
+        upsertCommissionPolicy,
+        approveCommissionEntitlement,
+        payCommissionEntitlement,
+        reverseCommissionEntitlement,
+        createCommissionDispute,
+        addPayable,
+        payPayable,
+        generateRecurringBillsForPeriod,
+        reverseFinancialPosting,
+        toggleAutomationRule,
       }}
     >
       {children}

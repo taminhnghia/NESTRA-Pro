@@ -25,6 +25,7 @@ import { DEFAULT_BRAND_CONFIG } from "@/src/config/brand";
 import { DEFAULT_FEATURE_FLAGS } from "@/src/config/featureFlags";
 import { DEFAULT_AVAILABILITY_CONFIG } from "@/src/services/AvailabilityService";
 import { PROPERTY_IMAGES } from "./masterData";
+import { generateSeedV13 } from "./seedV13";
 
 function daysFromNow(offsetDays: number): string {
   const d = new Date();
@@ -158,6 +159,60 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     roleLabel: "Super Admin",
     defaultPath: "/admin/dashboard",
     description: "Kiểm duyệt xác thực, cấu hình thương hiệu, feature flags, Data Quality & audit logs",
+  },
+  {
+    id: "acc-owner",
+    name: "Ông Nguyễn Hoàng Nam (Demo)",
+    email: "owner.nam@nestra-demo.vn",
+    role: "property_owner",
+    roleLabel: "Chủ sở hữu BĐS (Owner Portal)",
+    organizationId: "org-1",
+    ownerId: "own-1",
+    defaultPath: "/owner/dashboard",
+    description: "Cổng Chủ sở hữu: xem tài sản, hợp đồng thuê tổng, lịch thanh toán, cọc chủ nhà & báo cáo tách biệt",
+  },
+  {
+    id: "acc-operator",
+    name: "Vận hành Thuê - Cho thuê lại (Demo)",
+    email: "operator@nestra-demo.vn",
+    role: "rental_operator",
+    roleLabel: "Đơn vị vận hành (Sublease)",
+    organizationId: "org-1",
+    defaultPath: "/host/rental-business",
+    description: "Quản lý hợp đồng thuê tổng, quyền sublease, môi giới, hoa hồng, công nợ phải trả & lợi nhuận",
+  },
+  {
+    id: "acc-broker",
+    name: "Phạm Minh Tuấn (Demo)",
+    email: "broker.tuan@nestra-demo.vn",
+    role: "broker",
+    roleLabel: "Môi giới độc lập",
+    organizationId: "org-1",
+    brokerId: "brk-1",
+    defaultPath: "/broker/dashboard",
+    description: "Cổng Môi giới: kho phòng được giao, CRM khách, đăng ký bảo hộ lead, deal & hoa hồng",
+  },
+  {
+    id: "acc-agency-owner",
+    name: "Lê Ngọc Trâm — Saigon Home (Demo)",
+    email: "agency@nestra-demo.vn",
+    role: "agency_owner",
+    roleLabel: "Chủ sàn môi giới",
+    organizationId: "org-1",
+    brokerId: "brk-2",
+    agencyId: "ag-1",
+    defaultPath: "/broker/dashboard",
+    description: "Quản lý sàn môi giới, nhân sự, kho phòng độc quyền và quyết toán hoa hồng chia tỷ lệ",
+  },
+  {
+    id: "acc-accountant",
+    name: "Kế toán Tài chính (Demo)",
+    email: "accountant@nestra-demo.vn",
+    role: "accountant",
+    roleLabel: "Kế toán",
+    organizationId: "org-1",
+    defaultPath: "/host/accounts-payable",
+    description: "Công nợ phải trả (AP), chi phí định kỳ, đối soát tài chính & dòng tiền",
   },
 ];
 
@@ -1034,8 +1089,8 @@ export function generateInitialDemoState(): AppStateData {
   const nowFullIso = new Date().toISOString();
 
   return {
-    schemaVersion: "1.2.0",
-    dataVersion: 2,
+    schemaVersion: "1.3.0",
+    dataVersion: 3,
     revision: 1,
     seedVersion: "1.2.0",
     updatedAt: nowFullIso,
@@ -1178,5 +1233,6 @@ export function generateInitialDemoState(): AppStateData {
     abuseReports: [
       { id: "rp-1", listingId: "lst-14", reason: "Chưa xác nhận phòng trống", detail: "Tin đã quá 7 ngày chưa được chủ nhà xác nhận lại.", status: "OPEN", createdAt: daysFromNow(-1) },
     ],
+    ...generateSeedV13(),
   };
 }

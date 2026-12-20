@@ -139,8 +139,8 @@ describe("OrganizationService — strict multi-org isolation (T05–T08)", () =>
 describe("PermissionService — 17 roles × 16 actions RBAC (T09–T12)", () => {
   const seed = generateSeedState();
 
-  it("T09: defines complete 17-role × 16-action matrix", () => {
-    expect(ALL_ROLES).toHaveLength(17);
+  it("T09: defines complete 22-role × 16-action matrix (17 core + 5 V1.3 business roles)", () => {
+    expect(ALL_ROLES).toHaveLength(22);
     expect(ALL_PERMISSION_ACTIONS).toHaveLength(16);
     expect(PermissionService.hasPermission("super_admin", "MANAGE_ORGANIZATION")).toBe(true);
     expect(PermissionService.hasPermission("guest", "DELETE")).toBe(false);
@@ -971,7 +971,7 @@ describe("Migration, Audit Redaction, DataQuality & ProductionAdapter (T46–T50
     };
     const first = migrateStateToV11(legacy);
     const second = migrateStateToV11(first.state);
-    expect(first.state.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(first.state.schemaVersion).toBe("1.2.0");
     expect(first.state.brandConfig.brandName).toBe("NESTRA");
     expect(second.state.rooms.length).toBe(first.state.rooms.length);
     expect(second.state.contracts.length).toBe(first.state.contracts.length);

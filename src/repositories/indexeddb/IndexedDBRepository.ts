@@ -1,14 +1,15 @@
 import { AppStateData } from "@/src/types/domain";
 import { DEFAULT_BRAND_CONFIG } from "@/src/config/brand";
 import { DEFAULT_AVAILABILITY_CONFIG } from "@/src/services/AvailabilityService";
+import { generateSeedV13 } from "@/src/data/seed/seedV13";
 
-export const SCHEMA_VERSION = "1.2.0";
-export const SEED_VERSION = "1.2.0";
-export const DATA_VERSION = 2;
-export const MIGRATION_VERSION = "1.2.0";
+export const SCHEMA_VERSION = "1.3.0";
+export const SEED_VERSION = "1.3.0";
+export const DATA_VERSION = 3;
+export const MIGRATION_VERSION = "1.3.0";
 
 const DB_NAME = "nestra_pro_db";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_NAME = "app_state";
 const STATE_RECORD_KEY = "primary_state";
 
@@ -183,13 +184,13 @@ export function migrateStateToV12(raw: AppStateData): { state: AppStateData; rep
 
   const migrated: AppStateData = {
     ...raw,
-    schemaVersion: SCHEMA_VERSION,
-    dataVersion: DATA_VERSION,
+    schemaVersion: "1.2.0",
+    dataVersion: 2,
     revision: typeof raw.revision === "number" && raw.revision > 0 ? raw.revision : 1,
     seedVersion: raw.seedVersion || SEED_VERSION,
     updatedAt: raw.updatedAt || nowISO,
     lastPersistedAt: raw.lastPersistedAt,
-    migrationVersion: MIGRATION_VERSION,
+    migrationVersion: "1.2.0",
     migrationCompletedAt: fromVersion !== SCHEMA_VERSION ? nowISO : raw.migrationCompletedAt || nowISO,
     lastMigratedAt: fromVersion !== SCHEMA_VERSION ? nowISO : raw.lastMigratedAt || nowISO,
     brandConfig: upgradedBrand,
@@ -245,6 +246,57 @@ export function migrateStateToV12(raw: AppStateData): { state: AppStateData; rep
       warnings,
     },
   };
+}
+
+/**
+ * Idempotent migration to V1.3.0.
+ * Preserves ALL existing V1.0/V1.1/V1.2 records and seeds V1.3 collections ONLY when undefined.
+ */
+export function migrateStateToV13(raw: AppStateData): { state: AppStateData; report: MigrationReport } {
+  const { state: v12, report } = migrateStateToV12(raw);
+  const seed13 = generateSeedV13();
+  const upgraded: AppStateData = {
+    ...v12,
+    schemaVersion: SCHEMA_VERSION,
+    dataVersion: DATA_VERSION,
+    migrationVersion: MIGRATION_VERSION,
+    roomTransferOrders: raw.roomTransferOrders ?? seed13.roomTransferOrders,
+    depositTransfers: raw.depositTransfers ?? seed13.depositTransfers,
+    financialPostings: raw.financialPostings ?? seed13.financialPostings,
+    qrResolutionEvents: raw.qrResolutionEvents ?? seed13.qrResolutionEvents,
+    propertyOwners: raw.propertyOwners ?? seed13.propertyOwners,
+    ownershipShares: raw.ownershipShares ?? seed13.ownershipShares,
+    businessModels: raw.businessModels ?? seed13.businessModels,
+    masterLeases: raw.masterLeases ?? seed13.masterLeases,
+    subleasePermissions: raw.subleasePermissions ?? seed13.subleasePermissions,
+    ownerDeposits: raw.ownerDeposits ?? seed13.ownerDeposits,
+    masterLeaseSchedules: raw.masterLeaseSchedules ?? seed13.masterLeaseSchedules,
+    managementAgreements: raw.managementAgreements ?? seed13.managementAgreements,
+    revenueSharingRules: raw.revenueSharingRules ?? seed13.revenueSharingRules,
+    propertyInvestments: raw.propertyInvestments ?? seed13.propertyInvestments,
+    brokerAgencies: raw.brokerAgencies ?? seed13.brokerAgencies,
+    brokers: raw.brokers ?? seed13.brokers,
+    brokerAssignments: raw.brokerAssignments ?? seed13.brokerAssignments,
+    brokerLeads: raw.brokerLeads ?? seed13.brokerLeads,
+    leadRegistrations: raw.leadRegistrations ?? seed13.leadRegistrations,
+    brokerDeals: raw.brokerDeals ?? seed13.brokerDeals,
+    leadDisputes: raw.leadDisputes ?? seed13.leadDisputes,
+    commissionPolicies: raw.commissionPolicies ?? seed13.commissionPolicies,
+    commissionEntitlements: raw.commissionEntitlements ?? seed13.commissionEntitlements,
+    commissionSettlements: raw.commissionSettlements ?? seed13.commissionSettlements,
+    commissionDisputes: raw.commissionDisputes ?? seed13.commissionDisputes,
+    suppliers: raw.suppliers ?? seed13.suppliers,
+    payables: raw.payables ?? seed13.payables,
+    recurringBills: raw.recurringBills ?? seed13.recurringBills,
+    utilityMeterNodes: raw.utilityMeterNodes ?? seed13.utilityMeterNodes,
+    iotDevices: raw.iotDevices ?? seed13.iotDevices,
+    accessGrants: raw.accessGrants ?? seed13.accessGrants,
+    vehicleRegistrations: raw.vehicleRegistrations ?? seed13.vehicleRegistrations,
+    storeProducts: raw.storeProducts ?? seed13.storeProducts,
+    containerLedgers: raw.containerLedgers ?? seed13.containerLedgers,
+    automationRules: raw.automationRules ?? seed13.automationRules,
+  };
+  return { state: upgraded, report };
 }
 
 function openDB(): Promise<IDBDatabase | null> {
@@ -361,7 +413,7 @@ export const IndexedDBRepository = {
         req.onsuccess = () => {
           const raw = req.result as AppStateData | undefined;
           if (!raw) return resolve(null);
-          resolve(migrateStateToV12(raw).state);
+          resolve(migrateStateToV13(raw).state);
         };
         req.onerror = () => resolve(null);
       } catch {
@@ -407,7 +459,7 @@ export const IndexedDBRepository = {
         if (!parsed.schemaVersion || parsed.schemaVersion < SCHEMA_VERSION) {
           this.saveLocalBackup(raw);
         }
-        return migrateStateToV12(parsed).state;
+        return migrateStateToV13(parsed).state;
       }
     } catch {
       return null;
@@ -444,7 +496,7 @@ export const IndexedDBRepository = {
       if (!Array.isArray(parsed.organizations) || !Array.isArray(parsed.rooms) || !Array.isArray(parsed.listings)) {
         return { ok: false, error: "Thiếu dữ liệu bắt buộc (organizations, rooms, listings)." };
       }
-      return { ok: true, data: migrateStateToV12(parsed as AppStateData).state };
+      return { ok: true, data: migrateStateToV13(parsed as AppStateData).state };
     } catch {
       return { ok: false, error: "Không thể giải mã JSON — file backup bị lỗi." };
     }

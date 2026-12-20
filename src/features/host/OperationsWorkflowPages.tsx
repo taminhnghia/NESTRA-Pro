@@ -4,8 +4,18 @@ import { useApp } from "@/src/contexts/AppContext";
 import { OperationsService } from "@/src/services/OperationsService";
 import { formatVND } from "@/src/utils/format";
 
+import { DepositService } from "@/src/services/DepositService";
+
 export function RoomTransferPage() {
-  const { state, activeOrganization, transferRoom } = useApp();
+  const {
+    state,
+    activeOrganization,
+    transferRoom,
+    createRoomTransferOrder,
+    approveRoomTransferOrder,
+    executeRoomTransferOrder,
+    cancelRoomTransferOrder,
+  } = useApp();
   const orgId = activeOrganization?.id || state.organizations[0]?.id || "";
   const activeContracts = state.contracts.filter(
     (c) => c.organizationId === orgId && ["ACTIVE", "EXPIRING_SOON"].includes(c.status)
@@ -13,74 +23,148 @@ export function RoomTransferPage() {
   const vacantRooms = state.rooms.filter(
     (r) => r.organizationId === orgId && r.status === "AVAILABLE" && r.operationalStatus !== "MAINTENANCE"
   );
+  const orders = (state.roomTransferOrders || []).filter((o) => o.organizationId === orgId);
 
   const [contractId, setContractId] = useState(activeContracts[0]?.id || "");
   const [toRoomId, setToRoomId] = useState(vacantRooms[0]?.id || "");
   const [transferDate, setTransferDate] = useState(new Date().toISOString().slice(0, 10));
   const [newRent, setNewRent] = useState(vacantRooms[0]?.baseRent || 4000000);
+  const [newDepositReq, setNewDepositReq] = useState(vacantRooms[0]?.depositAmount || vacantRooms[0]?.baseRent || 4000000);
   const [reason, setReason] = useState("Khách yêu cầu nâng cấp phòng");
+
+  const today = new Date().toISOString().slice(0, 10);
+  const isFutureDate = transferDate > today;
+  const sourceDeposit = state.deposits.find((d) => d.contractId === contractId);
+  const carryPreview = useMemo(
+    () => DepositService.computeCarryForward(sourceDeposit, newDepositReq),
+    [sourceDeposit, newDepositReq]
+  );
 
   const handleTransfer = (e: React.FormEvent) => {
     e.preventDefault();
     if (!contractId || !toRoomId) return;
-    transferRoom({ contractId, toRoomId, transferDate, newMonthlyRent: newRent, reason });
+    if (isFutureDate) {
+      createRoomTransferOrder({
+        contractId,
+        toRoomId,
+        scheduledTransferDate: transferDate,
+        newMonthlyRent: newRent,
+        newDepositRequirement: newDepositReq,
+        reason,
+      });
+    } else {
+      transferRoom({ contractId, toRoomId, transferDate, newMonthlyRent: newRent, reason });
+    }
   };
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-bold text-[#102A43] dark:text-white flex items-center gap-2">
-          <ArrowRightLeft className="w-5 h-5 text-[#00A982]" /> Chuyển phòng (C03)
+          <ArrowRightLeft className="w-5 h-5 text-[#00A982]" /> Chuyển phòng & Kết chuyển cọc (A01 / A02)
         </h2>
-        <p className="text-sm text-[#64748B]">Bảo toàn hợp đồng, giữ nguyên liên kết sổ cọc, chuyển phòng cũ về Trống và khóa phòng mới sang Đang thuê.</p>
+        <p className="text-sm text-[#64748B]">
+          Chuyển tương lai sẽ tạo <strong>Lệnh chuyển phòng</strong> giữ nguyên hợp đồng & phòng cũ đang ở. Chuyển tiền cọc chỉ dựa trên số dư thực nhận (không tạo phiếu thu trùng).
+        </p>
       </div>
 
-      <form onSubmit={handleTransfer} className="max-w-2xl p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4 text-xs">
-        <label className="block">
-          <span className="text-[#64748B] block mb-1 font-medium">Hợp đồng đang hiệu lực</span>
-          <select value={contractId} onChange={(e) => setContractId(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800">
-            {activeContracts.map((c) => {
-              const room = state.rooms.find((r) => r.id === c.roomId);
-              const tenant = state.tenants.find((t) => t.id === c.tenantId);
-              return <option key={c.id} value={c.id}>{c.code} · {room?.code} · {tenant?.fullName} ({formatVND(c.monthlyRent)})</option>;
-            })}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-[#64748B] block mb-1 font-medium">Phòng đích (chỉ hiện phòng đang trống)</span>
-          <select
-            value={toRoomId}
-            onChange={(e) => {
-              setToRoomId(e.target.value);
-              const target = vacantRooms.find((r) => r.id === e.target.value);
-              if (target) setNewRent(target.baseRent);
-            }}
-            className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800"
-          >
-            <option value="">-- Chọn phòng trống --</option>
-            {vacantRooms.map((r) => (
-              <option key={r.id} value={r.id}>{r.code} · {r.area} m² · {formatVND(r.baseRent)}</option>
-            ))}
-          </select>
-        </label>
-        <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <form onSubmit={handleTransfer} className="lg:col-span-6 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4 text-xs">
           <label className="block">
-            <span className="text-[#64748B] block mb-1 font-medium">Ngày chuyển</span>
-            <input type="date" value={transferDate} onChange={(e) => setTransferDate(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800" />
+            <span className="text-[#64748B] block mb-1 font-medium">Hợp đồng đang hiệu lực</span>
+            <select value={contractId} onChange={(e) => setContractId(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800">
+              {activeContracts.map((c) => {
+                const room = state.rooms.find((r) => r.id === c.roomId);
+                const tenant = state.tenants.find((t) => t.id === c.tenantId);
+                return <option key={c.id} value={c.id}>{c.code} · {room?.code} · {tenant?.fullName} ({formatVND(c.monthlyRent)})</option>;
+              })}
+            </select>
           </label>
           <label className="block">
-            <span className="text-[#64748B] block mb-1 font-medium">Giá thuê mới (đ)</span>
-            <input type="number" step={100000} value={newRent} onChange={(e) => setNewRent(Number(e.target.value) || 0)} className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 font-mono" />
+            <span className="text-[#64748B] block mb-1 font-medium">Phòng đích (chỉ hiện phòng đang trống)</span>
+            <select
+              value={toRoomId}
+              onChange={(e) => {
+                setToRoomId(e.target.value);
+                const target = vacantRooms.find((r) => r.id === e.target.value);
+                if (target) {
+                  setNewRent(target.baseRent);
+                  setNewDepositReq(target.depositAmount || target.baseRent);
+                }
+              }}
+              className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800"
+            >
+              <option value="">-- Chọn phòng trống --</option>
+              {vacantRooms.map((r) => (
+                <option key={r.id} value={r.id}>{r.code} · {r.area} m² · {formatVND(r.baseRent)}</option>
+              ))}
+            </select>
           </label>
+          <div className="grid grid-cols-3 gap-3">
+            <label className="block">
+              <span className="text-[#64748B] block mb-1 font-medium">Ngày chuyển</span>
+              <input type="date" value={transferDate} onChange={(e) => setTransferDate(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800" />
+            </label>
+            <label className="block">
+              <span className="text-[#64748B] block mb-1 font-medium">Giá thuê mới</span>
+              <input type="number" step={100000} value={newRent} onChange={(e) => setNewRent(Number(e.target.value) || 0)} className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 font-mono" />
+            </label>
+            <label className="block">
+              <span className="text-[#64748B] block mb-1 font-medium">Yêu cầu cọc mới</span>
+              <input type="number" step={100000} value={newDepositReq} onChange={(e) => setNewDepositReq(Number(e.target.value) || 0)} className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 font-mono" />
+            </label>
+          </div>
+          <label className="block">
+            <span className="text-[#64748B] block mb-1 font-medium">Lý do chuyển phòng</span>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800" />
+          </label>
+          <div className="p-3.5 rounded-xl bg-[#E5F8F2]/60 dark:bg-emerald-950/30 space-y-1 text-xs">
+            <p className="font-semibold text-[#007F64]">Xem trước kết chuyển tiền cọc (A02 — chỉ dựa trên số dư thực nhận)</p>
+            <div className="flex justify-between"><span>Cọc thực giữ ở phòng cũ</span><span className="font-mono font-bold">{formatVND(carryPreview.oldDepositBalance)}</span></div>
+            <div className="flex justify-between"><span>Số tiền kết chuyển sang phòng mới</span><span className="font-mono font-bold text-[#007F64]">{formatVND(carryPreview.amountCarried)}</span></div>
+            <div className="flex justify-between"><span>Cần thu thêm cọc</span><span className="font-mono text-[#FF6846]">{formatVND(carryPreview.requiredAdditionalDeposit)}</span></div>
+            <div className="flex justify-between"><span>Cọc dư cần xử lý/hoàn</span><span className="font-mono">{formatVND(carryPreview.excessDepositToResolve)}</span></div>
+          </div>
+          <button type="submit" disabled={!contractId || !toRoomId} className="px-5 py-2.5 rounded-xl bg-[#00A982] disabled:opacity-50 text-white font-semibold">
+            {isFutureDate ? "Tạo lệnh chuyển phòng tương lai (giữ phòng cũ)" : "Thực thi chuyển phòng ngay"}
+          </button>
+        </form>
+
+        <div className="lg:col-span-6 space-y-3">
+          <h3 className="text-sm font-bold text-[#102A43] dark:text-white">Danh sách lệnh chuyển phòng ({orders.length})</h3>
+          {orders.length === 0 ? (
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 text-xs text-[#64748B]">
+              Chọn ngày chuyển trong tương lai ở biểu mẫu bên trái để kiểm thử tạo Lệnh chuyển phòng mà không làm trống sớm phòng hiện tại.
+            </div>
+          ) : (
+            orders.map((o) => (
+              <div key={o.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono font-bold text-[#007F64]">{o.transferCode}</span>
+                  <span className="font-bold px-2 py-0.5 rounded-full bg-[#F5F7FA] dark:bg-slate-800">{o.status}</span>
+                </div>
+                <p className="text-[#64748B]">Ngày dự kiến: <strong>{o.scheduledTransferDate}</strong> · Giá mới: {formatVND(o.newRent)}</p>
+                <p className="text-[#64748B]">Cọc cũ: {formatVND(o.oldDepositBalance)} · Yêu cầu mới: {formatVND(o.newDepositRequirement)} · Bổ sung: {formatVND(o.requiredAdditionalDeposit)}</p>
+                {o.status !== "COMPLETED" && o.status !== "CANCELLED" && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {o.status === "SCHEDULED" && (
+                      <button type="button" onClick={() => approveRoomTransferOrder(o.id)} className="px-3 py-1 rounded-lg bg-[#102A43] text-white font-semibold">
+                        Duyệt lệnh
+                      </button>
+                    )}
+                    <button type="button" onClick={() => executeRoomTransferOrder(o.id)} className="px-3 py-1 rounded-lg bg-[#00A982] text-white font-semibold">
+                      Thực thi & Chuyển cọc
+                    </button>
+                    <button type="button" onClick={() => cancelRoomTransferOrder(o.id)} className="px-3 py-1 rounded-lg bg-[#FFF1EE] text-[#FF6846] font-semibold">
+                      Hủy & Mở phòng đích
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
         </div>
-        <label className="block">
-          <span className="text-[#64748B] block mb-1 font-medium">Lý do chuyển phòng</span>
-          <input value={reason} onChange={(e) => setReason(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800" />
-        </label>
-        <button type="submit" disabled={!contractId || !toRoomId} className="px-5 py-2.5 rounded-xl bg-[#00A982] disabled:opacity-50 text-white font-semibold">
-          Xác nhận chuyển phòng
-        </button>
-      </form>
+      </div>
     </div>
   );
 }
