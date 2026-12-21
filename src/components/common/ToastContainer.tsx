@@ -1,8 +1,9 @@
 import { X, CheckCircle2, Info, AlertTriangle, AlertCircle } from "lucide-react";
 import { useApp } from "@/src/contexts/AppContext";
+import { localizeToastMessage } from "@/src/i18n/contentLocalizer";
 
 export function ToastContainer() {
-  const { toasts, dismissToast } = useApp();
+  const { toasts, dismissToast, language } = useApp();
   if (toasts.length === 0) return null;
 
   return (
@@ -34,10 +35,10 @@ export function ToastContainer() {
             className="flex items-start gap-2.5 px-4 py-3 bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-md text-sm text-[#0F172A] dark:text-slate-100"
           >
             <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${toneClass}`} />
-            <p className="flex-1 leading-snug">{t.text}</p>
+            <p className="flex-1 leading-snug">{localizeToastMessage(t.text, language)}</p>
             <button
               onClick={() => dismissToast(t.id)}
-              aria-label="Đóng thông báo"
+              aria-label={language === "en" ? "Dismiss notification" : "Đóng thông báo"}
               className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5"
             >
               <X className="w-4 h-4" />

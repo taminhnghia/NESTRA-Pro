@@ -5,10 +5,27 @@ import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { useApp } from "@/src/contexts/AppContext";
 import { QR_TYPE_LABELS_VI, QRService } from "@/src/services/QRService";
 import { formatVND } from "@/src/utils/format";
+import type { QRCodeType } from "@/src/types/domain";
+
+const QR_TYPE_LABELS_EN: Record<QRCodeType, string> = {
+  BUILDING: "Building QR",
+  ROOM: "Room QR (Public)",
+  TENANT_INVITE: "Tenant Invite QR",
+  CONTRACT: "Contract QR (Private)",
+  INVOICE: "Invoice QR (Private)",
+  METER: "Utility Meter QR",
+  ASSET: "Asset QR",
+  MAINTENANCE: "Maintenance Request QR",
+  BOOKING: "Viewing Booking QR",
+  HANDOVER: "Handover Record QR",
+  BROKER_REFERRAL: "Broker Referral QR",
+  PRODUCT: "Product / NESTRA Mart QR",
+};
 
 export function QRResolverPage() {
   const { token = "" } = useParams<{ token: string }>();
   const { state, currentAccount, recordQRScanEvent, switchAccount, language } = useApp();
+  const isEn = language === "en";
   const loggedRef = useRef<string>("");
 
   const result = useMemo(
@@ -24,6 +41,12 @@ export function QRResolverPage() {
     }
   }, [token, result, currentAccount.id, recordQRScanEvent]);
 
+  const typeLabel = result.record
+    ? isEn
+      ? QR_TYPE_LABELS_EN[result.record.type]
+      : QR_TYPE_LABELS_VI[result.record.type]
+    : "";
+
   return (
     <PublicLayout>
       <div className="max-w-xl mx-auto px-4 py-16 space-y-6">
@@ -34,16 +57,16 @@ export function QRResolverPage() {
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-[#007F64]">
-                NESTRA QR Resolver
+                {isEn ? "NESTRA QR Resolver" : "Bộ giải mã QR NESTRA"}
               </p>
               <h1 className="text-xl font-bold text-[#102A43] dark:text-white">
-                {language === "en" ? "QR Token Verification" : "Xác thực mã QR điều hướng"}
+                {isEn ? "QR Token Verification" : "Xác thực mã QR điều hướng"}
               </h1>
             </div>
           </div>
 
           <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 font-mono text-xs text-[#64748B] break-all">
-            Token: {token || "—"}
+            {isEn ? "Token:" : "Mã xác thực:"} {token || "—"}
           </div>
 
           {result.ok && result.record && result.targetSummary ? (
@@ -52,12 +75,17 @@ export function QRResolverPage() {
                 <CheckCircle2 className="w-5 h-5 text-[#007F64] shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-[#007F64]">
-                    {QR_TYPE_LABELS_VI[result.record.type]} · {result.record.isPublic ? "Công khai" : "Riêng tư (Đã xác thực)"}
+                    {typeLabel} ·{" "}
+                    {result.record.isPublic
+                      ? isEn ? "Public" : "Công khai"
+                      : isEn ? "Private (Authenticated)" : "Riêng tư (Đã xác thực)"}
                   </p>
                   <p className="text-base font-bold text-[#102A43] dark:text-white">
                     {result.targetSummary.title}
                   </p>
-                  <p className="text-sm text-[#64748B]">{result.targetSummary.subtitle}</p>
+                  <p className="text-sm text-[#64748B]">
+                    {isEn ? typeLabel : result.targetSummary.subtitle}
+                  </p>
                   {typeof result.targetSummary.amount === "number" && (
                     <p className="font-mono text-sm font-bold text-[#007F64] tabular-nums">
                       {formatVND(result.targetSummary.amount, false, language)}
@@ -71,14 +99,14 @@ export function QRResolverPage() {
                   to={result.targetPath || "/"}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#102A43] hover:bg-[#1a3d5f] text-white text-sm font-semibold transition-colors"
                 >
-                  {language === "en" ? "Open target page" : "Mở trang đích"}
+                  {isEn ? "Open target page" : "Mở trang đích"}
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
                   to="/tim-kiem"
                   className="px-5 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 text-sm font-semibold text-[#102A43] dark:text-white"
                 >
-                  {language === "en" ? "Browse rooms" : "Xem kho phòng"}
+                  {isEn ? "Browse rooms" : "Xem kho phòng"}
                 </Link>
               </div>
             </div>
@@ -95,14 +123,24 @@ export function QRResolverPage() {
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-[#102A43] dark:text-white">
                     {result.outcome === "DENIED_AUTH"
-                      ? "Yêu cầu quyền truy cập"
+                      ? isEn ? "Access permission required" : "Yêu cầu quyền truy cập"
                       : result.outcome === "DENIED_REVOKED"
-                        ? "Mã QR đã bị thu hồi"
+                        ? isEn ? "QR code revoked" : "Mã QR đã bị thu hồi"
                         : result.outcome === "DENIED_EXPIRED"
-                          ? "Mã QR đã hết hạn"
-                          : "Không tìm thấy mã QR"}
+                          ? isEn ? "QR code expired" : "Mã QR đã hết hạn"
+                          : isEn ? "QR code not found" : "Không tìm thấy mã QR"}
                   </p>
-                  <p className="text-sm text-[#64748B]">{result.error}</p>
+                  <p className="text-sm text-[#64748B]">
+                    {result.outcome === "DENIED_AUTH"
+                      ? isEn
+                        ? "This QR record is private. Please switch to an authorized account to view it."
+                        : result.error
+                      : result.outcome === "DENIED_REVOKED"
+                        ? isEn ? "This QR token has been revoked by its administrator." : result.error
+                        : result.outcome === "DENIED_EXPIRED"
+                          ? isEn ? "This QR token is past its expiration date." : result.error
+                          : isEn ? "No matching QR record was found for this token." : result.error}
+                  </p>
                 </div>
               </div>
 
@@ -113,21 +151,23 @@ export function QRResolverPage() {
                     onClick={() => switchAccount("acc-landlord")}
                     className="px-4 py-2.5 rounded-xl bg-[#00A982] hover:bg-[#007F64] text-white text-sm font-semibold"
                   >
-                    Chuyển sang Chủ nhà (Demo) để kiểm tra
+                    {isEn ? "Switch to Host (Demo) to inspect" : "Chuyển sang Chủ nhà (Thử nghiệm) để kiểm tra"}
                   </button>
                 )}
                 <Link
                   to="/"
                   className="px-4 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 text-sm font-semibold text-[#102A43] dark:text-white"
                 >
-                  Về trang chủ
+                  {isEn ? "Back to home" : "Về trang chủ"}
                 </Link>
               </div>
             </div>
           )}
 
           <p className="text-xs text-[#64748B] pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-            Bảo mật A04: Mã QR NESTRA chỉ chứa token ngẫu nhiên CSPRNG mờ (opaque token) — tuyệt đối không nhúng số dư, thông tin cá nhân hay nội dung hợp đồng trực tiếp trong URL.
+            {isEn
+              ? "Security notice: NESTRA QR codes carry only cryptographically random opaque tokens — balances, personal data, and contract terms are never embedded in the URL."
+              : "Bảo mật A04: Mã QR NESTRA chỉ chứa chuỗi mã ngẫu nhiên bảo mật mờ — tuyệt đối không nhúng số dư, thông tin cá nhân hay nội dung hợp đồng trực tiếp trong đường dẫn."}
           </p>
         </div>
       </div>

@@ -20,6 +20,7 @@ import { PROPERTY_CATEGORIES, PROPERTY_IMAGES, FAQS, CITIES_MASTER } from "@/src
 import { hoursSince, formatVND } from "@/src/utils/format";
 import { TRANSLATIONS } from "@/src/i18n/translations";
 import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService";
+import { FAQS_EN, localizeCity, localizeGuide, localizeUnit } from "@/src/i18n/contentLocalizer";
 
 export function HomePage() {
   const { state, language } = useApp();
@@ -261,7 +262,7 @@ export function HomePage() {
                 {language === "en" ? cat.nameEn : cat.nameVi}
               </span>
               <span className="text-xs text-[#64748B] dark:text-slate-400 mt-2">
-                {cat.rentUnit}
+                {localizeUnit(cat.rentUnit, language)}
               </span>
             </Link>
           ))}
@@ -428,7 +429,7 @@ export function HomePage() {
                 to={`/tim-kiem?city=${encodeURIComponent(city.name)}`}
                 className="p-4 rounded-xl border border-[#E2E8F0] dark:border-slate-800 hover:border-[#00A982] transition-colors bg-white dark:bg-slate-900"
               >
-                <p className="font-semibold text-[#102A43] dark:text-white">{city.name}</p>
+                <p className="font-semibold text-[#102A43] dark:text-white">{localizeCity(city.name, language)}</p>
                 <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 tabular-nums">
                   {count > 0
                     ? `${count} ${t.home.cityListingsPrefix} · ${t.home.cityFromPrefix} ${formatVND(minPrice, true, language)}`
@@ -451,28 +452,31 @@ export function HomePage() {
           </Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {state.guides.map((g) => (
-            <Link
-              key={g.id}
-              to={`/cam-nang/${g.slug}`}
-              className="group rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col"
-            >
-              <div className="aspect-[16/10] overflow-hidden bg-[#F5F7FA] dark:bg-slate-800">
-                <SafeImage src={g.image} alt={g.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />
-              </div>
-              <div className="p-4 flex flex-col flex-1">
-                <p className="text-xs text-[#64748B] dark:text-slate-400 mb-1.5">
-                  {g.category} · {g.readMinutes} {t.home.readMinutes}
-                </p>
-                <h3 className="text-base font-semibold text-[#0F172A] dark:text-white leading-snug group-hover:text-[#007F64]">
-                  {g.title}
-                </h3>
-                <p className="text-xs text-[#64748B] dark:text-slate-400 mt-2 line-clamp-2">
-                  {g.excerpt}
-                </p>
-              </div>
-            </Link>
-          ))}
+          {state.guides.map((rawGuide) => {
+            const g = localizeGuide(rawGuide, language);
+            return (
+              <Link
+                key={g.id}
+                to={`/cam-nang/${g.slug}`}
+                className="group rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col"
+              >
+                <div className="aspect-[16/10] overflow-hidden bg-[#F5F7FA] dark:bg-slate-800">
+                  <SafeImage src={g.image} alt={g.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />
+                </div>
+                <div className="p-4 flex flex-col flex-1">
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 mb-1.5">
+                    {g.category} · {g.readMinutes} {t.home.readMinutes}
+                  </p>
+                  <h3 className="text-base font-semibold text-[#0F172A] dark:text-white leading-snug group-hover:text-[#007F64]">
+                    {g.title}
+                  </h3>
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 mt-2 line-clamp-2">
+                    {g.excerpt}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
 
         {/* FAQ Accordion */}
@@ -481,7 +485,7 @@ export function HomePage() {
             {t.home.faqTitle}
           </h2>
           <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 border-y border-[#E2E8F0] dark:border-slate-800">
-            {FAQS.map((item, idx) => {
+            {(language === "en" ? FAQS_EN : FAQS).map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
                 <div key={item.q}>

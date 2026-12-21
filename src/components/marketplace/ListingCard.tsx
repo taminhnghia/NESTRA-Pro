@@ -7,6 +7,7 @@ import { useHousehold } from "@/src/contexts/HouseholdContext";
 import { estimateWithHouseholdProfile } from "@/src/utils/calculator";
 import { SafeImage } from "@/src/components/common/SafeImage";
 import { TRANSLATIONS } from "@/src/i18n/translations";
+import { localizeAddress, localizeListingTitle } from "@/src/i18n/contentLocalizer";
 
 interface ListingCardProps {
   listing: Listing;
@@ -39,7 +40,7 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
         <Link to={`/phong/${listing.slug}`} className="block w-full h-full">
           <SafeImage
             src={listing.images[0]}
-            alt={listing.title}
+            alt={localizeListingTitle(listing, language)}
             className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
           />
         </Link>
@@ -73,7 +74,7 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
         {listing.hasVideo && (
           <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/65 text-white text-xs font-medium backdrop-blur-sm">
             <Play className="w-3 h-3 fill-current" />
-            <span>Video</span>
+            <span>{language === "en" ? "Reels" : "Video"}</span>
           </div>
         )}
       </div>
@@ -107,11 +108,11 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
           to={`/phong/${listing.slug}`}
           className="text-[15px] font-semibold text-[#0F172A] dark:text-white leading-snug line-clamp-2 hover:text-[#007F64] dark:hover:text-emerald-400 transition-colors"
         >
-          {listing.title}
+          {localizeListingTitle(listing, language)}
         </Link>
 
         <p className="text-xs text-[#64748B] dark:text-slate-400 line-clamp-1">
-          {listing.publicAddress} · {listing.area} m² · {t.common.maxPeople} {listing.maxOccupants} {t.common.people}
+          {localizeAddress(listing.publicAddress, language)} · {listing.area} m² · {t.common.maxPeople} {listing.maxOccupants} {t.common.people}
         </p>
 
         {matchScore !== undefined && (

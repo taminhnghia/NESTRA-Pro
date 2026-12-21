@@ -8,6 +8,7 @@ import { formatVND } from "@/src/utils/format";
 
 export function RentalSimulatorPage() {
   const { language, createProperty, activeOrganization, notify } = useApp();
+  const isEn = language === "en";
   const [totalRooms, setTotalRooms] = useState(12);
   const [avgRent, setAvgRent] = useState(4500000);
   const [occupancyPercent, setOccupancyPercent] = useState(85);
@@ -34,23 +35,37 @@ export function RentalSimulatorPage() {
 
   const handleSaveDraft = () => {
     if (!activeOrganization) {
-      notify("Vui lòng chuyển sang tài khoản Chủ nhà / Vận hành để lưu BĐS nháp.", "warning");
+      notify(
+        isEn
+          ? "Please switch to a Host / Operator account to save a draft property."
+          : "Vui lòng chuyển sang tài khoản Chủ nhà / Vận hành để lưu bất động sản nháp.",
+        "warning"
+      );
       return;
     }
     createProperty({
       organizationId: activeOrganization.id,
       code: `SIM-${String(Date.now()).slice(-4)}`,
-      name: `Dự án mô phỏng ${totalRooms} phòng`,
+      name: isEn ? `Simulated Project (${totalRooms} rooms)` : `Dự án mô phỏng ${totalRooms} phòng`,
       propertyType: "boarding_house",
       managementType: masterLeaseCost > 0 ? "master_lease" : "owned_operated",
-      province: "TP.HCM",
-      ward: "Đang cập nhật",
-      addressDisplay: "Dự thảo tạo từ Rental Business Simulator",
-      description: `Mô phỏng: ${totalRooms} phòng, giá TB ${avgRent.toLocaleString("vi-VN")} đ, lợi nhuận dự kiến ${result.monthlyProfit.toLocaleString("vi-VN")} đ/tháng.`,
+      province: isEn ? "Ho Chi Minh City" : "TP.HCM",
+      ward: isEn ? "Updating" : "Đang cập nhật",
+      addressDisplay: isEn
+        ? "Draft created from Rental Business Simulator"
+        : "Dự thảo tạo từ công cụ mô phỏng kinh doanh cho thuê",
+      description: isEn
+        ? `Simulation: ${totalRooms} rooms, avg rent ${avgRent.toLocaleString("en-US")} VND, est. profit ${result.monthlyProfit.toLocaleString("en-US")} VND/mo.`
+        : `Mô phỏng: ${totalRooms} phòng, giá trung bình ${avgRent.toLocaleString("vi-VN")} đ, lợi nhuận dự kiến ${result.monthlyProfit.toLocaleString("vi-VN")} đ/tháng.`,
       images: [],
       status: "PAUSED",
     });
-    notify("Đã lưu thành bất động sản nháp trong Host Portal.", "success");
+    notify(
+      isEn
+        ? "Saved as a draft property in Host Portal."
+        : "Đã lưu thành bất động sản nháp trong Cổng Chủ nhà.",
+      "success"
+    );
   };
 
   return (
@@ -60,21 +75,21 @@ export function RentalSimulatorPage() {
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-[#007F64] inline-flex items-center gap-1.5">
               <Calculator className="w-4 h-4" />
-              {language === "en" ? "Rental Business Simulator" : "Công cụ mô phỏng kinh doanh cho thuê"}
+              {isEn ? "Rental Business Simulator" : "Công cụ mô phỏng kinh doanh cho thuê"}
             </p>
             <h1 className="text-2xl sm:text-3xl font-bold text-[#102A43] dark:text-white">
-              {language === "en"
+              {isEn
                 ? "Master Lease & Sublease Profitability Simulator"
                 : "Mô phỏng lợi nhuận thuê tổng & cho thuê lại"}
             </h1>
             <p className="text-sm text-[#64748B] max-w-2xl">
-              {language === "en"
+              {isEn
                 ? "Estimate monthly profit, break-even occupancy, payback period, and required capital before signing a master lease."
                 : "Tính nhanh lợi nhuận tháng, tỷ lệ lấp đầy hòa vốn, thời gian hoàn vốn và tổng vốn cần chuẩn bị trước khi ký hợp đồng thuê tổng."}
             </p>
           </div>
           <span className="self-start md:self-auto px-3 py-1 rounded-full bg-[#FFF1EE] text-[#FF6846] text-xs font-semibold">
-            {language === "en" ? "Simulated forecast only" : "Kết quả giả lập — tham khảo"}
+            {isEn ? "Simulated forecast only" : "Kết quả giả lập — tham khảo"}
           </span>
         </div>
 
@@ -82,39 +97,55 @@ export function RentalSimulatorPage() {
           {/* Inputs */}
           <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4">
             <h2 className="font-bold text-[#102A43] dark:text-white">
-              {language === "en" ? "Model Assumptions" : "Giả định đầu vào"}
+              {isEn ? "Model Assumptions" : "Giả định đầu vào"}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <label className="space-y-1">
-                <span className="text-xs text-[#64748B]">Số phòng khai thác</span>
+                <span className="text-xs text-[#64748B]">
+                  {isEn ? "Total rooms" : "Số phòng khai thác"}
+                </span>
                 <input type="number" min={1} max={500} value={totalRooms} onChange={(e) => setTotalRooms(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono" />
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-[#64748B]">Tỷ lệ lấp đầy (%)</span>
+                <span className="text-xs text-[#64748B]">
+                  {isEn ? "Occupancy rate (%)" : "Tỷ lệ lấp đầy (%)"}
+                </span>
                 <input type="number" min={0} max={100} value={occupancyPercent} onChange={(e) => setOccupancyPercent(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono" />
               </label>
               <label className="space-y-1 sm:col-span-2">
-                <span className="text-xs text-[#64748B]">Giá thuê TB / phòng / tháng (VND)</span>
+                <span className="text-xs text-[#64748B]">
+                  {isEn ? "Average rent / room / month (VND)" : "Giá thuê trung bình / phòng / tháng (VND)"}
+                </span>
                 <input type="number" step={100000} value={avgRent} onChange={(e) => setAvgRent(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono" />
               </label>
               <label className="space-y-1 sm:col-span-2">
-                <span className="text-xs text-[#64748B]">Tiền thuê tổng / tháng (0 nếu tự sở hữu)</span>
+                <span className="text-xs text-[#64748B]">
+                  {isEn ? "Master lease rent / month (0 if self-owned)" : "Tiền thuê tổng / tháng (0 nếu tự sở hữu)"}
+                </span>
                 <input type="number" step={500000} value={masterLeaseCost} onChange={(e) => setMasterLeaseCost(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono" />
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-[#64748B]">Vận hành cố định / tháng</span>
+                <span className="text-xs text-[#64748B]">
+                  {isEn ? "Fixed operating cost / month" : "Vận hành cố định / tháng"}
+                </span>
                 <input type="number" step={500000} value={operatingCost} onChange={(e) => setOperatingCost(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono" />
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-[#64748B]">Biến phí / phòng / tháng</span>
+                <span className="text-xs text-[#64748B]">
+                  {isEn ? "Variable cost / room / month" : "Biến phí / phòng / tháng"}
+                </span>
                 <input type="number" step={50000} value={variableCostPerRoom} onChange={(e) => setVariableCostPerRoom(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono" />
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-[#64748B]">Vốn đầu tư ban đầu (CAPEX)</span>
+                <span className="text-xs text-[#64748B]">
+                  {isEn ? "Initial investment (CAPEX)" : "Vốn đầu tư ban đầu"}
+                </span>
                 <input type="number" step={5000000} value={initialInvestment} onChange={(e) => setInitialInvestment(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono" />
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-[#64748B]">Cọc đặt chủ nhà (Owner Deposit)</span>
+                <span className="text-xs text-[#64748B]">
+                  {isEn ? "Owner security deposit" : "Cọc đặt chủ nhà"}
+                </span>
                 <input type="number" step={2000000} value={ownerDeposit} onChange={(e) => setOwnerDeposit(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono" />
               </label>
             </div>
@@ -124,30 +155,42 @@ export function RentalSimulatorPage() {
           <div className="lg:col-span-7 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-                <p className="text-xs text-[#64748B]">Doanh thu dự kiến / tháng ({result.occupiedRooms} phòng)</p>
+                <p className="text-xs text-[#64748B]">
+                  {isEn
+                    ? `Estimated revenue / month (${result.occupiedRooms} rooms)`
+                    : `Doanh thu dự kiến / tháng (${result.occupiedRooms} phòng)`}
+                </p>
                 <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white mt-1 tabular-nums">
                   {formatVND(result.monthlyRevenue, false, language)}
                 </p>
               </div>
               <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-                <p className="text-xs text-[#64748B]">Lợi nhuận vận hành / tháng</p>
+                <p className="text-xs text-[#64748B]">
+                  {isEn ? "Operating profit / month" : "Lợi nhuận vận hành / tháng"}
+                </p>
                 <p className={`font-mono text-2xl font-bold mt-1 tabular-nums ${result.monthlyProfit >= 0 ? "text-[#007F64]" : "text-[#FF6846]"}`}>
                   {formatVND(result.monthlyProfit, false, language)}
                 </p>
               </div>
               <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-                <p className="text-xs text-[#64748B]">Điểm hòa vốn (Break-even)</p>
+                <p className="text-xs text-[#64748B]">
+                  {isEn ? "Break-even point" : "Điểm hòa vốn"}
+                </p>
                 <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white mt-1 tabular-nums">
                   {result.breakEven.breakEvenOccupancyPercent !== null
-                    ? `${result.breakEven.breakEvenOccupancyPercent}% (${result.breakEven.breakEvenRooms} phòng)`
-                    : "Không khả thi"}
+                    ? `${result.breakEven.breakEvenOccupancyPercent}% (${result.breakEven.breakEvenRooms} ${isEn ? "rooms" : "phòng"})`
+                    : isEn
+                      ? "Not feasible"
+                      : "Không khả thi"}
                 </p>
               </div>
               <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-                <p className="text-xs text-[#64748B]">Hoàn vốn / ROI năm ước tính</p>
+                <p className="text-xs text-[#64748B]">
+                  {isEn ? "Estimated payback / annual ROI" : "Hoàn vốn / Tỷ suất năm ước tính"}
+                </p>
                 <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white mt-1 tabular-nums">
-                  {result.paybackMonths !== null ? `${result.paybackMonths} tháng` : "—"}
-                  {result.roiAnnualPercent !== null ? ` · ${result.roiAnnualPercent}%/năm` : ""}
+                  {result.paybackMonths !== null ? `${result.paybackMonths} ${isEn ? "mo" : "tháng"}` : "—"}
+                  {result.roiAnnualPercent !== null ? ` · ${result.roiAnnualPercent}%/${isEn ? "yr" : "năm"}` : ""}
                 </p>
               </div>
             </div>
@@ -162,13 +205,15 @@ export function RentalSimulatorPage() {
             <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[#64748B] flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-[#00A982]" /> Tổng chi phí tháng (Cố định + Biến phí)
+                  <TrendingUp className="w-4 h-4 text-[#00A982]" />{" "}
+                  {isEn ? "Total monthly cost (Fixed + Variable)" : "Tổng chi phí tháng (Cố định + Biến phí)"}
                 </span>
                 <span className="font-mono font-semibold tabular-nums">{formatVND(result.totalFixed + result.totalVariable, false, language)}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[#64748B] flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-[#00A982]" /> Tổng vốn cần chuẩn bị (Đầu tư + Cọc chủ nhà)
+                  <Building2 className="w-4 h-4 text-[#00A982]" />{" "}
+                  {isEn ? "Total capital required (CAPEX + Owner deposit)" : "Tổng vốn cần chuẩn bị (Đầu tư + Cọc chủ nhà)"}
                 </span>
                 <span className="font-mono font-semibold tabular-nums">{formatVND(result.totalCapitalRequired, false, language)}</span>
               </div>
@@ -178,13 +223,13 @@ export function RentalSimulatorPage() {
                   onClick={handleSaveDraft}
                   className="px-4 py-2.5 rounded-xl bg-[#00A982] hover:bg-[#007F64] text-white text-sm font-semibold transition-colors"
                 >
-                  Lưu thành bất động sản nháp
+                  {isEn ? "Save as draft property" : "Lưu thành bất động sản nháp"}
                 </button>
                 <Link
                   to="/host/rental-business"
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 text-sm font-semibold text-[#102A43] dark:text-white"
                 >
-                  Mở quản lý thuê tổng
+                  {isEn ? "Open master lease manager" : "Mở quản lý thuê tổng"}
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>

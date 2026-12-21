@@ -5,6 +5,7 @@ import { CommissionService } from "@/src/services/CommissionService";
 import { formatDateVN, formatVND, getStatusLabelVi } from "@/src/utils/format";
 import { TRANSLATIONS } from "@/src/i18n/translations";
 import { COMMISSION_TYPE_LABELS } from "@/src/i18n/adminTranslations";
+import { localizeServiceOrderTitle } from "@/src/i18n/contentLocalizer";
 
 const PARTNER_NAV: PortalNavItem[] = [
   { to: "/partner/dashboard", label: "Tổng quan đối tác", icon: Briefcase },
@@ -95,7 +96,7 @@ export function PartnerPortal() {
               {state.serviceOrders.map((o) => (
                 <tr key={o.id}>
                   <td className="p-4 font-mono text-xs">{o.id}</td>
-                  <td className="p-4 font-medium">{o.title}</td>
+                  <td className="p-4 font-medium">{localizeServiceOrderTitle(o.title, language)}</td>
                   <td className="p-4">{o.customerName}</td>
                   <td className="p-4 text-xs tabular-nums">{formatDateVN(o.scheduledDate)}</td>
                   <td className="p-4 text-right font-mono tabular-nums">{formatVND(o.amount, false, language)}</td>

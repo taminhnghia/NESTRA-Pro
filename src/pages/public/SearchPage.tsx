@@ -11,6 +11,7 @@ import { MarketplaceQueryService } from "@/src/services/MarketplaceQueryService"
 import { useHousehold } from "@/src/contexts/HouseholdContext";
 import { HouseholdCostCalculator } from "@/src/components/marketplace/HouseholdCostControls";
 import { TRANSLATIONS } from "@/src/i18n/translations";
+import { localizeAmenity, localizeCity } from "@/src/i18n/contentLocalizer";
 
 export function SearchPage() {
   const { state, language, saveSearch } = useApp();
@@ -134,7 +135,7 @@ export function SearchPage() {
           <option value="">{t.search.allCities}</option>
           {CITIES_MASTER.map((c) => (
             <option key={c.name} value={c.name}>
-              {c.name}
+              {localizeCity(c.name, language)}
             </option>
           ))}
         </select>
@@ -241,7 +242,7 @@ export function SearchPage() {
                 onChange={() => toggleAmenity(key)}
                 className="rounded accent-[#00A982]"
               />
-              <span>{AMENITY_LABELS[key]}</span>
+              <span>{localizeAmenity(key, language)}</span>
             </label>
           ))}
         </div>
@@ -338,7 +339,7 @@ export function SearchPage() {
             <div className="flex items-center justify-between gap-4">
               <p className="text-sm text-[#64748B] dark:text-slate-400 tabular-nums">
                 <strong className="text-[#0F172A] dark:text-white">{filteredListings.length}</strong> {t.search.resultsSuffix}
-                {maxCost && ` · max ${formatVND(Number(maxCost), true, language)} (${costBasis === "total" ? (language === "en" ? "total" : "tổng phí") : (language === "en" ? "rent" : "giá thuê")})`}
+                {maxCost && ` · ${language === "en" ? "max" : "tối đa"} ${formatVND(Number(maxCost), true, language)} (${costBasis === "total" ? (language === "en" ? "total" : "tổng phí") : (language === "en" ? "rent" : "giá thuê")})`}
               </p>
               <Link to="/ban-do" className="text-xs font-semibold text-[#007F64] dark:text-emerald-400 hover:underline">
                 {t.search.openMap}

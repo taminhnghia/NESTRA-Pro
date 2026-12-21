@@ -21,7 +21,7 @@ import {
   formatDateVN,
   formatKwh,
   formatVND,
-  getStatusLabelVi,
+  getStatusLabelVi as getStatusLabel,
   getStatusToneClass,
 } from "@/src/utils/format";
 import { TRANSLATIONS } from "@/src/i18n/translations";
@@ -36,6 +36,22 @@ const TENANT_NAV: PortalNavItem[] = [
   { to: "/tenant/notifications", label: "Thông báo", icon: Bell },
 ];
 
+const ISSUE_CATEGORY_EN: Record<string, string> = {
+  "Máy lạnh": "Air conditioning",
+  "Điện": "Electricity",
+  "Nước": "Water",
+  "Nội thất": "Furniture",
+  "An ninh": "Security",
+  "Khác": "Other",
+};
+
+const PAYMENT_METHOD_LABELS: Record<string, { vi: string; en: string }> = {
+  qr_demo: { vi: "QR (Thử nghiệm)", en: "QR (Demo)" },
+  bank_transfer: { vi: "Chuyển khoản", en: "Bank transfer" },
+  cash: { vi: "Tiền mặt", en: "Cash" },
+  card: { vi: "Thẻ", en: "Card" },
+};
+
 export function TenantPortal() {
   const { pathname } = useLocation();
   const {
@@ -48,6 +64,7 @@ export function TenantPortal() {
     toggleSharedExpenseSettled,
     requestTenantLink,
   } = useApp();
+  const isEn = language === "en";
   const t = TRANSLATIONS[language];
   const localizedTenantNav = useMemo(
     () => TENANT_NAV.map((item) => ({ ...item, label: t.tenantNav[item.to] || item.label })),
@@ -159,17 +176,23 @@ export function TenantPortal() {
             </div>
             <div>
               <h1 className="text-lg font-bold text-[#102A43] dark:text-white">
-                Tài khoản chưa liên kết hợp đồng thuê
+                {isEn
+                  ? "Account not yet linked to a lease"
+                  : "Tài khoản chưa liên kết hợp đồng thuê"}
               </h1>
               <p className="text-xs text-[#64748B] mt-1 leading-relaxed">
-                Để bảo vệ quyền riêng tư và cách ly dữ liệu, hệ thống không tự động hiển thị hồ sơ hoặc hóa đơn của người khác. Vui lòng gửi mã hợp đồng để chủ nhà xác nhận liên kết.
+                {isEn
+                  ? "To protect privacy and isolate tenant records, other tenants' contracts or invoices are never shown automatically. Please submit your lease code so the host can confirm the link."
+                  : "Để bảo vệ quyền riêng tư và cách ly dữ liệu, hệ thống không tự động hiển thị hồ sơ hoặc hóa đơn của người khác. Vui lòng gửi mã hợp đồng để chủ nhà xác nhận liên kết."}
               </p>
             </div>
           </div>
 
           <div className="space-y-3 pt-2">
             <label className="block">
-              <span className="text-xs font-medium text-[#64748B] block mb-1">Mã hợp đồng (vd: HD-2026-000003)</span>
+              <span className="text-xs font-medium text-[#64748B] block mb-1">
+                {isEn ? "Lease code (e.g. HD-2026-000003)" : "Mã hợp đồng (vd: HD-2026-000003)"}
+              </span>
               <input
                 value={linkCode}
                 onChange={(e) => setLinkCode(e.target.value)}
@@ -178,12 +201,14 @@ export function TenantPortal() {
               />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-[#64748B] block mb-1">4 số cuối điện thoại đăng ký</span>
+              <span className="text-xs font-medium text-[#64748B] block mb-1">
+                {isEn ? "Last 4 digits of registered phone" : "4 số cuối điện thoại đăng ký"}
+              </span>
               <input
                 value={linkPhoneLast4}
                 onChange={(e) => setLinkPhoneLast4(e.target.value)}
                 maxLength={4}
-                placeholder="Vd: 0805"
+                placeholder={isEn ? "e.g. 0805" : "Vd: 0805"}
                 className="w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono"
               />
             </label>
@@ -191,16 +216,20 @@ export function TenantPortal() {
               onClick={() => {
                 const res = requestTenantLink(linkCode, linkPhoneLast4, currentAccount.name);
                 if (res.ok) {
-                  setLinkMessage("Đã gửi yêu cầu liên kết — đang chờ chủ nhà xác nhận.");
+                  setLinkMessage(
+                    isEn
+                      ? "Link request sent — waiting for host confirmation."
+                      : "Đã gửi yêu cầu liên kết — đang chờ chủ nhà xác nhận."
+                  );
                   setLinkCode("");
                   setLinkPhoneLast4("");
                 } else {
-                  setLinkMessage(res.error || "Không thể gửi yêu cầu.");
+                  setLinkMessage(res.error || (isEn ? "Unable to send request." : "Không thể gửi yêu cầu."));
                 }
               }}
               className="w-full py-2.5 rounded-xl bg-[#102A43] text-white text-sm font-semibold hover:bg-[#007F64]"
             >
-              Gửi yêu cầu liên kết hợp đồng
+              {isEn ? "Send lease link request" : "Gửi yêu cầu liên kết hợp đồng"}
             </button>
             {linkMessage && (
               <p className="text-xs text-[#007F64] font-medium">{linkMessage}</p>
@@ -209,11 +238,13 @@ export function TenantPortal() {
 
           {pendingLinkRequests.length > 0 && (
             <div className="pt-4 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
-              <p className="text-xs font-semibold text-[#102A43] dark:text-white">Yêu cầu đã gửi</p>
+              <p className="text-xs font-semibold text-[#102A43] dark:text-white">
+                {isEn ? "Submitted requests" : "Yêu cầu đã gửi"}
+              </p>
               {pendingLinkRequests.map((req) => (
                 <div key={req.id} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 flex items-center justify-between text-xs">
                   <span className="font-mono font-semibold">{req.contractCode}</span>
-                  <span className={getStatusToneClass(req.status)}>{getStatusLabelVi(req.status)}</span>
+                  <span className={getStatusToneClass(req.status)}>{getStatusLabel(req.status, language)}</span>
                 </div>
               ))}
             </div>
@@ -238,7 +269,9 @@ export function TenantPortal() {
       {/* Multi-contract switcher */}
       {contracts.length > 1 && (
         <div className="mb-5 p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center gap-3 text-xs">
-          <span className="font-semibold text-[#102A43] dark:text-white">Hợp đồng đang xem:</span>
+          <span className="font-semibold text-[#102A43] dark:text-white">
+            {isEn ? "Active lease:" : "Hợp đồng đang xem:"}
+          </span>
           <select
             value={activeContract?.id || ""}
             onChange={(e) => setSelectedContractId(e.target.value)}
@@ -248,7 +281,7 @@ export function TenantPortal() {
               const r = state.rooms.find((rm) => rm.id === c.roomId);
               return (
                 <option key={c.id} value={c.id}>
-                  {c.code} · Phòng {r?.code || c.roomId} ({getStatusLabelVi(c.status)})
+                  {c.code} · {isEn ? "Room" : "Phòng"} {r?.code || c.roomId} ({getStatusLabel(c.status, language)})
                 </option>
               );
             })}
@@ -260,49 +293,63 @@ export function TenantPortal() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-              <p className="text-xs text-[#64748B]">Phòng đang thuê</p>
+              <p className="text-xs text-[#64748B]">{isEn ? "Current room" : "Phòng đang thuê"}</p>
               <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white mt-1">
                 {activeRoom?.code || "—"}
               </p>
               <p className="text-xs text-[#64748B] mt-1">
-                {activeRoom ? `${formatArea(activeRoom.area)} · Tầng ${activeRoom.floor}` : "Chưa gắn phòng"}
+                {activeRoom
+                  ? `${formatArea(activeRoom.area)} · ${isEn ? `Floor ${activeRoom.floor}` : `Tầng ${activeRoom.floor}`}`
+                  : isEn ? "No room linked" : "Chưa gắn phòng"}
               </p>
             </div>
             <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-              <p className="text-xs text-[#64748B]">Còn phải thanh toán</p>
+              <p className="text-xs text-[#64748B]">{isEn ? "Balance due" : "Còn phải thanh toán"}</p>
               <p className="font-mono text-2xl font-bold text-[#007F64] mt-1 tabular-nums">
-                {formatVND(totalOutstanding)}
+                {formatVND(totalOutstanding, false, language)}
               </p>
               <p className="text-xs text-[#64748B] mt-1">
-                {currentUnpaid ? `Hạn gần nhất: ${formatDateVN(currentUnpaid.dueDate)}` : "Đã thanh toán đủ"}
+                {currentUnpaid
+                  ? isEn
+                    ? `Next due: ${formatDateVN(currentUnpaid.dueDate)}`
+                    : `Hạn gần nhất: ${formatDateVN(currentUnpaid.dueDate)}`
+                  : isEn ? "All paid up" : "Đã thanh toán đủ"}
               </p>
             </div>
             <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-              <p className="text-xs text-[#64748B]">Tiền cọc đang giữ</p>
+              <p className="text-xs text-[#64748B]">{isEn ? "Deposit held" : "Tiền cọc đang giữ"}</p>
               <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white mt-1 tabular-nums">
-                {formatVND(depositLedger?.currentBalance ?? 0)}
+                {formatVND(depositLedger?.currentBalance ?? 0, false, language)}
               </p>
               <p className="text-xs text-[#64748B] mt-1">
-                {depositLedger ? getStatusLabelVi(depositLedger.derivedStatus) : "Không có hồ sơ cọc"}
+                {depositLedger
+                  ? getStatusLabel(depositLedger.derivedStatus, language)
+                  : isEn ? "No deposit record" : "Không có hồ sơ cọc"}
               </p>
             </div>
             <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-              <p className="text-xs text-[#64748B]">Sự cố đang mở</p>
+              <p className="text-xs text-[#64748B]">{isEn ? "Open issues" : "Sự cố đang mở"}</p>
               <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white mt-1 tabular-nums">
-                {tickets.filter((t) => !["RESOLVED", "CLOSED", "CANCELLED"].includes(t.status)).length}
+                {tickets.filter((tk) => !["RESOLVED", "CLOSED", "CANCELLED"].includes(tk.status)).length}
               </p>
               <p className="text-xs text-[#64748B] mt-1">
-                HĐ hết hạn: {activeContract ? formatDateVN(activeContract.endDate) : "—"}
+                {isEn ? "Lease ends:" : "Hợp đồng hết hạn:"} {activeContract ? formatDateVN(activeContract.endDate) : "—"}
               </p>
             </div>
           </div>
 
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
             <h2 className="text-base font-semibold text-[#102A43] dark:text-white mb-4">
-              Biểu đồ tiêu thụ điện nước thực tế (từ chỉ số công tơ)
+              {isEn
+                ? "Actual utility usage (from meter readings)"
+                : "Biểu đồ tiêu thụ điện nước thực tế (từ chỉ số công tơ)"}
             </h2>
             {utilityChart.length === 0 ? (
-              <p className="text-sm text-[#64748B]">Chưa có dữ liệu ghi chỉ số công tơ cho phòng này.</p>
+              <p className="text-sm text-[#64748B]">
+                {isEn
+                  ? "No meter reading data recorded for this room yet."
+                  : "Chưa có dữ liệu ghi chỉ số công tơ cho phòng này."}
+              </p>
             ) : (
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -310,8 +357,8 @@ export function TenantPortal() {
                     <XAxis dataKey="period" tick={{ fontSize: 12 }} />
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip />
-                    <Bar dataKey="kwh" name="Điện (kWh)" fill="#00A982" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="m3" name="Nước (m³)" fill="#102A43" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="kwh" name={isEn ? "Electricity (kWh)" : "Điện (kWh)"} fill="#00A982" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="m3" name={isEn ? "Water (m³)" : "Nước (m³)"} fill="#102A43" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -323,9 +370,13 @@ export function TenantPortal() {
       {section === "contracts" && (
         <div className="space-y-6">
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4">
-            <h2 className="text-base font-semibold text-[#102A43] dark:text-white">Lịch sử hợp đồng thuê ({rentalHistory.length})</h2>
+            <h2 className="text-base font-semibold text-[#102A43] dark:text-white">
+              {isEn ? `Lease history (${rentalHistory.length})` : `Lịch sử hợp đồng thuê (${rentalHistory.length})`}
+            </h2>
             {rentalHistory.length === 0 ? (
-              <p className="text-sm text-[#64748B]">Chưa có hợp đồng thuê nào.</p>
+              <p className="text-sm text-[#64748B]">
+                {isEn ? "No leases found." : "Chưa có hợp đồng thuê nào."}
+              </p>
             ) : (
               <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800 text-sm">
                 {rentalHistory.map(({ contract, room, buildingName }) => (
@@ -339,9 +390,11 @@ export function TenantPortal() {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-mono font-semibold tabular-nums">{formatVND(contract.monthlyRent)}/tháng</p>
+                      <p className="font-mono font-semibold tabular-nums">
+                        {formatVND(contract.monthlyRent, false, language)}/{isEn ? "mo" : "tháng"}
+                      </p>
                       <p className={`text-xs font-semibold ${getStatusToneClass(contract.status)}`}>
-                        {getStatusLabelVi(contract.status)}
+                        {getStatusLabel(contract.status, language)}
                       </p>
                     </div>
                   </div>
@@ -353,24 +406,25 @@ export function TenantPortal() {
           {activeDeposit && depositLedger && (
             <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4">
               <h2 className="text-base font-semibold text-[#102A43] dark:text-white flex items-center gap-2">
-                <Shield className="w-4 h-4 text-[#00A982]" /> Sổ tiền cọc của bạn
+                <Shield className="w-4 h-4 text-[#00A982]" />{" "}
+                {isEn ? "Your security deposit ledger" : "Sổ tiền cọc của bạn"}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">
-                  <p className="text-[#64748B]">Cọc yêu cầu</p>
-                  <p className="font-mono font-bold mt-1">{formatVND(activeDeposit.requiredAmount)}</p>
+                  <p className="text-[#64748B]">{isEn ? "Required deposit" : "Cọc yêu cầu"}</p>
+                  <p className="font-mono font-bold mt-1">{formatVND(activeDeposit.requiredAmount, false, language)}</p>
                 </div>
                 <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">
-                  <p className="text-[#64748B]">Đã nộp</p>
-                  <p className="font-mono font-bold text-[#007F64] mt-1">{formatVND(depositLedger.totalReceipts)}</p>
+                  <p className="text-[#64748B]">{isEn ? "Paid" : "Đã nộp"}</p>
+                  <p className="font-mono font-bold text-[#007F64] mt-1">{formatVND(depositLedger.totalReceipts, false, language)}</p>
                 </div>
                 <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">
-                  <p className="text-[#64748B]">Đã khấu trừ/hoàn</p>
-                  <p className="font-mono font-bold mt-1">{formatVND(depositLedger.totalDeductions + depositLedger.totalRefunds)}</p>
+                  <p className="text-[#64748B]">{isEn ? "Deducted / refunded" : "Đã khấu trừ/hoàn"}</p>
+                  <p className="font-mono font-bold mt-1">{formatVND(depositLedger.totalDeductions + depositLedger.totalRefunds, false, language)}</p>
                 </div>
                 <div className="p-3 rounded-xl bg-[#E5F8F2] dark:bg-emerald-950/30">
-                  <p className="text-[#007F64]">Số dư đang giữ</p>
-                  <p className="font-mono font-bold text-[#007F64] mt-1">{formatVND(depositLedger.currentBalance)}</p>
+                  <p className="text-[#007F64]">{isEn ? "Balance held" : "Số dư đang giữ"}</p>
+                  <p className="font-mono font-bold text-[#007F64] mt-1">{formatVND(depositLedger.currentBalance, false, language)}</p>
                 </div>
               </div>
             </div>
@@ -382,7 +436,7 @@ export function TenantPortal() {
         <div className="space-y-4">
           {invoices.length === 0 ? (
             <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 text-center text-sm text-[#64748B]">
-              Chưa có hóa đơn nào cho hợp đồng này.
+              {isEn ? "No invoices issued for this lease yet." : "Chưa có hóa đơn nào cho hợp đồng này."}
             </div>
           ) : (
             invoices.map((inv) => {
@@ -391,11 +445,15 @@ export function TenantPortal() {
                 <div key={inv.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="font-mono font-bold text-base">{inv.code} · Kỳ {inv.period}</p>
-                      <p className="text-xs text-[#64748B]">Hạn thanh toán: {formatDateVN(inv.dueDate)}</p>
+                      <p className="font-mono font-bold text-base">
+                        {inv.code} · {isEn ? "Period" : "Kỳ"} {inv.period}
+                      </p>
+                      <p className="text-xs text-[#64748B]">
+                        {isEn ? "Due date:" : "Hạn thanh toán:"} {formatDateVN(inv.dueDate)}
+                      </p>
                     </div>
                     <span className={`text-xs font-semibold ${getStatusToneClass(inv.status)}`}>
-                      {getStatusLabelVi(inv.status)}
+                      {getStatusLabel(inv.status, language)}
                     </span>
                   </div>
                   <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800 text-xs">
@@ -407,13 +465,13 @@ export function TenantPortal() {
                             <span className="text-[#64748B] ml-2">({it.calculationDetails})</span>
                           )}
                         </div>
-                        <span className="font-mono tabular-nums">{formatVND(it.amount)}</span>
+                        <span className="font-mono tabular-nums">{formatVND(it.amount, false, language)}</span>
                       </div>
                     ))}
                   </div>
                   <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                     <p className="font-mono text-sm font-bold tabular-nums">
-                      Còn phải trả: {formatVND(remain)}
+                      {isEn ? "Remaining due:" : "Còn phải trả:"} {formatVND(remain, false, language)}
                     </p>
                     {remain > 0 && !["CANCELLED", "DRAFT", "PENDING_DATA"].includes(inv.status) && (
                       <div className="flex flex-wrap gap-2">
@@ -421,13 +479,13 @@ export function TenantPortal() {
                           onClick={() => recordInvoicePayment(inv.id, Math.round(remain / 2), "qr_demo")}
                           className="px-3 py-2 rounded-xl border border-[#00A982] text-[#007F64] text-xs font-semibold"
                         >
-                          Trả 50% (Demo)
+                          {isEn ? "Pay 50% (Demo)" : "Trả 50% (Thử nghiệm)"}
                         </button>
                         <button
                           onClick={() => recordInvoicePayment(inv.id, remain, "qr_demo")}
                           className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold hover:bg-[#007F64]"
                         >
-                          Thanh toán đủ QR (Demo)
+                          {isEn ? "Pay in full via QR (Demo)" : "Thanh toán đủ QR (Thử nghiệm)"}
                         </button>
                       </div>
                     )}
@@ -439,15 +497,18 @@ export function TenantPortal() {
 
           {payments.length > 0 && (
             <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-              <h3 className="text-sm font-semibold mb-3">Lịch sử biên nhận thanh toán</h3>
+              <h3 className="text-sm font-semibold mb-3">
+                {isEn ? "Payment receipts" : "Lịch sử biên nhận thanh toán"}
+              </h3>
               <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800 text-xs">
                 {payments.map((p) => (
                   <div key={p.id} className="py-2 flex justify-between items-center">
                     <span>
-                      <strong className="font-mono">{p.reference}</strong> · {formatDateVN(p.paidAt)} · {p.method}
+                      <strong className="font-mono">{p.reference}</strong> · {formatDateVN(p.paidAt)} ·{" "}
+                      {PAYMENT_METHOD_LABELS[p.method]?.[language] || p.method}
                     </span>
                     <span className="font-mono font-semibold text-[#007F64]">
-                      {formatVND(p.amount)} ({getStatusLabelVi(p.status || "CONFIRMED")})
+                      {formatVND(p.amount, false, language)} ({getStatusLabel(p.status || "CONFIRMED", language)})
                     </span>
                   </div>
                 ))}
@@ -459,22 +520,29 @@ export function TenantPortal() {
 
       {section === "utilities" && (
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4">
-          <h2 className="text-base font-semibold">Chỉ số điện nước đã ghi nhận</h2>
+          <h2 className="text-base font-semibold">
+            {isEn ? "Recorded utility meter readings" : "Chỉ số điện nước đã ghi nhận"}
+          </h2>
           {roomMeterReadings.length === 0 ? (
-            <p className="text-sm text-[#64748B]">Chưa có chỉ số điện nước nào được ghi.</p>
+            <p className="text-sm text-[#64748B]">
+              {isEn ? "No utility readings recorded yet." : "Chưa có chỉ số điện nước nào được ghi."}
+            </p>
           ) : (
             <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800 text-sm">
               {roomMeterReadings.map((m) => (
                 <div key={m.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-semibold">
-                      Kỳ {m.period} · {m.type === "electricity" ? "Điện" : "Nước"}
+                      {isEn ? "Period" : "Kỳ"} {m.period} ·{" "}
+                      {m.type === "electricity"
+                        ? isEn ? "Electricity" : "Điện"
+                        : isEn ? "Water" : "Nước"}
                     </p>
                     <p className="text-xs text-[#64748B] font-mono">
                       {m.previousReading} → {m.currentReading} ({m.type === "electricity" ? formatKwh(m.consumption) : `${m.consumption} m³`})
                     </p>
                   </div>
-                  <span className="font-mono font-bold tabular-nums">{formatVND(m.amount)}</span>
+                  <span className="font-mono font-bold tabular-nums">{formatVND(m.amount, false, language)}</span>
                 </div>
               ))}
             </div>
@@ -486,14 +554,13 @@ export function TenantPortal() {
         <div className="space-y-6">
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap gap-2.5">
             <select value={issueCat} onChange={(e) => setIssueCat(e.target.value as typeof issueCat)} className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
-              <option>Máy lạnh</option>
-              <option>Điện</option>
-              <option>Nước</option>
-              <option>Nội thất</option>
-              <option>An ninh</option>
-              <option>Khác</option>
+              {(["Máy lạnh", "Điện", "Nước", "Nội thất", "An ninh", "Khác"] as const).map((cat) => (
+                <option key={cat} value={cat}>
+                  {isEn ? ISSUE_CATEGORY_EN[cat] : cat}
+                </option>
+              ))}
             </select>
-            <input value={issueTitle} onChange={(e) => setIssueTitle(e.target.value)} placeholder="Mô tả sự cố trong phòng..." className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+            <input value={issueTitle} onChange={(e) => setIssueTitle(e.target.value)} placeholder={isEn ? "Describe the issue in your room..." : "Mô tả sự cố trong phòng..."} className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
             <button
               disabled={!activeRoom || !tenantProfile}
               onClick={() => {
@@ -507,27 +574,31 @@ export function TenantPortal() {
                   priority: "medium",
                   title: issueTitle.trim(),
                   description: issueTitle.trim(),
-                  assignedTo: "Chờ phân công",
+                  assignedTo: isEn ? "Pending assignment" : "Chờ phân công",
                   estimatedCost: 0,
                 });
                 setIssueTitle("");
               }}
               className="px-4 py-2 rounded-xl bg-[#102A43] text-white text-sm font-semibold disabled:opacity-50"
             >
-              Gửi yêu cầu
+              {isEn ? "Submit request" : "Gửi yêu cầu"}
             </button>
           </div>
           <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
             {tickets.length === 0 ? (
-              <p className="p-6 text-sm text-[#64748B]">Không có yêu cầu bảo trì nào.</p>
+              <p className="p-6 text-sm text-[#64748B]">
+                {isEn ? "No maintenance requests yet." : "Không có yêu cầu bảo trì nào."}
+              </p>
             ) : (
-              tickets.map((t) => (
-                <div key={t.id} className="p-4 flex items-center justify-between gap-3 text-sm">
+              tickets.map((tk) => (
+                <div key={tk.id} className="p-4 flex items-center justify-between gap-3 text-sm">
                   <div>
-                    <p className="font-semibold">{t.title}</p>
-                    <p className="text-xs text-[#64748B]">{t.category} · {t.assignedTo} · {formatDateVN(t.createdAt)}</p>
+                    <p className="font-semibold">{tk.title}</p>
+                    <p className="text-xs text-[#64748B]">
+                      {isEn ? ISSUE_CATEGORY_EN[tk.category] || tk.category : tk.category} · {tk.assignedTo} · {formatDateVN(tk.createdAt)}
+                    </p>
                   </div>
-                  <span className={`text-xs font-semibold ${getStatusToneClass(t.status)}`}>{getStatusLabelVi(t.status)}</span>
+                  <span className={`text-xs font-semibold ${getStatusToneClass(tk.status)}`}>{getStatusLabel(tk.status, language)}</span>
                 </div>
               ))
             )}
@@ -538,7 +609,7 @@ export function TenantPortal() {
       {section === "expenses" && (
         <div className="space-y-6">
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap gap-2.5">
-            <input value={expTitle} onChange={(e) => setExpTitle(e.target.value)} placeholder="Khoản chi chung..." className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+            <input value={expTitle} onChange={(e) => setExpTitle(e.target.value)} placeholder={isEn ? "Shared expense description..." : "Khoản chi chung..."} className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
             <input type="number" step={10000} value={expAmount} onChange={(e) => setExpAmount(Number(e.target.value))} className="w-32 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-sm" />
             <button
               onClick={() => {
@@ -548,7 +619,7 @@ export function TenantPortal() {
               }}
               className="px-4 py-2 rounded-xl bg-[#102A43] text-white text-sm font-semibold"
             >
-              Chia chi phí
+              {isEn ? "Split expense" : "Chia chi phí"}
             </button>
           </div>
           <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
@@ -556,13 +627,19 @@ export function TenantPortal() {
               <div key={e.id} className="p-4 flex items-center justify-between gap-3 text-sm">
                 <div>
                   <p className="font-semibold">{e.title}</p>
-                  <p className="text-xs text-[#64748B]">Trả bởi {e.paidBy} · Chia {e.splitCount} người ({formatVND(Math.round(e.amount / e.splitCount))}/người)</p>
+                  <p className="text-xs text-[#64748B]">
+                    {isEn
+                      ? `Paid by ${e.paidBy} · Split ${e.splitCount} ways (${formatVND(Math.round(e.amount / e.splitCount), false, language)}/person)`
+                      : `Trả bởi ${e.paidBy} · Chia ${e.splitCount} người (${formatVND(Math.round(e.amount / e.splitCount), false, language)}/người)`}
+                  </p>
                 </div>
                 <button
                   onClick={() => toggleSharedExpenseSettled(e.id)}
                   className={`text-xs font-semibold px-3 py-1 rounded-lg ${e.settled ? "bg-[#E5F8F2] text-[#007F64]" : "bg-amber-50 text-amber-700"}`}
                 >
-                  {e.settled ? "Đã thanh toán" : "Đánh dấu đã chia"}
+                  {e.settled
+                    ? isEn ? "Settled" : "Đã thanh toán"
+                    : isEn ? "Mark settled" : "Đánh dấu đã chia"}
                 </button>
               </div>
             ))}
@@ -573,7 +650,11 @@ export function TenantPortal() {
       {section === "notifications" && (
         <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
           {notifications.length === 0 ? (
-            <p className="p-6 text-sm text-[#64748B]">Không có thông báo riêng nào cho tài khoản này.</p>
+            <p className="p-6 text-sm text-[#64748B]">
+              {isEn
+                ? "No personal notifications for this account."
+                : "Không có thông báo riêng nào cho tài khoản này."}
+            </p>
           ) : (
             notifications.map((n) => (
               <div key={n.id} className="p-4 text-sm">
