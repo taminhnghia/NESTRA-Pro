@@ -12,8 +12,10 @@ import {
 } from "lucide-react";
 import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayout";
 import { useApp } from "@/src/contexts/AppContext";
+import { AccessScopeService } from "@/src/services/AccessScopeService";
 import { BrokerNetworkService } from "@/src/services/BrokerNetworkService";
 import { CommissionService } from "@/src/services/CommissionService";
+import { GLOBAL_ADMIN_ROLES } from "@/src/services/PermissionService";
 import { formatDateVN, formatVND } from "@/src/utils/format";
 import { localizeAddress, localizeListingTitle } from "@/src/i18n/contentLocalizer";
 import { COMMISSION_TYPE_LABELS } from "@/src/i18n/adminTranslations";
@@ -24,8 +26,13 @@ const BROKER_STATUS_MAP: Record<string, { vi: string; en: string }> = {
   EXPIRED: { vi: "Hết hạn", en: "Expired" },
   CONVERTED: { vi: "Đã chuyển đổi", en: "Converted" },
   PENDING: { vi: "Chờ duyệt", en: "Pending" },
+  PENDING_ELIGIBILITY: { vi: "Chờ đủ điều kiện", en: "Pending eligibility" },
+  ELIGIBLE: { vi: "Đủ điều kiện", en: "Eligible" },
   APPROVED: { vi: "Đã duyệt", en: "Approved" },
+  PARTIALLY_PAID: { vi: "Đã chi một phần", en: "Partially paid" },
   PAID: { vi: "Đã chi trả", en: "Paid" },
+  DISPUTED: { vi: "Đang tranh chấp", en: "Disputed" },
+  REVERSED: { vi: "Đã đảo/thu hồi", en: "Reversed" },
   AVAILABLE: { vi: "Còn trống", en: "Available" },
   OCCUPIED: { vi: "Đang ở", en: "Occupied" },
   RESERVED: { vi: "Đã giữ chỗ", en: "Reserved" },
@@ -34,6 +41,7 @@ const BROKER_STATUS_MAP: Record<string, { vi: string; en: string }> = {
   NON_EXCLUSIVE: { vi: "Không độc quyền", en: "Non-exclusive" },
   AGENCY_OWNER: { vi: "Chủ sàn liên kết", en: "Agency owner" },
   INDEPENDENT: { vi: "Môi giới độc lập", en: "Independent broker" },
+  INDEPENDENT_BROKER: { vi: "Môi giới độc lập", en: "Independent broker" },
   NEW: { vi: "Mới", en: "New" },
   VIEWING: { vi: "Đã xem phòng", en: "Viewing" },
   DEPOSIT: { vi: "Đặt cọc", en: "Deposit" },
@@ -51,13 +59,20 @@ function labelBrokerToken(val: string, isEn: boolean): string {
 export function BrokerPortal() {
   const { state, currentAccount, registerBrokerLead, createLeadDispute, language } = useApp();
   const isEn = language === "en";
-  const broker = useMemo(
+  const isAdmin = GLOBAL_ADMIN_ROLES.includes(currentAccount.role);
+  const [adminSelectedBrokerId, setAdminSelectedBrokerId] = useState<string>("");
+
+  const auth = useMemo(
     () =>
-      (state.brokers || []).find((b) => b.id === currentAccount.brokerId) ||
-      (state.brokers || []).find((b) => b.accountId === currentAccount.id) ||
-      state.brokers?.[0],
-    [state.brokers, currentAccount]
+      AccessScopeService.resolveAuthorizedBroker(
+        currentAccount,
+        state.brokers || [],
+        isAdmin ? adminSelectedBrokerId || undefined : undefined
+      ),
+    [currentAccount, state.brokers, isAdmin, adminSelectedBrokerId]
   );
+
+  const broker = auth.broker;
 
   const inventory = useMemo(
     () =>
@@ -72,29 +87,32 @@ export function BrokerPortal() {
     [broker, state.brokerAssignments, state.rooms, state.listings]
   );
 
-  const myLeads = useMemo(
-    () =>
-      (state.brokerLeads || []).filter(
-        (l) => !broker || l.brokerId === broker.id || (broker.brokerType === "AGENCY_OWNER" && l.agencyId === broker.agencyId)
-      ),
-    [state.brokerLeads, broker]
-  );
+  const myLeads = useMemo(() => {
+    if (!broker) return [];
+    return (state.brokerLeads || []).filter(
+      (l) =>
+        l.brokerId === broker.id ||
+        (broker.brokerType === "AGENCY_OWNER" && Boolean(broker.agencyId) && l.agencyId === broker.agencyId)
+    );
+  }, [state.brokerLeads, broker]);
 
-  const myDeals = useMemo(
-    () =>
-      (state.brokerDeals || []).filter(
-        (d) => !broker || d.brokerId === broker.id || (broker.brokerType === "AGENCY_OWNER" && d.agencyId === broker.agencyId)
-      ),
-    [state.brokerDeals, broker]
-  );
+  const myDeals = useMemo(() => {
+    if (!broker) return [];
+    return (state.brokerDeals || []).filter(
+      (d) =>
+        d.brokerId === broker.id ||
+        (broker.brokerType === "AGENCY_OWNER" && Boolean(broker.agencyId) && d.agencyId === broker.agencyId)
+    );
+  }, [state.brokerDeals, broker]);
 
-  const myCommissions = useMemo(
-    () =>
-      (state.commissionEntitlements || []).filter(
-        (c) => !broker || c.brokerId === broker.id || (broker.brokerType === "AGENCY_OWNER" && c.agencyId === broker.agencyId)
-      ),
-    [state.commissionEntitlements, broker]
-  );
+  const myCommissions = useMemo(() => {
+    if (!broker) return [];
+    return (state.commissionEntitlements || []).filter(
+      (c) =>
+        c.brokerId === broker.id ||
+        (broker.brokerType === "AGENCY_OWNER" && Boolean(broker.agencyId) && c.agencyId === broker.agencyId)
+    );
+  }, [state.commissionEntitlements, broker]);
 
   const [leadForm, setLeadForm] = useState({
     customerName: "",
@@ -105,6 +123,7 @@ export function BrokerPortal() {
     consentGranted: true,
   });
   const [lastConflictId, setLastConflictId] = useState<string | null>(null);
+  const [disputeReason, setDisputeReason] = useState("");
   const [calcRent, setCalcRent] = useState(5000000);
   const [calcTerm, setCalcTerm] = useState(12);
 
@@ -126,11 +145,53 @@ export function BrokerPortal() {
         { to: "/broker/commissions", label: "Hoa hồng & Quyết toán", icon: Wallet },
       ];
 
+  if (!broker) {
+    return (
+      <PortalLayout
+        portalName={isEn ? "Broker Portal" : "Cổng Môi giới"}
+        sectionLabel={isEn ? "Strict Broker Isolation" : "Cách ly môi giới"}
+        navItems={navItems}
+      >
+        <div className="max-w-xl mx-auto p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#FF6846]/30 space-y-4">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="w-6 h-6 text-[#FF6846] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h2 className="font-bold text-[#102A43] dark:text-white">
+                {isEn ? "No Linked Broker Profile" : "Chưa liên kết hồ sơ Môi giới"}
+              </h2>
+              <p className="text-sm text-[#64748B]">{auth.check.reason}</p>
+            </div>
+          </div>
+
+          {isAdmin && (state.brokers || []).length > 0 && (
+            <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
+              <label className="text-xs font-semibold text-[#102A43] dark:text-slate-200 block">
+                {isEn ? "Admin explicit broker selection" : "Quản trị viên chọn rõ một hồ sơ môi giới"}
+              </label>
+              <select
+                value={adminSelectedBrokerId}
+                onChange={(e) => setAdminSelectedBrokerId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent text-sm"
+              >
+                <option value="">{isEn ? "-- Select Broker --" : "-- Chọn hồ sơ môi giới --"}</option>
+                {(state.brokers || []).map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.brokerCode} · {b.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      </PortalLayout>
+    );
+  }
+
   const handleRegisterLead = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!broker || !leadForm.customerName.trim() || !leadForm.phone.trim()) return;
+    if (!leadForm.customerName.trim() || !leadForm.phone.trim()) return;
     const res = registerBrokerLead({
-      organizationId: "org-1",
+      organizationId: currentAccount.organizationId || "org-1",
       brokerId: broker.id,
       agencyId: broker.agencyId,
       customerName: leadForm.customerName,
@@ -151,7 +212,7 @@ export function BrokerPortal() {
   };
 
   const simPolicy = CommissionService.resolvePolicy(state.commissionPolicies || [], {
-    organizationId: "org-1",
+    organizationId: currentAccount.organizationId || "org-1",
     commissionType: "RENTAL_COMMISSION",
     monthlyRent: calcRent,
     rentalTermMonths: calcTerm,
@@ -159,7 +220,7 @@ export function BrokerPortal() {
   });
   const simCalc = simPolicy
     ? CommissionService.calculate(simPolicy, {
-        organizationId: "org-1",
+        organizationId: currentAccount.organizationId || "org-1",
         commissionType: "RENTAL_COMMISSION",
         monthlyRent: calcRent,
         rentalTermMonths: calcTerm,
@@ -170,10 +231,26 @@ export function BrokerPortal() {
   return (
     <PortalLayout
       portalName={isEn ? "Broker Portal" : "Cổng Môi giới"}
-      sectionLabel={broker ? `${broker.brokerCode} · ${broker.referralCode}` : isEn ? "Broker Network" : "Mạng lưới môi giới"}
+      sectionLabel={`${broker.brokerCode} · ${broker.referralCode}`}
       navItems={navItems}
     >
       <div className="space-y-6">
+        {isAdmin && (
+          <div className="flex justify-end">
+            <select
+              value={adminSelectedBrokerId}
+              onChange={(e) => setAdminSelectedBrokerId(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+            >
+              {(state.brokers || []).map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.brokerCode} · {b.fullName}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <Routes>
           <Route index element={<Navigate to="/broker/dashboard" replace />} />
           <Route
@@ -196,7 +273,7 @@ export function BrokerPortal() {
                     </p>
                   </div>
                   <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-                    <p className="text-xs text-[#64748B]">{isEn ? "Approved commission" : "Hoa hồng đã duyệt"}</p>
+                    <p className="text-xs text-[#64748B]">{isEn ? "Approved / Paid commission" : "Hoa hồng đã duyệt / nhận"}</p>
                     <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white mt-1 tabular-nums">
                       {formatVND(myCommissions.reduce((s, c) => s + c.grossAmount, 0), false, language)}
                     </p>
@@ -207,13 +284,13 @@ export function BrokerPortal() {
                     <Briefcase className="w-5 h-5 text-[#00A982]" />
                     <div>
                       <p className="font-bold text-sm text-[#102A43] dark:text-white">
-                        {broker?.fullName} ({broker ? labelBrokerToken(broker.brokerType, isEn) : "—"})
+                        {broker.fullName} ({labelBrokerToken(broker.brokerType, isEn)})
                       </p>
                       <p className="text-xs text-[#64748B]">
                         {isEn ? "Referral code:" : "Mã giới thiệu:"}{" "}
-                        <span className="font-mono font-semibold">{broker?.referralCode}</span> ·{" "}
+                        <span className="font-mono font-semibold">{broker.referralCode}</span> ·{" "}
                         {isEn ? "Areas:" : "Khu vực:"}{" "}
-                        {broker?.workingAreas.map((a) => localizeAddress(a, language)).join(", ")}
+                        {broker.workingAreas.map((a) => localizeAddress(a, language)).join(", ")}
                       </p>
                     </div>
                   </div>
@@ -276,24 +353,28 @@ export function BrokerPortal() {
                   <button type="submit" className="w-full py-2.5 rounded-xl bg-[#00A982] hover:bg-[#007F64] text-white font-semibold">
                     {isEn ? "Register & Protect Lead" : "Đăng ký & Bảo hộ khách"}
                   </button>
-                  {lastConflictId && broker && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        createLeadDispute(
-                          lastConflictId,
-                          broker.id,
-                          "brk-1",
-                          isEn
-                            ? "Requesting review of prior referral proof."
-                            : "Yêu cầu kiểm tra bằng chứng giới thiệu trước."
-                        );
-                        setLastConflictId(null);
-                      }}
-                      className="w-full py-2 rounded-xl bg-[#FFF1EE] text-[#FF6846] text-xs font-semibold flex items-center justify-center gap-1.5"
-                    >
-                      <ShieldAlert className="w-4 h-4" /> {isEn ? "Open protection dispute" : "Mở tranh chấp quyền bảo hộ"}
-                    </button>
+                  {lastConflictId && (
+                    <div className="space-y-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+                      <input
+                        placeholder={isEn ? "Enter dispute reason / proof..." : "Nhập lý do / bằng chứng tranh chấp..."}
+                        value={disputeReason}
+                        onChange={(e) => setDisputeReason(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-[#FF6846]/40 bg-transparent text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={!disputeReason.trim()}
+                        onClick={() => {
+                          if (!disputeReason.trim()) return;
+                          createLeadDispute(lastConflictId, broker.id, "brk-1", disputeReason.trim());
+                          setLastConflictId(null);
+                          setDisputeReason("");
+                        }}
+                        className="w-full py-2 rounded-xl bg-[#FFF1EE] text-[#FF6846] disabled:opacity-50 text-xs font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <ShieldAlert className="w-4 h-4" /> {isEn ? "Open protection dispute" : "Mở tranh chấp quyền bảo hộ"}
+                      </button>
+                    </div>
                   )}
                 </form>
                 <div className="lg:col-span-7 overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
@@ -395,7 +476,13 @@ export function BrokerPortal() {
                       </span>
                       <span className="text-xs font-bold">{labelBrokerToken(c.status, isEn)}</span>
                     </div>
-                    <p className="font-mono text-xl font-bold text-[#102A43] dark:text-white tabular-nums">{formatVND(c.grossAmount, false, language)}</p>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <p className="font-mono text-xl font-bold text-[#102A43] dark:text-white tabular-nums">{formatVND(c.grossAmount, false, language)}</p>
+                      <p className="text-xs text-[#64748B]">
+                        {isEn ? "Paid:" : "Đã nhận:"} <span className="font-mono text-[#007F64] font-semibold">{formatVND(c.paidAmount, false, language)}</span> ·{" "}
+                        {isEn ? "Remaining:" : "Còn lại:"} <span className="font-mono font-semibold">{formatVND(c.remainingAmount, false, language)}</span>
+                      </p>
+                    </div>
                     <p className="text-xs text-[#64748B]">{c.explanation}</p>
                     <div className="flex flex-wrap gap-2 pt-1">
                       {c.splits.map((s) => (

@@ -21,6 +21,7 @@ import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayou
 import { useApp } from "@/src/contexts/AppContext";
 import { FEATURE_FLAG_META, FeatureFlagKey } from "@/src/config/featureFlags";
 import { DataQualityService } from "@/src/services/DataQualityService";
+import { FeatureEntitlementService } from "@/src/services/V2PlatformServices";
 import {
   ALL_PERMISSION_ACTIONS,
   ALL_ROLES,
@@ -277,6 +278,37 @@ export function AdminPortal() {
               </div>
             ))}
           </div>
+
+          {/* V2.0 Phase 8 — Live SaaS KPIs (strictly derived from real subscription & platform revenue state) */}
+          {(() => {
+            const saasKpi = FeatureEntitlementService.computeSaaSKPIs(
+              state.subscriptions || [],
+              state.organizations.length
+            );
+            const platformRevenueTotal = (state.platformRevenues || []).reduce((s, r) => s + r.amount, 0);
+            return (
+              <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-[#102A43] dark:text-white">
+                    {language === "en"
+                      ? "Live SaaS Metrics (Separate from Tenant Rent)"
+                      : "Chỉ số SaaS thực tế (Tách biệt doanh thu thuê phòng)"}
+                  </h2>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#E5F8F2] text-[#007F64]">
+                    {language === "en" ? "Computed Live" : "Tính từ state thực"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800"><span className="text-[#64748B] block">MRR</span><span className="font-mono font-bold text-sm text-[#007F64]">{formatVND(saasKpi.mrr, true, language)}</span></div>
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800"><span className="text-[#64748B] block">ARR</span><span className="font-mono font-bold text-sm">{formatVND(saasKpi.arr, true, language)}</span></div>
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800"><span className="text-[#64748B] block">ARPU</span><span className="font-mono font-bold text-sm">{formatVND(saasKpi.arpu, true, language)}</span></div>
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800"><span className="text-[#64748B] block">Churn</span><span className="font-mono font-bold text-sm">{saasKpi.churnRatePercent}%</span></div>
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800"><span className="text-[#64748B] block">{language === "en" ? "Conversion" : "Chuyển đổi"}</span><span className="font-mono font-bold text-sm text-[#007F64]">{saasKpi.conversionRatePercent}%</span></div>
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800"><span className="text-[#64748B] block">{language === "en" ? "Platform Rev" : "DT Nền tảng"}</span><span className="font-mono font-bold text-sm text-[#007F64]">{formatVND(platformRevenueTotal, true, language)}</span></div>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
             <h2 className="text-base font-semibold text-[#102A43] dark:text-white mb-4">

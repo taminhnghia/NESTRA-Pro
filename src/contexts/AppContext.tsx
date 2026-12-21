@@ -38,6 +38,8 @@ import {
 import { PropertyService } from "@/src/services/PropertyService";
 import { OperationsService } from "@/src/services/OperationsService";
 import { QRService } from "@/src/services/QRService";
+import { CommissionCoordinator, buildCommissionRequestId } from "@/src/services/CommissionCoordinator";
+import { buildMasterDemoV2State } from "@/src/data/seed/masterDemoV2";
 import { IndexedDBRepository } from "@/src/repositories/indexeddb/IndexedDBRepository";
 import { AuditService } from "@/src/services/AuditService";
 import { BookingService } from "@/src/services/BookingService";
@@ -256,15 +258,18 @@ interface AppContextValue {
   registerBrokerLead: (input: { organizationId: string; brokerId: string; agencyId?: string; customerName: string; rawPhoneOrEmail: string; preferredArea: string; budgetMax: number; occupants: number; vehicles: number; roomId?: string; protectionHours: number; consentGranted: boolean }) => { ok: boolean; duplicate?: boolean; conflictRegistrationId?: string; lead?: BrokerLead; error?: string };
   createLeadDispute: (leadRegistrationId: string, claimantBrokerId: string, respondentBrokerId: string, reason: string) => void;
   upsertCommissionPolicy: (policy: CommissionPolicy) => void;
-  approveCommissionEntitlement: (entitlementId: string) => void;
-  payCommissionEntitlement: (entitlementId: string, amount: number) => { ok: boolean; error?: string };
-  reverseCommissionEntitlement: (entitlementId: string, reason: string) => void;
-  createCommissionDispute: (entitlementId: string, reason: string) => void;
+  approveCommissionEntitlement: (entitlementId: string) => { ok: boolean; error?: string };
+  payCommissionEntitlement: (entitlementId: string, amount: number, options?: { requestId?: string; method?: "bank_transfer" | "cash" | "offset_demo" | "qr_demo"; note?: string }) => { ok: boolean; duplicate?: boolean; error?: string };
+  reverseCommissionEntitlement: (entitlementId: string, reason: string) => { ok: boolean; error?: string };
+  recordCommissionClawbackRefund: (clawbackId: string, amount: number, requestId?: string, note?: string) => { ok: boolean; error?: string };
+  createCommissionDispute: (entitlementId: string, reason: string) => { ok: boolean; error?: string };
   addPayable: (payable: Omit<PayableRecord, "id" | "payableCode" | "paidAmount" | "remainingAmount" | "status">) => void;
   payPayable: (payableId: string, amount: number) => { ok: boolean; error?: string };
   generateRecurringBillsForPeriod: (periodYYYYMM: string) => number;
   reverseFinancialPosting: (postingId: string, reason: string) => { ok: boolean; error?: string };
   toggleAutomationRule: (ruleId: string) => void;
+  mutateState: (updater: (prev: AppStateData) => AppStateData) => void;
+  loadMasterDemoV2: () => { ok: boolean; alreadyLoaded: boolean };
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -2380,72 +2385,183 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     notify(`Đã lưu chính sách hoa hồng ${policy.code}.`, "success");
   };
 
-  const approveCommissionEntitlement = (entitlementId: string) => {
+  const approveCommissionEntitlement: AppContextValue["approveCommissionEntitlement"] = (entitlementId) => {
+    const ent = (state.commissionEntitlements || []).find((e) => e.id === entitlementId);
+    if (!ent) {
+      notify("Không tìm thấy khoản hoa hồng.", "error");
+      return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
+    }
+    const res = CommissionCoordinator.approveEntitlement({ entitlement: ent, actor: currentAccount.name });
+    if (!res.ok || !res.updated) {
+      notify(res.error || "Không thể duyệt hoa hồng.", "error");
+      return { ok: false, error: res.error };
+    }
     setState((prev) => ({
       ...prev,
       commissionEntitlements: (prev.commissionEntitlements || []).map((e) =>
-        e.id === entitlementId ? { ...e, status: "APPROVED", approvedBy: currentAccount.name } : e
+        e.id === entitlementId ? res.updated! : e
       ),
+      commissionWorkflowEvents: res.event
+        ? [res.event, ...(prev.commissionWorkflowEvents || [])]
+        : prev.commissionWorkflowEvents,
+      auditLogs: res.auditLog ? [res.auditLog, ...prev.auditLogs] : prev.auditLogs,
     }));
     notify("Đã duyệt hoa hồng.", "success");
-  };
-
-  const payCommissionEntitlement: AppContextValue["payCommissionEntitlement"] = (entitlementId, amount) => {
-    const ent = (state.commissionEntitlements || []).find((e) => e.id === entitlementId);
-    if (!ent) return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
-    if (amount <= 0 || amount > ent.remainingAmount) return { ok: false, error: "Số tiền thanh toán vượt số còn lại." };
-    setState((prev) => {
-      const posting = FinancialPostingService.postTransaction(prev.financialPostings || [], {
-        organizationId: ent.organizationId,
-        roomId: ent.roomId,
-        type: "COMMISSION_PAYMENT",
-        sourceModule: "Commission",
-        sourceEntity: "CommissionEntitlement",
-        sourceId: `${ent.id}-${Date.now()}`,
-        referenceCode: `HH-${ent.id.slice(-5).toUpperCase()}`,
-        amount,
-        transactionDate: new Date().toISOString().slice(0, 10),
-        idempotencyKey: `commpay:${ent.id}:${ent.paidAmount + amount}`,
-        createdBy: currentAccount.name,
-      });
-      return {
-        ...prev,
-        commissionEntitlements: (prev.commissionEntitlements || []).map((e) => {
-          if (e.id !== entitlementId) return e;
-          const paid = e.paidAmount + amount;
-          const rem = Math.max(0, e.grossAmount - paid);
-          return { ...e, paidAmount: paid, remainingAmount: rem, status: rem === 0 ? "PAID" : "PARTIALLY_PAID" };
-        }),
-        financialPostings: posting.ok && posting.posting ? [posting.posting, ...(prev.financialPostings || [])] : prev.financialPostings,
-      };
-    });
-    notify("Đã thanh toán hoa hồng & ghi bút toán tài chính.", "success");
     return { ok: true };
   };
 
-  const reverseCommissionEntitlement = (entitlementId: string, reason: string) => {
+  const payCommissionEntitlement: AppContextValue["payCommissionEntitlement"] = (entitlementId, amount, options) => {
+    const ent = (state.commissionEntitlements || []).find((e) => e.id === entitlementId);
+    if (!ent) return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
+    const reqId = options?.requestId || buildCommissionRequestId(entitlementId);
+    const res = CommissionCoordinator.executeCommissionPayment({
+      entitlement: ent,
+      amount,
+      requestId: reqId,
+      method: options?.method,
+      note: options?.note,
+      actor: currentAccount.name,
+      existingPayments: state.commissionPayments || [],
+      existingPostings: state.financialPostings || [],
+      expectedRevision: revisionRef.current,
+      currentRevision: state.revision ?? revisionRef.current,
+    });
+    if (!res.ok) {
+      notify(res.error || "Thanh toán hoa hồng thất bại.", "error");
+      return { ok: false, error: res.error };
+    }
+    if (res.duplicate) {
+      notify("Yêu cầu trùng requestId đã được xử lý trước đó — không ghi nhận trùng.", "info");
+      return { ok: true, duplicate: true };
+    }
     setState((prev) => ({
       ...prev,
       commissionEntitlements: (prev.commissionEntitlements || []).map((e) =>
-        e.id === entitlementId ? CommissionService.reverseEntitlement(e, reason) : e
+        e.id === entitlementId ? res.updatedEntitlement! : e
       ),
+      commissionPayments: res.paymentRecord
+        ? [res.paymentRecord, ...(prev.commissionPayments || [])]
+        : prev.commissionPayments,
+      financialPostings: res.posting
+        ? [res.posting, ...(prev.financialPostings || [])]
+        : prev.financialPostings,
+      commissionWorkflowEvents: res.workflowEvent
+        ? [res.workflowEvent, ...(prev.commissionWorkflowEvents || [])]
+        : prev.commissionWorkflowEvents,
+      auditLogs: res.auditLog ? [res.auditLog, ...prev.auditLogs] : prev.auditLogs,
     }));
-    notify("Đã đảo/thu hồi hoa hồng.", "warning");
+    notify(
+      res.updatedEntitlement?.status === "PAID"
+        ? "Đã thanh toán đủ hoa hồng & ghi bút toán nguyên tử."
+        : "Đã thanh toán từng phần hoa hồng & ghi bút toán nguyên tử.",
+      "success"
+    );
+    return { ok: true };
   };
 
-  const createCommissionDispute = (entitlementId: string, reason: string) => {
+  const reverseCommissionEntitlement: AppContextValue["reverseCommissionEntitlement"] = (entitlementId, reason) => {
     const ent = (state.commissionEntitlements || []).find((e) => e.id === entitlementId);
-    if (!ent) return;
-    const dispute = CommissionService.createDispute(entitlementId, ent.organizationId, currentAccount.name, reason);
+    if (!ent) return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
+    const res = CommissionCoordinator.reverseWithClawback({
+      entitlement: ent,
+      reason,
+      actor: currentAccount.name,
+      existingPostings: state.financialPostings || [],
+    });
+    if (!res.ok || !res.updatedEntitlement) {
+      notify(res.error || "Không thể đảo/thu hồi hoa hồng.", "error");
+      return { ok: false, error: res.error };
+    }
     setState((prev) => ({
       ...prev,
-      commissionDisputes: [dispute, ...(prev.commissionDisputes || [])],
       commissionEntitlements: (prev.commissionEntitlements || []).map((e) =>
-        e.id === entitlementId ? { ...e, status: "DISPUTED", disputeId: dispute.id } : e
+        e.id === entitlementId ? res.updatedEntitlement! : e
+      ),
+      commissionClawbacks: res.clawbackReceivable
+        ? [res.clawbackReceivable, ...(prev.commissionClawbacks || [])]
+        : prev.commissionClawbacks,
+      financialPostings: res.adjustmentPosting
+        ? [res.adjustmentPosting, ...(prev.financialPostings || [])]
+        : prev.financialPostings,
+      commissionWorkflowEvents: res.workflowEvent
+        ? [res.workflowEvent, ...(prev.commissionWorkflowEvents || [])]
+        : prev.commissionWorkflowEvents,
+      auditLogs: res.auditLog ? [res.auditLog, ...prev.auditLogs] : prev.auditLogs,
+    }));
+    notify(
+      res.clawbackReceivable
+        ? "Đã đảo hoa hồng và tạo khoản PHẢI THU HỒI (chưa tự ghi nhận đã thu tiền)."
+        : "Đã đảo/hủy hoa hồng.",
+      "warning"
+    );
+    return { ok: true };
+  };
+
+  const recordCommissionClawbackRefund: AppContextValue["recordCommissionClawbackRefund"] = (
+    clawbackId,
+    amount,
+    requestId,
+    note
+  ) => {
+    const cb = (state.commissionClawbacks || []).find((x) => x.id === clawbackId);
+    if (!cb) return { ok: false, error: "Không tìm thấy khoản phải thu hồi." };
+    const res = CommissionCoordinator.recordClawbackRefund({
+      clawback: cb,
+      amount,
+      requestId: requestId || `cbr-${clawbackId}-${Date.now()}`,
+      actor: currentAccount.name,
+      note,
+    });
+    if (!res.ok || !res.updated) {
+      notify(res.error || "Không ghi nhận được hoàn trả.", "error");
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      commissionClawbacks: (prev.commissionClawbacks || []).map((x) =>
+        x.id === clawbackId ? res.updated! : x
       ),
     }));
-    notify("Đã tạo tranh chấp hoa hồng.", "warning");
+    notify("Đã ghi nhận giao dịch hoàn trả thu hồi hoa hồng.", "success");
+    return { ok: true };
   };
+
+  const createCommissionDispute: AppContextValue["createCommissionDispute"] = (entitlementId, reason) => {
+    const ent = (state.commissionEntitlements || []).find((e) => e.id === entitlementId);
+    if (!ent) return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
+    const res = CommissionCoordinator.openDispute({
+      entitlement: ent,
+      reason,
+      actor: currentAccount.name,
+    });
+    if (!res.ok || !res.dispute || !res.updated) {
+      notify(res.error || "Không thể mở tranh chấp.", "error");
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      commissionDisputes: [res.dispute!, ...(prev.commissionDisputes || [])],
+      commissionEntitlements: (prev.commissionEntitlements || []).map((e) =>
+        e.id === entitlementId ? res.updated! : e
+      ),
+    }));
+    notify("Đã mở tranh chấp hoa hồng.", "warning");
+    return { ok: true };
+  };
+
+  const mutateState = useCallback((updater: (prev: AppStateData) => AppStateData) => {
+    setState((prev) => updater(prev));
+  }, []);
+
+  const loadMasterDemoV2 = useCallback(() => {
+    if (state.masterDemoV2Loaded) {
+      notify("Bộ dữ liệu Master Demo V2.0 đã được nạp trước đó (chống trùng).", "info");
+      return { ok: true, alreadyLoaded: true };
+    }
+    setState((prev) => buildMasterDemoV2State(prev));
+    notify("Đã nạp bộ dữ liệu Master Demo V2.0 (150 phòng, 100 HĐ, 12 tháng tài chính).", "success");
+    return { ok: true, alreadyLoaded: false };
+  }, [state.masterDemoV2Loaded, notify]);
 
   const addPayable: AppContextValue["addPayable"] = (input) => {
     const seq = String((state.payables?.length || 0) + 1).padStart(3, "0");
@@ -2649,12 +2765,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         approveCommissionEntitlement,
         payCommissionEntitlement,
         reverseCommissionEntitlement,
+        recordCommissionClawbackRefund,
         createCommissionDispute,
         addPayable,
         payPayable,
         generateRecurringBillsForPeriod,
         reverseFinancialPosting,
         toggleAutomationRule,
+        mutateState,
+        loadMasterDemoV2,
       }}
     >
       {children}

@@ -1,3 +1,6 @@
+import type { V2AppStateExtensions } from "./v2";
+export * from "./v2";
+
 export type Language = "vi" | "en";
 
 export type UserRole =
@@ -918,6 +921,8 @@ export interface DemoAccount {
   ownerId?: string;
   brokerId?: string;
   agencyId?: string;
+  branchId?: string;
+  assignedPropertyIds?: string[];
   defaultPath: string;
   description: string;
 }
@@ -1174,7 +1179,7 @@ export interface QRCodeRecord {
   createdAt: string;
 }
 
-export interface AppStateData {
+export interface AppStateData extends V2AppStateExtensions {
   schemaVersion?: string;
   dataVersion?: number;
   revision?: number;

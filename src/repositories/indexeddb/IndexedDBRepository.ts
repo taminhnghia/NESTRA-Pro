@@ -2,14 +2,15 @@ import { AppStateData } from "@/src/types/domain";
 import { DEFAULT_BRAND_CONFIG } from "@/src/config/brand";
 import { DEFAULT_AVAILABILITY_CONFIG } from "@/src/services/AvailabilityService";
 import { generateSeedV13 } from "@/src/data/seed/seedV13";
+import { generateDefaultV2Collections } from "@/src/data/seed/masterDemoV2";
 
-export const SCHEMA_VERSION = "1.3.0";
-export const SEED_VERSION = "1.3.0";
-export const DATA_VERSION = 3;
-export const MIGRATION_VERSION = "1.3.0";
+export const SCHEMA_VERSION = "2.0.0";
+export const SEED_VERSION = "2.0.0";
+export const DATA_VERSION = 4;
+export const MIGRATION_VERSION = "2.0.0";
 
 const DB_NAME = "nestra_pro_db";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_NAME = "app_state";
 const STATE_RECORD_KEY = "primary_state";
 
@@ -299,6 +300,41 @@ export function migrateStateToV13(raw: AppStateData): { state: AppStateData; rep
   return { state: upgraded, report };
 }
 
+/**
+ * Idempotent migration to V2.0.0 (Phases 0–10).
+ * Strictly additive: preserves ALL existing user records and populates missing V2 collections only when undefined.
+ */
+export function migrateStateToV20(raw: AppStateData): { state: AppStateData; report: MigrationReport } {
+  const { state: v13, report } = migrateStateToV13(raw);
+  const v2 = generateDefaultV2Collections();
+  const upgraded: AppStateData = {
+    ...v13,
+    schemaVersion: SCHEMA_VERSION,
+    dataVersion: DATA_VERSION,
+    migrationVersion: MIGRATION_VERSION,
+    commissionPayments: raw.commissionPayments ?? v2.commissionPayments,
+    commissionClawbacks: raw.commissionClawbacks ?? v2.commissionClawbacks,
+    commissionWorkflowEvents: raw.commissionWorkflowEvents ?? v2.commissionWorkflowEvents,
+    ownerSettlements: raw.ownerSettlements ?? v2.ownerSettlements,
+    companies: raw.companies ?? v2.companies,
+    interCompanyTransactions: raw.interCompanyTransactions ?? v2.interCompanyTransactions,
+    employees: raw.employees ?? v2.employees,
+    approvalRequests: raw.approvalRequests ?? v2.approvalRequests,
+    tasks: raw.tasks ?? v2.tasks,
+    managedDocuments: raw.managedDocuments ?? v2.managedDocuments,
+    subscriptions: raw.subscriptions ?? v2.subscriptions,
+    platformRevenues: raw.platformRevenues ?? v2.platformRevenues,
+    serviceBookings: raw.serviceBookings ?? v2.serviceBookings,
+    communityPosts: raw.communityPosts ?? v2.communityPosts,
+    visitorRegistrations: raw.visitorRegistrations ?? v2.visitorRegistrations,
+    referrals: raw.referrals ?? v2.referrals,
+    webhookLogs: raw.webhookLogs ?? v2.webhookLogs,
+    supportTickets: raw.supportTickets ?? v2.supportTickets,
+    savedSimScenarios: raw.savedSimScenarios ?? v2.savedSimScenarios,
+  };
+  return { state: upgraded, report };
+}
+
 function openDB(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
   return new Promise((resolve) => {
@@ -413,7 +449,7 @@ export const IndexedDBRepository = {
         req.onsuccess = () => {
           const raw = req.result as AppStateData | undefined;
           if (!raw) return resolve(null);
-          resolve(migrateStateToV13(raw).state);
+          resolve(migrateStateToV20(raw).state);
         };
         req.onerror = () => resolve(null);
       } catch {
@@ -459,7 +495,7 @@ export const IndexedDBRepository = {
         if (!parsed.schemaVersion || parsed.schemaVersion < SCHEMA_VERSION) {
           this.saveLocalBackup(raw);
         }
-        return migrateStateToV13(parsed).state;
+        return migrateStateToV20(parsed).state;
       }
     } catch {
       return null;
@@ -496,7 +532,7 @@ export const IndexedDBRepository = {
       if (!Array.isArray(parsed.organizations) || !Array.isArray(parsed.rooms) || !Array.isArray(parsed.listings)) {
         return { ok: false, error: "Thiếu dữ liệu bắt buộc (organizations, rooms, listings)." };
       }
-      return { ok: true, data: migrateStateToV13(parsed as AppStateData).state };
+      return { ok: true, data: migrateStateToV20(parsed as AppStateData).state };
     } catch {
       return { ok: false, error: "Không thể giải mã JSON — file backup bị lỗi." };
     }

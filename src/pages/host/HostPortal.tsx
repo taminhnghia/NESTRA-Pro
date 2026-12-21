@@ -79,42 +79,62 @@ const RentalBusinessHubPage = lazy(() => import("@/src/features/host/RentalBusin
 const BrokerCommissionHubPage = lazy(() => import("@/src/features/host/BrokerCommissionPages").then((m) => ({ default: m.BrokerCommissionHubPage })));
 const FinancialEngineHubPage = lazy(() => import("@/src/features/host/FinancialEnginePages").then((m) => ({ default: m.FinancialEngineHubPage })));
 const FutureFoundationHubPage = lazy(() => import("@/src/features/host/FinancialEnginePages").then((m) => ({ default: m.FutureFoundationHubPage })));
+const OwnerSettlementsPage = lazy(() => import("@/src/features/host/V2BusinessPages").then((m) => ({ default: m.OwnerSettlementsPage })));
+const ProfitabilityPage = lazy(() => import("@/src/features/host/V2BusinessPages").then((m) => ({ default: m.ProfitabilityPage })));
+const CashFlowPages = lazy(() => import("@/src/features/host/V2BusinessPages").then((m) => ({ default: m.CashFlowPages })));
+const CopilotAndAlertsPage = lazy(() => import("@/src/features/host/V2PlatformPages").then((m) => ({ default: m.CopilotAndAlertsPage })));
+const SmartReportCenterPage = lazy(() => import("@/src/features/host/V2PlatformPages").then((m) => ({ default: m.SmartReportCenterPage })));
+const SaaSBillingPages = lazy(() => import("@/src/features/host/V2PlatformPages").then((m) => ({ default: m.SaaSBillingPages })));
+const EnterpriseHubPage = lazy(() => import("@/src/features/host/V2PlatformPages").then((m) => ({ default: m.EnterpriseHubPage })));
+const BackupAndMasterDemoPage = lazy(() => import("@/src/features/host/V2PlatformPages").then((m) => ({ default: m.BackupAndMasterDemoPage })));
 
 const HOST_NAV: PortalNavItem[] = [
-  { to: "/host/dashboard", label: "Tổng quan", icon: LayoutDashboard },
-  { to: "/host/smart-building", label: "Smart Building", icon: Building2 },
-  { to: "/host/properties", label: "Bất động sản", icon: Building2 },
-  { to: "/host/floors", label: "Tầng & Nhân bản", icon: Layers },
-  { to: "/host/rooms", label: "Tòa nhà & Phòng", icon: BedDouble },
-  { to: "/host/beds", label: "Giường / KTX", icon: BedDouble },
-  { to: "/host/room-types", label: "Loại phòng mẫu", icon: LayoutGrid },
-  { to: "/host/bulk", label: "Tạo phòng hàng loạt", icon: Boxes },
-  { to: "/host/occupancy", label: "Lịch lấp đầy", icon: CalendarRange },
-  { to: "/host/contracts", label: "Hợp đồng & Bàn giao", icon: FileText },
-  { to: "/host/room-transfer", label: "Chuyển phòng", icon: ArrowRightLeft },
-  { to: "/host/renewals", label: "Gia hạn & Phụ lục", icon: RefreshCw },
-  { to: "/host/handovers", label: "Biên bản bàn giao", icon: ClipboardCheck },
-  { to: "/host/rent-adjustments", label: "Điều chỉnh giá", icon: TrendingUp },
-  { to: "/host/deposits", label: "Sổ tiền cọc", icon: Shield },
-  { to: "/host/pricing", label: "Bảng phí & Gói DV", icon: Tag },
-  { to: "/host/utilities/quick-entry", label: "Ghi nhanh điện nước", icon: Zap },
-  { to: "/host/invoices", label: "Điện nước & Hóa đơn", icon: Receipt },
-  { to: "/host/cashbook", label: "Sổ quỹ thu chi", icon: Wallet },
-  { to: "/host/expenses", label: "Chi phí vận hành", icon: Receipt },
-  { to: "/host/debt-collection", label: "Thu hồi công nợ", icon: AlertTriangle },
-  { to: "/host/bookings", label: "Lịch xem & CRM", icon: Calendar },
-  { to: "/host/maintenance", label: "Bảo trì", icon: Wrench },
-  { to: "/host/maintenance/calendar", label: "Lịch bảo trì", icon: Calendar },
-  { to: "/host/assets", label: "Tài sản & Nội thất", icon: Package },
-  { to: "/host/staff", label: "Nhân sự & Quyền", icon: Users },
-  { to: "/host/qr", label: "NESTRA QR", icon: QrCode },
-  { to: "/host/import", label: "Import / Export Excel", icon: FileSpreadsheet },
-  { to: "/host/documents", label: "Biểu mẫu in A4", icon: FileText },
-  { to: "/host/rental-business", label: "Thuê tổng & Chủ nhà", icon: Building2 },
-  { to: "/host/brokers-commissions", label: "Môi giới & Hoa hồng", icon: Users },
-  { to: "/host/accounts-payable", label: "Công nợ & Đối soát", icon: Wallet },
-  { to: "/host/foundation", label: "Hạ tầng IoT & MART", icon: Boxes },
-  { to: "/host/ai", label: "Trợ lý Host AI", icon: Sparkles },
+  { group: "Tổng quan", to: "/host/dashboard", label: "Tổng quan", icon: LayoutDashboard },
+  { group: "Bất động sản", to: "/host/smart-building", label: "Smart Building", icon: Building2 },
+  { group: "Bất động sản", to: "/host/properties", label: "Bất động sản", icon: Building2 },
+  { group: "Bất động sản", to: "/host/floors", label: "Tầng & Nhân bản", icon: Layers },
+  { group: "Phòng & Giường", to: "/host/rooms", label: "Tòa nhà & Phòng", icon: BedDouble },
+  { group: "Phòng & Giường", to: "/host/beds", label: "Giường / KTX", icon: BedDouble },
+  { group: "Phòng & Giường", to: "/host/room-types", label: "Loại phòng mẫu", icon: LayoutGrid },
+  { group: "Phòng & Giường", to: "/host/bulk", label: "Tạo phòng hàng loạt", icon: Boxes },
+  { group: "Phòng & Giường", to: "/host/occupancy", label: "Lịch lấp đầy", icon: CalendarRange },
+  { group: "Khách thuê & Hợp đồng", to: "/host/contracts", label: "Hợp đồng & Bàn giao", icon: FileText },
+  { group: "Khách thuê & Hợp đồng", to: "/host/room-transfer", label: "Chuyển phòng", icon: ArrowRightLeft },
+  { group: "Khách thuê & Hợp đồng", to: "/host/renewals", label: "Gia hạn & Phụ lục", icon: RefreshCw },
+  { group: "Khách thuê & Hợp đồng", to: "/host/handovers", label: "Biên bản bàn giao", icon: ClipboardCheck },
+  { group: "Khách thuê & Hợp đồng", to: "/host/rent-adjustments", label: "Điều chỉnh giá", icon: TrendingUp },
+  { group: "Khách thuê & Hợp đồng", to: "/host/deposits", label: "Sổ tiền cọc", icon: Shield },
+  { group: "Vận hành", to: "/host/pricing", label: "Bảng phí & Gói DV", icon: Tag },
+  { group: "Vận hành", to: "/host/utilities/quick-entry", label: "Ghi nhanh điện nước", icon: Zap },
+  { group: "Vận hành", to: "/host/bookings", label: "Lịch xem & CRM", icon: Calendar },
+  { group: "Vận hành", to: "/host/qr", label: "NESTRA QR", icon: QrCode },
+  { group: "Tài chính", to: "/host/invoices", label: "Điện nước & Hóa đơn", icon: Receipt },
+  { group: "Tài chính", to: "/host/cashbook", label: "Sổ quỹ thu chi", icon: Wallet },
+  { group: "Tài chính", to: "/host/expenses", label: "Chi phí vận hành", icon: Receipt },
+  { group: "Tài chính", to: "/host/debt-collection", label: "Thu hồi công nợ", icon: AlertTriangle },
+  { group: "Tài chính", to: "/host/accounts-payable", label: "Công nợ & Đối soát", icon: Wallet },
+  { group: "Tài chính", to: "/host/profitability", label: "Lợi nhuận BĐS (P&L)", icon: TrendingUp },
+  { group: "Tài chính", to: "/host/cash-flow", label: "Dự báo dòng tiền", icon: Wallet },
+  { group: "Tài chính", to: "/host/financial-calendar", label: "Lịch tài chính", icon: Calendar },
+  { group: "Thuê tổng & Chủ nhà", to: "/host/rental-business", label: "Thuê tổng & Chủ nhà", icon: Building2 },
+  { group: "Thuê tổng & Chủ nhà", to: "/host/owner-settlements", label: "Đối soát chủ nhà", icon: FileSpreadsheet },
+  { group: "Môi giới & Hoa hồng", to: "/host/brokers-commissions", label: "Môi giới & Hoa hồng", icon: Users },
+  { group: "Bảo trì & Tài sản", to: "/host/maintenance", label: "Bảo trì", icon: Wrench },
+  { group: "Bảo trì & Tài sản", to: "/host/maintenance/calendar", label: "Lịch bảo trì", icon: Calendar },
+  { group: "Bảo trì & Tài sản", to: "/host/assets", label: "Tài sản & Nội thất", icon: Package },
+  { group: "Dịch vụ & Hệ sinh thái", to: "/provider/dashboard", label: "Cổng NCC dịch vụ", icon: Wrench },
+  { group: "Báo cáo & AI", to: "/host/copilot", label: "Business Copilot", icon: Sparkles },
+  { group: "Báo cáo & AI", to: "/host/ai", label: "Trợ lý Host AI", icon: Sparkles },
+  { group: "Báo cáo & AI", to: "/host/reports", label: "Trung tâm báo cáo", icon: FileSpreadsheet },
+  { group: "Doanh nghiệp", to: "/host/enterprise", label: "Hợp nhất & Phê duyệt", icon: Layers },
+  { group: "Doanh nghiệp", to: "/host/staff", label: "Nhân sự & Quyền", icon: Users },
+  { group: "Gói SaaS", to: "/host/subscription", label: "Gói thuê bao SaaS", icon: Tag },
+  { group: "Gói SaaS", to: "/host/billing", label: "Hóa đơn nền tảng", icon: Receipt },
+  { group: "Gói SaaS", to: "/host/usage", label: "Hạn mức sử dụng", icon: Layers },
+  { group: "Tài liệu & Biểu mẫu", to: "/host/documents", label: "Biểu mẫu in A4", icon: FileText },
+  { group: "Tài liệu & Biểu mẫu", to: "/host/import", label: "Import / Export Excel", icon: FileSpreadsheet },
+  { group: "Cấu hình & Dữ liệu", to: "/host/foundation", label: "Hạ tầng IoT & MART", icon: Boxes },
+  { group: "Cấu hình & Dữ liệu", to: "/host/backup", label: "Sao lưu & Master Demo", icon: Boxes },
 ];
 
 export function HostPortal() {
@@ -1351,6 +1371,19 @@ export function HostPortal() {
         {cleanRoute === "brokers-commissions" && <BrokerCommissionHubPage />}
         {(cleanRoute === "accounts-payable" || cleanRoute === "reconciliation" || cleanRoute === "cashflow") && <FinancialEngineHubPage />}
         {cleanRoute === "foundation" && <FutureFoundationHubPage />}
+        {/* V2.0 Mega Release Modular Features */}
+        {cleanRoute === "owner-settlements" && <OwnerSettlementsPage />}
+        {cleanRoute === "profitability" && <ProfitabilityPage />}
+        {cleanRoute === "cash-flow" && <CashFlowPages mode="forecast" />}
+        {cleanRoute === "financial-calendar" && <CashFlowPages mode="calendar" />}
+        {cleanRoute === "copilot" && <CopilotAndAlertsPage />}
+        {cleanRoute === "reports" && <SmartReportCenterPage />}
+        {cleanRoute === "subscription" && <SaaSBillingPages tab="subscription" />}
+        {cleanRoute === "billing" && <SaaSBillingPages tab="billing" />}
+        {cleanRoute === "usage" && <SaaSBillingPages tab="usage" />}
+        {cleanRoute === "upgrade" && <SaaSBillingPages tab="upgrade" />}
+        {cleanRoute === "enterprise" && <EnterpriseHubPage />}
+        {cleanRoute === "backup" && <BackupAndMasterDemoPage />}
       </Suspense>
     </PortalLayout>
   );

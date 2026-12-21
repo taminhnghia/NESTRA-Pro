@@ -1,15 +1,22 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import {
   Building2,
   CalendarClock,
+  CheckCircle2,
+  FileSpreadsheet,
   FileText,
   LayoutDashboard,
+  MessageSquareWarning,
+  ShieldAlert,
   ShieldCheck,
   Wallet,
 } from "lucide-react";
 import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayout";
 import { useApp } from "@/src/contexts/AppContext";
+import { AccessScopeService } from "@/src/services/AccessScopeService";
+import { OwnerSettlementService } from "@/src/services/OwnerSettlementService";
+import { GLOBAL_ADMIN_ROLES } from "@/src/services/PermissionService";
 import { RentalBusinessService } from "@/src/services/RentalBusinessService";
 import { formatDateVN, formatVND } from "@/src/utils/format";
 
@@ -19,6 +26,7 @@ const OWNER_NAV_VI: PortalNavItem[] = [
   { to: "/owner/leases", label: "Hợp đồng thuê tổng", icon: FileText },
   { to: "/owner/payments", label: "Lịch thanh toán", icon: CalendarClock },
   { to: "/owner/deposits", label: "Cọc chủ nhà", icon: ShieldCheck },
+  { to: "/owner/settlements", label: "Đối soát chủ nhà", icon: FileSpreadsheet },
   { to: "/owner/statements", label: "Sao kê thu chi", icon: Wallet },
 ];
 
@@ -28,6 +36,7 @@ const OWNER_NAV_EN: PortalNavItem[] = [
   { to: "/owner/leases", label: "Master Leases", icon: FileText },
   { to: "/owner/payments", label: "Payment Schedule", icon: CalendarClock },
   { to: "/owner/deposits", label: "Owner Deposits", icon: ShieldCheck },
+  { to: "/owner/settlements", label: "Owner Settlements", icon: FileSpreadsheet },
   { to: "/owner/statements", label: "Owner Statements", icon: Wallet },
 ];
 
@@ -35,10 +44,16 @@ const STATUS_LABELS: Record<string, { vi: string; en: string }> = {
   PAID: { vi: "Đã thanh toán", en: "Paid" },
   UNPAID: { vi: "Chưa thanh toán", en: "Unpaid" },
   PARTIAL: { vi: "Thanh toán một phần", en: "Partial" },
+  PARTIALLY_PAID: { vi: "Thanh toán một phần", en: "Partially paid" },
   SCHEDULED: { vi: "Đã lên lịch", en: "Scheduled" },
   OVERDUE: { vi: "Quá hạn", en: "Overdue" },
   ACTIVE: { vi: "Đang hiệu lực", en: "Active" },
   DRAFT: { vi: "Nháp", en: "Draft" },
+  CALCULATED: { vi: "Đã tính toán", en: "Calculated" },
+  PENDING_APPROVAL: { vi: "Chờ duyệt", en: "Pending approval" },
+  APPROVED: { vi: "Đã duyệt & khóa", en: "Approved & locked" },
+  DISPUTED: { vi: "Đang giải trình", en: "Explanation requested" },
+  CLOSED: { vi: "Đã đóng kỳ", en: "Closed" },
   ENDED: { vi: "Đã kết thúc", en: "Ended" },
   HELD: { vi: "Đang giữ", en: "Held" },
   PENDING: { vi: "Chờ xử lý", en: "Pending" },
@@ -60,32 +75,128 @@ function labelStatus(status: string, isEn: boolean): string {
 }
 
 export function OwnerPortal() {
-  const { state, currentAccount, language } = useApp();
+  const { state, currentAccount, mutateState, language } = useApp();
   const isEn = language === "en";
-  const activeOwnerId = currentAccount.ownerId || (state.propertyOwners?.[0]?.id ?? "own-1");
+  const isAdmin = GLOBAL_ADMIN_ROLES.includes(currentAccount.role);
+  const [adminSelectedOwnerId, setAdminSelectedOwnerId] = useState<string>("");
+  const [explanationDrafts, setExplanationDrafts] = useState<Record<string, string>>({});
+  const [settlementFeedback, setSettlementFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  const scoped = useMemo(
+  const auth = useMemo(
     () =>
-      RentalBusinessService.getOwnerScopedView({
-        ownerId: activeOwnerId,
-        owners: state.propertyOwners || [],
-        properties: state.properties || [],
-        buildings: state.buildings,
-        rooms: state.rooms,
-        contracts: state.contracts,
-        invoices: state.invoices,
-        payments: state.payments,
-        expenses: state.expenses || [],
-        masterLeases: state.masterLeases || [],
-        masterLeaseSchedules: state.masterLeaseSchedules || [],
-        ownerDeposits: state.ownerDeposits || [],
-        agreements: state.managementAgreements || [],
-        revenueSharingRules: state.revenueSharingRules || [],
-      }),
-    [state, activeOwnerId]
+      AccessScopeService.resolveAuthorizedOwner(
+        currentAccount,
+        state.propertyOwners || [],
+        isAdmin ? adminSelectedOwnerId || undefined : undefined
+      ),
+    [currentAccount, state.propertyOwners, isAdmin, adminSelectedOwnerId]
   );
 
+  const activeOwner = auth.owner;
+
+  const scoped = useMemo(() => {
+    if (!activeOwner) return null;
+    return RentalBusinessService.getOwnerScopedView({
+      ownerId: activeOwner.id,
+      owners: state.propertyOwners || [],
+      properties: state.properties || [],
+      buildings: state.buildings,
+      rooms: state.rooms,
+      contracts: state.contracts,
+      invoices: state.invoices,
+      payments: state.payments,
+      expenses: state.expenses || [],
+      masterLeases: state.masterLeases || [],
+      masterLeaseSchedules: state.masterLeaseSchedules || [],
+      ownerDeposits: state.ownerDeposits || [],
+      agreements: state.managementAgreements || [],
+      revenueSharingRules: state.revenueSharingRules || [],
+    });
+  }, [state, activeOwner]);
+
+  const ownerSettlements = useMemo(() => {
+    if (!activeOwner) return [];
+    return (state.ownerSettlements || []).filter((s) => s.ownerId === activeOwner.id);
+  }, [state.ownerSettlements, activeOwner]);
+
   const navItems = isEn ? OWNER_NAV_EN : OWNER_NAV_VI;
+
+  const handleConfirmSettlement = (id: string) => {
+    mutateState((prev) => ({
+      ...prev,
+      ownerSettlements: (prev.ownerSettlements || []).map((s) =>
+        s.id === id && activeOwner && s.ownerId === activeOwner.id
+          ? OwnerSettlementService.ownerConfirm(s, currentAccount.name)
+          : s
+      ),
+    }));
+    setSettlementFeedback({
+      type: "ok",
+      text: isEn ? "Settlement confirmed." : "Đã xác nhận đối soát thành công.",
+    });
+  };
+
+  const handleRequestExplanation = (id: string) => {
+    const note = (explanationDrafts[id] || "").trim();
+    const target = ownerSettlements.find((s) => s.id === id);
+    if (!target) return;
+    const res = OwnerSettlementService.ownerRequestExplanation(target, currentAccount.name, note);
+    if (!res.ok || !res.updated) {
+      setSettlementFeedback({ type: "err", text: res.error || (isEn ? "Reason required." : "Vui lòng nhập nội dung cần giải trình.") });
+      return;
+    }
+    mutateState((prev) => ({
+      ...prev,
+      ownerSettlements: (prev.ownerSettlements || []).map((s) => (s.id === id ? res.updated! : s)),
+    }));
+    setExplanationDrafts((prev) => ({ ...prev, [id]: "" }));
+    setSettlementFeedback({
+      type: "ok",
+      text: isEn ? "Explanation request submitted." : "Đã gửi yêu cầu giải trình tới đơn vị vận hành.",
+    });
+  };
+
+  if (!activeOwner || !scoped) {
+    return (
+      <PortalLayout
+        portalName={isEn ? "Owner Portal" : "Cổng Chủ sở hữu"}
+        sectionLabel={isEn ? "Strict Owner Isolation" : "Cách ly chủ sở hữu"}
+        navItems={navItems}
+      >
+        <div className="max-w-xl mx-auto p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#FF6846]/30 space-y-4">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="w-6 h-6 text-[#FF6846] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h2 className="font-bold text-[#102A43] dark:text-white">
+                {isEn ? "No Linked Owner Profile" : "Chưa liên kết hồ sơ Chủ sở hữu"}
+              </h2>
+              <p className="text-sm text-[#64748B]">{auth.check.reason}</p>
+            </div>
+          </div>
+
+          {isAdmin && (state.propertyOwners || []).length > 0 && (
+            <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
+              <label className="text-xs font-semibold text-[#102A43] dark:text-slate-200 block">
+                {isEn ? "Admin explicit owner selection" : "Quản trị viên chọn rõ một chủ sở hữu để xem"}
+              </label>
+              <select
+                value={adminSelectedOwnerId}
+                onChange={(e) => setAdminSelectedOwnerId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent text-sm"
+              >
+                <option value="">{isEn ? "-- Select Owner --" : "-- Chọn hồ sơ chủ sở hữu --"}</option>
+                {(state.propertyOwners || []).map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.ownerCode} · {o.name} ({o.organizationId})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      </PortalLayout>
+    );
+  }
 
   const totalDepositHeld = scoped.ownerDeposits.reduce(
     (s, d) => s + RentalBusinessService.computeOwnerDepositLedger(d).recoverableBalance,
@@ -105,15 +216,29 @@ export function OwnerPortal() {
               {isEn ? "Strict Owner Data Isolation" : "Cách ly dữ liệu chủ sở hữu"}
             </p>
             <p className="text-sm font-bold text-[#102A43] dark:text-white">
-              {scoped.owner?.name || (isEn ? "Property Owner (Demo)" : "Chủ sở hữu (Thử nghiệm)")} ·{" "}
-              {scoped.owner?.ownerCode || "CSH-001"}
+              {activeOwner.name} · {activeOwner.ownerCode}
             </p>
           </div>
-          <span className="text-xs text-[#64748B]">
-            {isEn
-              ? "Internal operator profits, broker commissions, and tenant personal data are hidden."
-              : "Ẩn lợi nhuận nội bộ vận hành, hoa hồng môi giới và dữ liệu cá nhân khách thuê."}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <select
+                value={adminSelectedOwnerId}
+                onChange={(e) => setAdminSelectedOwnerId(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-[#00A982]/30 bg-white dark:bg-slate-900 text-xs"
+              >
+                {(state.propertyOwners || []).map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.ownerCode} · {o.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <span className="text-xs text-[#64748B]">
+              {isEn
+                ? "Internal operator profits, broker commissions, and tenant personal data are hidden."
+                : "Ẩn lợi nhuận nội bộ vận hành, hoa hồng môi giới và dữ liệu cá nhân khách thuê."}
+            </span>
+          </div>
         </div>
 
         <Routes>
@@ -276,6 +401,87 @@ export function OwnerPortal() {
                     </div>
                   );
                 })}
+              </div>
+            }
+          />
+          <Route
+            path="settlements"
+            element={
+              <div className="space-y-4">
+                {settlementFeedback && (
+                  <div className={`p-3 rounded-xl text-xs font-semibold ${settlementFeedback.type === "ok" ? "bg-[#E5F8F2] text-[#007F64]" : "bg-[#FFF1EE] text-[#FF6846]"}`}>
+                    {settlementFeedback.text}
+                  </div>
+                )}
+                {ownerSettlements.length === 0 ? (
+                  <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 text-center text-sm text-[#64748B]">
+                    {isEn ? "No settlement periods yet." : "Chưa có kỳ đối soát chủ nhà nào."}
+                  </div>
+                ) : (
+                  ownerSettlements.map((s) => (
+                    <div key={s.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono text-xs font-bold text-[#007F64]">{s.settlementCode}</span>
+                          <span className="ml-2 text-xs text-[#64748B]">Kỳ {s.period} · {labelStatus(s.status, isEn)}</span>
+                          {s.lockedSnapshot && (
+                            <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded bg-[#E5F8F2] text-[#007F64]">
+                              {isEn ? "Locked Snapshot" : "Đã khóa snapshot"}
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-mono text-lg font-bold text-[#102A43] dark:text-white tabular-nums">
+                          {formatVND(s.ownerEntitledAmount, false, language)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                        <div><span className="text-[#64748B] block">{isEn ? "Eligible rev" : "Doanh thu hợp lệ"}</span><span className="font-mono font-semibold">{formatVND(s.eligibleRevenue, false, language)}</span></div>
+                        <div><span className="text-[#64748B] block">{isEn ? "Eligible exp" : "Chi phí hợp lệ"}</span><span className="font-mono font-semibold">{formatVND(s.eligibleExpenses, false, language)}</span></div>
+                        <div><span className="text-[#64748B] block">{isEn ? "Paid" : "Đã thanh toán"}</span><span className="font-mono font-semibold text-[#007F64]">{formatVND(s.paidAmount, false, language)}</span></div>
+                        <div><span className="text-[#64748B] block">{isEn ? "Remaining" : "Còn phải nhận"}</span><span className="font-mono font-bold text-[#FF6846]">{formatVND(s.remainingAmount, false, language)}</span></div>
+                      </div>
+                      {s.explanationRequest && (
+                        <div className="p-2.5 rounded-xl bg-[#FFF1EE] text-xs text-[#FF6846]">
+                          {isEn ? "Requested explanation:" : "Nội dung yêu cầu giải trình:"} {s.explanationRequest}
+                        </div>
+                      )}
+                      <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-[#F1F5F9] dark:border-slate-800">
+                        {!s.ownerConfirmedAt && (
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmSettlement(s.id)}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00A982] hover:bg-[#007F64] text-white text-xs font-semibold"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {isEn ? "Confirm Settlement" : "Xác nhận đối soát"}
+                          </button>
+                        )}
+                        {s.ownerConfirmedAt && (
+                          <span className="text-xs font-semibold text-[#007F64] flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {isEn ? "Confirmed" : "Đã xác nhận"} ({formatDateVN(s.ownerConfirmedAt)})
+                          </span>
+                        )}
+                        <div className="flex flex-1 gap-2">
+                          <input
+                            placeholder={isEn ? "Reason for explanation request..." : "Nhập lý do cần giải trình..."}
+                            value={explanationDrafts[s.id] || ""}
+                            onChange={(e) => setExplanationDrafts((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                            className="flex-1 px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-transparent text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRequestExplanation(s.id)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#FF6846]/40 text-[#FF6846] text-xs font-semibold shrink-0"
+                          >
+                            <MessageSquareWarning className="w-3.5 h-3.5" />
+                            {isEn ? "Explain" : "Giải trình"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             }
           />

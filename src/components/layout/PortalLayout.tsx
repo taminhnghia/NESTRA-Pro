@@ -23,6 +23,7 @@ export interface PortalNavItem {
   to: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  group?: string;
 }
 
 interface PortalLayoutProps {
@@ -38,7 +39,7 @@ export function PortalLayout({
   navItems,
   children,
 }: PortalLayoutProps) {
-  const { language, darkMode, toggleDarkMode, currentAccount, switchAccount, storageStatus } = useApp();
+  const { state, language, darkMode, toggleDarkMode, currentAccount, switchAccount, storageStatus } = useApp();
   const t = TRANSLATIONS[language];
   const location = useLocation();
   const navigate = useNavigate();
@@ -46,6 +47,19 @@ export function PortalLayout({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [quickSheetOpen, setQuickSheetOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   const isHostPortal = location.pathname.startsWith("/host");
   const activeNav = navItems.find((i) => location.pathname === i.to) || navItems[0];
@@ -65,11 +79,45 @@ export function PortalLayout({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const hasGroups = useMemo(() => navItems.some((i) => Boolean(i.group)), [navItems]);
+  const groupedNav = useMemo(() => {
+    const map = new Map<string, PortalNavItem[]>();
+    for (const item of navItems) {
+      const g = item.group || "Chung";
+      const arr = map.get(g) || [];
+      arr.push(item);
+      map.set(g, arr);
+    }
+    return Array.from(map.entries());
+  }, [navItems]);
+
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return navItems.slice(0, 8);
     return navItems.filter((item) => item.label.toLowerCase().includes(q) || item.to.toLowerCase().includes(q));
   }, [navItems, searchQuery]);
+
+  const liveEntities = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || q.length < 2) return [];
+    const results: Array<{ id: string; label: string; sub: string; to: string }> = [];
+    for (const r of state.rooms.slice(0, 80)) {
+      if (r.code.toLowerCase().includes(q)) {
+        results.push({ id: `r-${r.id}`, label: `Phòng ${r.code}`, sub: `Tầng ${r.floor} · ${r.status}`, to: "/host/rooms" });
+      }
+    }
+    for (const ten of state.tenants.slice(0, 80)) {
+      if (ten.fullName.toLowerCase().includes(q)) {
+        results.push({ id: `t-${ten.id}`, label: ten.fullName, sub: "Khách thuê", to: "/host/contracts" });
+      }
+    }
+    for (const c of state.contracts.slice(0, 80)) {
+      if (c.code.toLowerCase().includes(q)) {
+        results.push({ id: `c-${c.id}`, label: `HĐ ${c.code}`, sub: c.status, to: "/host/contracts" });
+      }
+    }
+    return results.slice(0, 6);
+  }, [searchQuery, state.rooms, state.tenants, state.contracts]);
 
   const renderSidebar = () => (
     <div className="flex flex-col h-full bg-white dark:bg-[#0F1B2A] border-r border-[#E2E8F0] dark:border-slate-800">
@@ -95,26 +143,62 @@ export function PortalLayout({
         </p>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = location.pathname === item.to;
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              onClick={() => setSidebarOpen(false)}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
-                active
-                  ? "bg-[#E5F8F2] dark:bg-emerald-950/50 text-[#007F64] dark:text-emerald-400 font-semibold"
-                  : "text-[#64748B] dark:text-slate-400 hover:bg-[#F5F7FA] dark:hover:bg-slate-800 hover:text-[#102A43] dark:hover:text-white"
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
+      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+        {hasGroups
+          ? groupedNav.map(([groupName, items]) => {
+              const isCollapsed = Boolean(collapsedGroups[groupName]);
+              return (
+                <div key={groupName} className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setCollapsedGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }))}
+                    className="w-full flex items-center justify-between px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B] hover:text-[#102A43] dark:hover:text-white"
+                  >
+                    <span className="truncate">{groupName}</span>
+                    <span>{isCollapsed ? "+" : "−"}</span>
+                  </button>
+                  {!isCollapsed &&
+                    items.map((item) => {
+                      const Icon = item.icon;
+                      const active = location.pathname === item.to;
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          onClick={() => setSidebarOpen(false)}
+                          className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
+                            active
+                              ? "bg-[#E5F8F2] dark:bg-emerald-950/50 text-[#007F64] dark:text-emerald-400 font-semibold"
+                              : "text-[#64748B] dark:text-slate-400 hover:bg-[#F5F7FA] dark:hover:bg-slate-800 hover:text-[#102A43] dark:hover:text-white"
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                </div>
+              );
+            })
+          : navItems.map((item) => {
+              const Icon = item.icon;
+              const active = location.pathname === item.to;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
+                    active
+                      ? "bg-[#E5F8F2] dark:bg-emerald-950/50 text-[#007F64] dark:text-emerald-400 font-semibold"
+                      : "text-[#64748B] dark:text-slate-400 hover:bg-[#F5F7FA] dark:hover:bg-slate-800 hover:text-[#102A43] dark:hover:text-white"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
       </nav>
 
       <div className="p-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
@@ -194,8 +278,9 @@ export function PortalLayout({
               <span>{t.portal.quickSearch}</span>
               <kbd className="font-mono text-[10px] px-1 rounded bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700">Ctrl K</kbd>
             </button>
-            <span className="hidden md:inline text-[11px] font-medium text-[#64748B] dark:text-slate-400 whitespace-nowrap">
-              {storageStatus.error ? t.portal.storageError : t.portal.demoBadge}
+            <span className={`hidden md:inline-flex items-center gap-1 text-[11px] font-medium whitespace-nowrap ${isOnline ? "text-[#007F64]" : "text-[#FF6846]"}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? "bg-[#00A982]" : "bg-[#FF6846]"}`} />
+              {isOnline ? (storageStatus.error ? t.portal.storageError : t.portal.demoBadge) : "Offline (Local Demo)"}
             </span>
             <LanguageToggle compact />
             <button
@@ -297,7 +382,26 @@ export function PortalLayout({
                   </button>
                 );
               })}
-              {searchResults.length === 0 && (
+              {liveEntities.length > 0 && (
+                <div className="mt-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+                  <p className="px-3 pb-1 text-[10px] font-bold uppercase text-[#64748B]">Dữ liệu nhanh</p>
+                  {liveEntities.map((ent) => (
+                    <button
+                      key={ent.id}
+                      onClick={() => {
+                        navigate(ent.to);
+                        setSearchOpen(false);
+                        setSearchQuery("");
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs hover:bg-[#E5F8F2] dark:hover:bg-slate-800"
+                    >
+                      <span className="font-semibold">{ent.label}</span>
+                      <span className="text-[11px] text-[#64748B]">{ent.sub}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {searchResults.length === 0 && liveEntities.length === 0 && (
                 <p className="p-4 text-center text-xs text-[#64748B]">{t.portal.noMatches}</p>
               )}
             </div>

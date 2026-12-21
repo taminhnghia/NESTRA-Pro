@@ -33,6 +33,7 @@ const TENANT_NAV: PortalNavItem[] = [
   { to: "/tenant/utilities", label: "Điện nước", icon: Zap },
   { to: "/tenant/maintenance", label: "Báo sự cố", icon: Wrench },
   { to: "/tenant/expenses", label: "Chi phí chung", icon: Users },
+  { to: "/tenant/community", label: "Cộng đồng & Khách", icon: Users },
   { to: "/tenant/notifications", label: "Thông báo", icon: Bell },
 ];
 
@@ -63,6 +64,8 @@ export function TenantPortal() {
     addSharedExpense,
     toggleSharedExpenseSettled,
     requestTenantLink,
+    mutateState,
+    notify,
   } = useApp();
   const isEn = language === "en";
   const t = TRANSLATIONS[language];
@@ -643,6 +646,103 @@ export function TenantPortal() {
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {section === "community" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
+              <h2 className="font-bold text-sm text-[#102A43] dark:text-white">
+                {isEn ? "Building Notices & Surveys" : "Thông báo & Khảo sát cư dân"}
+              </h2>
+              {(state.communityPosts || []).map((post) => (
+                <div key={post.id} className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#102A43] dark:text-white">{post.title}</span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#E5F8F2] text-[#007F64]">{post.type}</span>
+                  </div>
+                  <p className="text-[#64748B]">{post.content}</p>
+                  {post.type === "SURVEY" && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          mutateState((prev) => ({
+                            ...prev,
+                            communityPosts: (prev.communityPosts || []).map((p) =>
+                              p.id === post.id ? { ...p, votesYes: (p.votesYes || 0) + 1 } : p
+                            ),
+                          }));
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#00A982] text-white text-[11px] font-semibold"
+                      >
+                        {isEn ? "Agree" : "Đồng ý"} ({post.votesYes || 0})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          mutateState((prev) => ({
+                            ...prev,
+                            communityPosts: (prev.communityPosts || []).map((p) =>
+                              p.id === post.id ? { ...p, votesNo: (p.votesNo || 0) + 1 } : p
+                            ),
+                          }));
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-[#CBD5E1] text-[11px] font-semibold"
+                      >
+                        {isEn ? "Disagree" : "Không đồng ý"} ({post.votesNo || 0})
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
+              <h2 className="font-bold text-sm text-[#102A43] dark:text-white">
+                {isEn ? "Visitor Registration & Services" : "Đăng ký khách thăm & Đặt dịch vụ"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  const rec = {
+                    id: `vis-${Date.now()}`,
+                    organizationId: activeContract?.organizationId || "org-1",
+                    buildingId: activeRoom?.buildingId || "bld-1",
+                    roomId: activeRoom?.id || "rm-1",
+                    tenantId: tenantProfile?.id || currentAccount.id,
+                    visitorName: isEn ? "Registered Guest (Demo)" : "Khách đến thăm (Demo)",
+                    visitDate: new Date().toISOString().slice(0, 10),
+                    purpose: isEn ? "Social visit (Demo)" : "Thăm thân (Demo)",
+                    status: "REGISTERED" as const,
+                  };
+                  mutateState((prev) => ({
+                    ...prev,
+                    visitorRegistrations: [rec, ...(prev.visitorRegistrations || [])],
+                  }));
+                  notify(isEn ? "Visitor registered (demo)." : "Đã đăng ký khách đến thăm (demo).", "success");
+                }}
+                className="px-4 py-2 rounded-xl bg-[#102A43] text-white text-xs font-semibold"
+              >
+                {isEn ? "+ Quick Register Visitor" : "+ Đăng ký nhanh khách đến thăm"}
+              </button>
+              <div className="space-y-2 text-xs">
+                {(state.visitorRegistrations || []).slice(0, 5).map((v) => (
+                  <div key={v.id} className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 flex items-center justify-between">
+                    <span>{v.visitorName} · {formatDateVN(v.visitDate)}</span>
+                    <span className="font-semibold text-[#007F64]">{v.status}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-[#64748B] pt-2 border-t border-[#F1F5F9] dark:border-slate-800">
+                {isEn
+                  ? "Service bookings registered:"
+                  : "Đơn dịch vụ cư dân đã ghi nhận:"}{" "}
+                <strong>{(state.serviceBookings || []).length}</strong>
+              </p>
+            </div>
           </div>
         </div>
       )}

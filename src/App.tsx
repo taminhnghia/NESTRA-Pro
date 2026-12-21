@@ -27,6 +27,7 @@ import { QRResolverPage } from "@/src/pages/public/QRResolverPage";
 import { RentalSimulatorPage } from "@/src/pages/public/RentalSimulatorPage";
 import { OwnerPortal } from "@/src/pages/owner/OwnerPortal";
 import { BrokerPortal } from "@/src/pages/broker/BrokerPortal";
+import { ServiceProviderPortal } from "@/src/pages/provider/ServiceProviderPortal";
 
 function NotFoundPage() {
   return (
@@ -97,6 +98,10 @@ export default function App() {
           {/* Broker Portal (Mobile-first) */}
           <Route path="/broker" element={<Navigate to="/broker/dashboard" replace />} />
           <Route path="/broker/*" element={<BrokerPortal />} />
+
+          {/* Service Provider Portal (V2.0 Phase 6) */}
+          <Route path="/provider" element={<Navigate to="/provider/dashboard" replace />} />
+          <Route path="/provider/*" element={<ServiceProviderPortal />} />
 
           {/* Admin Portal */}
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
