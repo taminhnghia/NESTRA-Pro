@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { NestraLogo } from "@/src/components/common/NestraLogo";
 import { LanguageToggle } from "@/src/components/common/LanguageToggle";
+import { MobileBottomNav, MobileNavTab } from "@/src/components/layout/MobileBottomNav";
 import { useApp } from "@/src/contexts/AppContext";
 import { DEMO_ACCOUNTS } from "@/src/data/seed/generateSeed";
 import { getDemoAccountRoleLabel, TRANSLATIONS } from "@/src/i18n/translations";
@@ -62,7 +63,25 @@ export function PortalLayout({
   }, []);
 
   const isHostPortal = location.pathname.startsWith("/host");
+  const isEn = language === "en";
   const activeNav = navItems.find((i) => location.pathname === i.to) || navItems[0];
+
+  // Auto-close mobile overlays on route change
+  useEffect(() => {
+    setSidebarOpen(false);
+    setQuickSheetOpen(false);
+    setSearchOpen(false);
+  }, [location.pathname]);
+
+  // Lock body scroll when mobile drawer/sheet is open
+  useEffect(() => {
+    if (!sidebarOpen && !quickSheetOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [sidebarOpen, quickSheetOpen]);
 
   // Global Search shortcut: Ctrl+K / Cmd+K
   useEffect(() => {
@@ -73,11 +92,75 @@ export function PortalLayout({
       } else if (e.key === "Escape") {
         setSearchOpen(false);
         setQuickSheetOpen(false);
+        setSidebarOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const mobileTabs: MobileNavTab[] = useMemo(() => {
+    if (isHostPortal) {
+      return [
+        {
+          key: "host-dashboard",
+          to: "/host/dashboard",
+          label: t.portal.navOverview,
+          icon: LayoutDashboard,
+          active: !quickSheetOpen && location.pathname === "/host/dashboard",
+        },
+        {
+          key: "host-building",
+          to: "/host/smart-building",
+          label: t.portal.navMap,
+          icon: Building2,
+          active: !quickSheetOpen && location.pathname === "/host/smart-building",
+        },
+        {
+          key: "host-quick",
+          label: t.portal.quickActions,
+          icon: quickSheetOpen ? X : Plus,
+          isPrimaryAction: true,
+          ariaLabel: t.portal.quickActionsAria,
+          onClick: () => setQuickSheetOpen((v) => !v),
+        },
+        {
+          key: "host-utilities",
+          to: "/host/utilities/quick-entry",
+          label: t.portal.navUtilities,
+          icon: Zap,
+          active: !quickSheetOpen && location.pathname === "/host/utilities/quick-entry",
+        },
+        {
+          key: "host-invoices",
+          to: "/host/invoices",
+          label: t.portal.navInvoices,
+          icon: Receipt,
+          active: !quickSheetOpen && location.pathname === "/host/invoices",
+        },
+      ];
+    }
+
+    const firstFour = navItems.slice(0, 4).map((item) => ({
+      key: item.to,
+      to: item.to,
+      label: item.label,
+      icon: item.icon,
+      active: !sidebarOpen && location.pathname === item.to,
+    }));
+
+    return [
+      ...firstFour,
+      {
+        key: "portal-menu",
+        label: isEn ? "Menu" : "Thêm",
+        icon: sidebarOpen ? X : Menu,
+        active: sidebarOpen,
+        ariaLabel: t.portal.openMenuAria,
+        onClick: () => setSidebarOpen((v) => !v),
+      },
+    ];
+  }, [isHostPortal, isEn, location.pathname, navItems, quickSheetOpen, sidebarOpen, t.portal]);
 
   const hasGroups = useMemo(() => navItems.some((i) => Boolean(i.group)), [navItems]);
   const groupedNav = useMemo(() => {
@@ -241,20 +324,31 @@ export function PortalLayout({
 
       {/* Mobile Sidebar */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
-          <div className="fixed inset-0 bg-black/45" onClick={() => setSidebarOpen(false)} />
-          <aside className="relative w-64 max-w-[80vw] h-full shadow-xl">{renderSidebar()}</aside>
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={portalName}
+        >
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px] animate-fade-in"
+            onClick={() => setSidebarOpen(false)}
+          />
+          <aside className="relative w-72 max-w-[84vw] h-full shadow-2xl animate-drawer-in">
+            {renderSidebar()}
+          </aside>
         </div>
       )}
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0B1622]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-14 lg:h-16 bg-white/95 dark:bg-[#0B1622]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 print:hidden">
+          <div className="flex items-center gap-2 min-w-0">
             <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label={t.portal.openMenuAria}
-              className="lg:hidden p-2 rounded-lg hover:bg-[#F5F7FA] dark:hover:bg-slate-800"
+              className="lg:hidden min-w-[44px] min-h-[44px] -ml-1 flex items-center justify-center rounded-lg hover:bg-[#F5F7FA] dark:hover:bg-slate-800"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -269,8 +363,17 @@ export function PortalLayout({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label={t.portal.quickSearch}
+              className="sm:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#64748B] hover:border-[#00A982]"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setSearchOpen(true)}
               className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-xs text-[#64748B] hover:border-[#00A982]"
             >
@@ -284,64 +387,62 @@ export function PortalLayout({
             </span>
             <LanguageToggle compact />
             <button
+              type="button"
               onClick={toggleDarkMode}
               aria-label={t.common.toggleThemeAria}
-              className="p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00A982]"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00A982]"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
           </div>
         </header>
 
-        <main className={`flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto ${isHostPortal ? "pb-24 lg:pb-6" : ""}`}>
+        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-6">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation for Host Portal */}
-      {isHostPortal && (
-        <nav className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white dark:bg-[#0F1B2A] border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-5 h-16 px-1 print:hidden">
-          <Link to="/host/dashboard" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/dashboard" ? "text-[#007F64]" : "text-[#64748B]"}`}>
-            <LayoutDashboard className="w-5 h-5" /> {t.portal.navOverview}
-          </Link>
-          <Link to="/host/smart-building" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/smart-building" ? "text-[#007F64]" : "text-[#64748B]"}`}>
-            <Building2 className="w-5 h-5" /> {t.portal.navMap}
-          </Link>
-          <button
-            type="button"
-            onClick={() => setQuickSheetOpen(true)}
-            aria-label={t.portal.quickActionsAria}
-            className="flex flex-col items-center justify-center"
-          >
-            <span className="w-10 h-10 rounded-full bg-[#00A982] text-white flex items-center justify-center shadow-md">
-              <Plus className="w-5 h-5" />
-            </span>
-          </button>
-          <Link to="/host/utilities/quick-entry" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/utilities/quick-entry" ? "text-[#007F64]" : "text-[#64748B]"}`}>
-            <Zap className="w-5 h-5" /> {t.portal.navUtilities}
-          </Link>
-          <Link to="/host/invoices" className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${location.pathname === "/host/invoices" ? "text-[#007F64]" : "text-[#64748B]"}`}>
-            <Receipt className="w-5 h-5" /> {t.portal.navInvoices}
-          </Link>
-        </nav>
-      )}
+      {/* Fixed Thumb-Zone Bottom Navigation for ALL Portals (Mobile) */}
+      <MobileBottomNav
+        items={mobileTabs}
+        ariaLabel={portalName}
+        breakpoint="lg"
+      />
 
-      {/* Quick Action Sheet */}
+      {/* Quick Action Sheet (Host Portal) */}
       {quickSheetOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex items-end print:hidden">
-          <div className="fixed inset-0 bg-black/45" onClick={() => setQuickSheetOpen(false)} />
-          <div className="relative w-full rounded-t-3xl bg-white dark:bg-[#0F1B2A] p-5 space-y-3 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <p className="font-bold text-sm text-[#102A43] dark:text-white">{t.portal.quickActions}</p>
-              <button onClick={() => setQuickSheetOpen(false)}><X className="w-5 h-5" /></button>
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex items-end print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.portal.quickActions}
+        >
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px] animate-fade-in"
+            onClick={() => setQuickSheetOpen(false)}
+          />
+          <div className="relative w-full rounded-t-3xl bg-white dark:bg-[#0F1B2A] border-t border-[#E2E8F0] dark:border-slate-800 px-5 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4 shadow-2xl animate-sheet-up">
+            <div>
+              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-3" />
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-sm text-[#102A43] dark:text-white">{t.portal.quickActions}</p>
+                <button
+                  type="button"
+                  onClick={() => setQuickSheetOpen(false)}
+                  aria-label={isEn ? "Close quick actions" : "Đóng thao tác nhanh"}
+                  className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-full text-[#64748B] hover:bg-[#F5F7FA] dark:hover:bg-slate-800"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-2.5 text-xs font-semibold">
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/utilities/quick-entry"); }} className="p-3 rounded-xl bg-[#E5F8F2] text-[#007F64]">{t.portal.qaUtilities}</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/invoices"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaInvoices}</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/room-transfer"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaTransfer}</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/handovers"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaHandover}</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/cashbook"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaCashbook}</button>
-              <button onClick={() => { setQuickSheetOpen(false); navigate("/host/qr"); }} className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">{t.portal.qaQR}</button>
+              <button type="button" onClick={() => { setQuickSheetOpen(false); navigate("/host/utilities/quick-entry"); }} className="min-h-[48px] px-3 rounded-xl bg-[#E5F8F2] dark:bg-emerald-950/60 text-[#007F64] dark:text-emerald-400 active:scale-[0.98] transition-transform">{t.portal.qaUtilities}</button>
+              <button type="button" onClick={() => { setQuickSheetOpen(false); navigate("/host/invoices"); }} className="min-h-[48px] px-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 active:scale-[0.98] transition-transform">{t.portal.qaInvoices}</button>
+              <button type="button" onClick={() => { setQuickSheetOpen(false); navigate("/host/room-transfer"); }} className="min-h-[48px] px-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 active:scale-[0.98] transition-transform">{t.portal.qaTransfer}</button>
+              <button type="button" onClick={() => { setQuickSheetOpen(false); navigate("/host/handovers"); }} className="min-h-[48px] px-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 active:scale-[0.98] transition-transform">{t.portal.qaHandover}</button>
+              <button type="button" onClick={() => { setQuickSheetOpen(false); navigate("/host/cashbook"); }} className="min-h-[48px] px-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 active:scale-[0.98] transition-transform">{t.portal.qaCashbook}</button>
+              <button type="button" onClick={() => { setQuickSheetOpen(false); navigate("/host/qr"); }} className="min-h-[48px] px-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 active:scale-[0.98] transition-transform">{t.portal.qaQR}</button>
             </div>
           </div>
         </div>
