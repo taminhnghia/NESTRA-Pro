@@ -4,8 +4,8 @@
   "description": "Nền tảng tìm thuê và quản lý nhà ở thông minh. Smarter Homes. Better Living.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F5F7FA",
-  "theme_color": "#00A982",
+  "background_color": "#102A43",
+  "theme_color": "#102A43",
   "lang": "vi",
   "icons": [
     {
@@ -13,6 +13,17 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    },
+    {
+      "src": "/nestra-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
     }
   ]
 }

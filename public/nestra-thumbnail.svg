@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <!-- Deep Navy architectural canvas (flat, zero gradients) -->
+  <rect width="1200" height="630" fill="#102A43"/>
+
+  <!-- Subtle architectural blueprint grid -->
+  <g stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="1">
+    <path d="M0 90H1200M0 180H1200M0 270H1200M0 360H1200M0 450H1200M0 540H1200"/>
+    <path d="M120 0V630M240 0V630M360 0V630M480 0V630M600 0V630M720 0V630M840 0V630M960 0V630M1080 0V630"/>
+  </g>
+
+  <!-- Crisp top emerald accent hairline -->
+  <rect x="0" y="0" width="1200" height="6" fill="#00A982"/>
+
+  <!-- Right architectural skyline geometric illustration -->
+  <g transform="translate(760 110)">
+    <!-- Back left tower -->
+    <rect x="0" y="130" width="110" height="390" rx="8" fill="#173857"/>
+    <!-- Center tall flagship tower -->
+    <rect x="92" y="30" width="150" height="490" rx="10" fill="#1B4366"/>
+    <!-- Right mid tower -->
+    <rect x="224" y="170" width="126" height="350" rx="8" fill="#15324E"/>
+
+    <!-- Minimalist roof crest accent on flagship tower -->
+    <path d="M122 30L167 0L212 30" stroke="#00A982" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Clean illuminated window grid accents -->
+    <g fill="#E5F8F2" fill-opacity="0.16">
+      <rect x="24" y="166" width="24" height="16" rx="3"/>
+      <rect x="58" y="166" width="24" height="16" rx="3"/>
+      <rect x="24" y="204" width="24" height="16" rx="3"/>
+      <rect x="58" y="204" width="24" height="16" rx="3"/>
+      <rect x="24" y="242" width="24" height="16" rx="3"/>
+      <rect x="58" y="242" width="24" height="16" rx="3"/>
+      <rect x="24" y="280" width="24" height="16" rx="3"/>
+      <rect x="24" y="318" width="24" height="16" rx="3"/>
+      <rect x="58" y="318" width="24" height="16" rx="3"/>
+
+      <rect x="122" y="76" width="36" height="22" rx="4"/>
+      <rect x="176" y="76" width="36" height="22" rx="4"/>
+      <rect x="122" y="122" width="36" height="22" rx="4"/>
+      <rect x="176" y="122" width="36" height="22" rx="4"/>
+      <rect x="122" y="168" width="36" height="22" rx="4"/>
+      <rect x="176" y="168" width="36" height="22" rx="4"/>
+      <rect x="122" y="214" width="36" height="22" rx="4"/>
+      <rect x="176" y="214" width="36" height="22" rx="4"/>
+      <rect x="122" y="260" width="36" height="22" rx="4"/>
+      <rect x="176" y="260" width="36" height="22" rx="4"/>
+      <rect x="122" y="306" width="36" height="22" rx="4"/>
+      <rect x="176" y="306" width="36" height="22" rx="4"/>
+      <rect x="122" y="352" width="36" height="22" rx="4"/>
+      <rect x="176" y="352" width="36" height="22" rx="4"/>
+
+      <rect x="252" y="206" width="28" height="18" rx="3"/>
+      <rect x="296" y="206" width="28" height="18" rx="3"/>
+      <rect x="252" y="248" width="28" height="18" rx="3"/>
+      <rect x="296" y="248" width="28" height="18" rx="3"/>
+      <rect x="252" y="290" width="28" height="18" rx="3"/>
+      <rect x="296" y="290" width="28" height="18" rx="3"/>
+      <rect x="252" y="332" width="28" height="18" rx="3"/>
+      <rect x="296" y="332" width="28" height="18" rx="3"/>
+    </g>
+
+    <!-- Select emerald smart-home lit windows -->
+    <g fill="#00A982">
+      <rect x="176" y="122" width="36" height="22" rx="4"/>
+      <rect x="122" y="214" width="36" height="22" rx="4"/>
+      <rect x="58" y="242" width="24" height="16" rx="3"/>
+      <rect x="296" y="248" width="28" height="18" rx="3"/>
+      <rect x="176" y="306" width="36" height="22" rx="4"/>
+    </g>
+  </g>
+
+  <!-- Left Editorial Brand Lockup -->
+  <g transform="translate(88 128)">
+    <!-- Monogram Emblem -->
+    <rect x="0" y="0" width="88" height="88" rx="22" fill="#173857" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="2"/>
+    <g transform="translate(10 10) scale(1.0625)">
+      <path d="M14 28.5L32 14.5L50 28.5" stroke="#00A982" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M22.5 49V33L41.5 49V33" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Brand Wordmark -->
+    <text x="114" y="61" fill="#FFFFFF" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="56" font-weight="700" letter-spacing="6">NESTRA</text>
+
+    <!-- Tagline -->
+    <text x="0" y="168" fill="#00A982" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="28" font-weight="700" letter-spacing="0.5">Smarter Homes. Better Living.</text>
+
+    <!-- Main Headline -->
+    <text x="0" y="232" fill="#FFFFFF" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="40" font-weight="700">Nền tảng tìm thuê &amp; quản lý</text>
+    <text x="0" y="284" fill="#FFFFFF" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="40" font-weight="700">nhà ở thông minh</text>
+
+    <!-- Divider line -->
+    <rect x="0" y="328" width="96" height="4" rx="2" fill="#00A982"/>
+
+    <!-- Quiet unboxed ecosystem metadata -->
+    <text x="0" y="378" fill="#CBD5E1" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="20" font-weight="500" letter-spacing="0.4">NESTRA Home  ·  Maps  ·  AI  ·  Host  ·  Living</text>
+  </g>
+</svg>
