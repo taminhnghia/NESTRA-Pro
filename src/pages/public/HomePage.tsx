@@ -326,15 +326,15 @@ export function HomePage() {
       {/* 03. Recently Confirmed Available Rooms */}
       <Reveal delayMs={40}>
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-10 lg:pt-12">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
           <div>
-            <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1.5">
+            <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1">
               {isEn ? "Fresh Availability" : "Cập nhật gần đây"}
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#102A43] dark:text-white headline-balance">
               {t.home.recentTitle}
             </h2>
-            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1.5">
+            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
               {t.home.recentSubtitle}
             </p>
           </div>
@@ -347,7 +347,7 @@ export function HomePage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {recentlyConfirmed.map((listing) => (
             <ListingCard key={listing.id} listing={listing} />
           ))}
@@ -499,7 +499,7 @@ export function HomePage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {verifiedListings.map((listing) => (
             <ListingCard key={listing.id} listing={listing} />
           ))}

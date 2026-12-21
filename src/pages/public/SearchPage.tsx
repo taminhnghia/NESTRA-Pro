@@ -387,7 +387,7 @@ export function SearchPage() {
                 <div
                   className={
                     viewMode === "grid"
-                      ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 animate-fade-in"
+                      ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 animate-fade-in"
                       : "flex flex-col gap-4 animate-fade-in"
                   }
                 >
