@@ -350,8 +350,8 @@ export function PublicLayout({ children }: PublicLayoutProps) {
       />
 
       {/* Footer with Portal / Role Demo Controls & Full Sitemap */}
-      <footer className="bg-[#F5F7FA] dark:bg-[#0F1B2A] border-t border-[#E2E8F0] dark:border-slate-800 mt-16">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-12">
+      <footer className="bg-[#F5F7FA] dark:bg-[#0F1B2A] border-t border-[#E2E8F0] dark:border-slate-800 mt-10">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-9">
           {/* Interactive Workspace Role Switcher Band */}
           {state.featureFlags.ENABLE_DEMO_MODE && (
             <div className="pb-10 mb-10 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">

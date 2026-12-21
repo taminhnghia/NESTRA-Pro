@@ -89,21 +89,21 @@ export function HomePage() {
           className="absolute inset-0 nestra-grid-canvas [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)] pointer-events-none"
         />
 
-        <div className="relative max-w-[1360px] mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-16 lg:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+        <div className="relative max-w-[1360px] mx-auto px-4 sm:px-6 pt-6 pb-8 lg:pt-10 lg:pb-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-stretch">
             {/* Left Editorial Proposition & Search Console */}
             <div className="lg:col-span-6 flex flex-col justify-center animate-fade-up">
-              <p className="text-xs font-semibold tracking-wide text-[#007F64] dark:text-[#00A982] mb-4">
+              <p className="text-xs font-semibold tracking-wide text-[#007F64] dark:text-[#00A982] mb-2.5">
                 {isEn ? state.brandConfig.brandTaglineEn : state.brandConfig.brandTaglineVi}
                 <span className="mx-2 text-[#CBD5E1] dark:text-slate-600" aria-hidden="true">·</span>
                 <span className="text-[#64748B] dark:text-slate-400 font-medium">{t.hero.eyebrowSuffix}</span>
               </p>
 
-              <h1 className="headline-balance text-[clamp(2.3rem,4.3vw,3.75rem)] font-bold tracking-[-0.03em] text-[#102A43] dark:text-white leading-[1.08] mb-5">
+              <h1 className="headline-balance text-[clamp(2.2rem,4vw,3.5rem)] font-bold tracking-[-0.03em] text-[#102A43] dark:text-white leading-[1.08] mb-3.5">
                 {t.hero.headline}
               </h1>
 
-              <p className="text-base sm:text-[17px] text-[#475569] dark:text-slate-400 leading-relaxed max-w-[54ch] mb-8">
+              <p className="text-base sm:text-[16.5px] text-[#475569] dark:text-slate-400 leading-relaxed max-w-[54ch] mb-5">
                 {t.hero.subheadline}
               </p>
 
@@ -235,7 +235,7 @@ export function HomePage() {
           </div>
 
           {/* Grounded Editorial Proof Strip */}
-          <div className="mt-12 pt-9 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-2 md:grid-cols-4 gap-y-6 md:gap-y-0 md:divide-x divide-[#E2E8F0] dark:divide-slate-800">
+          <div className="mt-7 pt-6 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-2 md:grid-cols-4 gap-y-5 md:gap-y-0 md:divide-x divide-[#E2E8F0] dark:divide-slate-800">
             <div className="md:pr-8">
               <p className="font-mono text-3xl font-bold text-[#102A43] dark:text-white tabular-nums tracking-tight">
                 {activeConfirmed.length}
@@ -274,8 +274,8 @@ export function HomePage() {
 
       {/* 02. Numbered Property Categories Gallery */}
       <Reveal>
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-20">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-10 lg:pt-12">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
           <div>
             <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1.5">
               {isEn ? "Curated Spaces" : "Không gian chọn lọc"}
@@ -301,7 +301,7 @@ export function HomePage() {
             <Link
               key={cat.slug}
               to={`/tim-kiem?cat=${cat.slug}`}
-              className="group nestra-card-lift p-5 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#0F1B2A] hover:border-[#00A982]/60 flex flex-col justify-between min-h-[112px]"
+              className="group nestra-card-lift p-4 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#0F1B2A] hover:border-[#00A982]/60 flex flex-col justify-between min-h-[96px]"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="font-mono text-[11px] font-medium text-[#94A3B8] tabular-nums">
@@ -309,7 +309,7 @@ export function HomePage() {
                 </span>
                 <ArrowUpRight className="w-4 h-4 text-[#CBD5E1] dark:text-slate-600 group-hover:text-[#00A982] transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </div>
-              <div className="mt-4">
+              <div className="mt-2.5">
                 <p className="text-sm font-semibold text-[#102A43] dark:text-white group-hover:text-[#007F64] dark:group-hover:text-[#00A982] transition-colors">
                   {isEn ? cat.nameEn : cat.nameVi}
                 </p>
@@ -325,8 +325,8 @@ export function HomePage() {
 
       {/* 03. Recently Confirmed Available Rooms */}
       <Reveal delayMs={40}>
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-20">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-10 lg:pt-12">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
           <div>
             <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1.5">
               {isEn ? "Fresh Availability" : "Cập nhật gần đây"}
@@ -357,8 +357,8 @@ export function HomePage() {
 
       {/* 04. Signature Deep Navy Architectural Band — True Cost Transparency */}
       <Reveal>
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
-        <div className="relative overflow-hidden bg-[#102A43] dark:bg-[#0F1B2A] rounded-[32px] border border-[#1E3A5F] dark:border-slate-800 p-7 sm:p-10 lg:p-14 text-white">
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-10 lg:pt-12">
+        <div className="relative overflow-hidden bg-[#102A43] dark:bg-[#0F1B2A] rounded-[28px] border border-[#1E3A5F] dark:border-slate-800 p-6 sm:p-8 lg:p-10 text-white">
           <div
             aria-hidden="true"
             className="absolute inset-0 opacity-[0.06] bg-[linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] bg-[size:48px_48px] pointer-events-none"
@@ -421,8 +421,8 @@ export function HomePage() {
 
       {/* 05. Landlord SaaS Operating System Showcase */}
       <Reveal>
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-10 lg:pt-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-6 aspect-[4/3] rounded-[28px] overflow-hidden border border-[#E2E8F0] dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800 group">
             <SafeImage
               src={PROPERTY_IMAGES.building}
@@ -477,8 +477,8 @@ export function HomePage() {
 
       {/* 06. Verified Spotlight & City Directory */}
       <Reveal>
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-10 lg:pt-12">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
           <div>
             <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1.5">
               {isEn ? "Verified Collection" : "Danh sách đã xác thực"}
@@ -506,7 +506,7 @@ export function HomePage() {
         </div>
 
         {/* City Directory */}
-        <div className="mt-14 pt-12 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        <div className="mt-8 pt-8 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {CITIES_MASTER.map((city) => {
             const count = activeConfirmed.filter((l) => l.city === city.name).length;
             const minPrice = MarketplaceQueryService.getEffectiveListingPrice(state, { city: city.name });
@@ -536,8 +536,8 @@ export function HomePage() {
 
       {/* 07. Editorial Guides & FAQ */}
       <Reveal>
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-10 lg:pt-12">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
           <div>
             <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1.5">
               {isEn ? "Knowledge Base" : "Kiến thức thuê nhà"}
@@ -588,7 +588,7 @@ export function HomePage() {
         </div>
 
         {/* Clean Split FAQ Section */}
-        <div className="mt-20 pt-14 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <div className="mt-10 pt-8 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-4">
             <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-2">
               {isEn ? "Support" : "Hỗ trợ"}
