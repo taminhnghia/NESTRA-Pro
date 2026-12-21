@@ -1,19 +1,36 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Home } from "lucide-react";
 
 interface SafeImageProps {
   src: string;
   alt: string;
   className?: string;
+  priority?: boolean;
 }
 
-export function SafeImage({ src, alt, className = "" }: SafeImageProps) {
+/**
+ * Resilient image component with native lazy loading, shimmer placeholder,
+ * cached-image instant display, and smooth compositor fade-in on decode.
+ */
+export function SafeImage({ src, alt, className = "", priority = false }: SafeImageProps) {
+  const imgRef = useRef<HTMLImageElement>(null);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [src]);
 
   if (failed || !src) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-[#F5F7FA] dark:bg-slate-800 text-slate-400 dark:text-slate-500 ${className}`}
+        className={`flex flex-col items-center justify-center bg-[#F1F5F9] dark:bg-slate-800 text-slate-400 dark:text-slate-500 ${className}`}
         role="img"
         aria-label={alt}
       >
@@ -24,13 +41,27 @@ export function SafeImage({ src, alt, className = "" }: SafeImageProps) {
   }
 
   return (
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className={className}
-    />
+    <span className="relative block w-full h-full overflow-hidden">
+      {!loaded && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 nestra-shimmer pointer-events-none"
+        />
+      )}
+      <img
+        ref={imgRef}
+        src={src}
+        alt={alt}
+        loading={priority ? "eager" : "lazy"}
+        decoding={priority ? "sync" : "async"}
+        fetchPriority={priority ? "high" : "auto"}
+        referrerPolicy="no-referrer"
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+        className={`${className} transition-opacity duration-300 ease-out ${
+          loaded ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    </span>
   );
 }

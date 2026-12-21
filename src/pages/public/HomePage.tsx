@@ -17,6 +17,7 @@ import { useApp } from "@/src/contexts/AppContext";
 import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { ListingCard } from "@/src/components/marketplace/ListingCard";
 import { SafeImage } from "@/src/components/common/SafeImage";
+import { Reveal } from "@/src/components/common/Motion";
 import { PROPERTY_CATEGORIES, PROPERTY_IMAGES, FAQS, CITIES_MASTER } from "@/src/data/seed/masterData";
 import { hoursSince, formatVND } from "@/src/utils/format";
 import { TRANSLATIONS } from "@/src/i18n/translations";
@@ -204,6 +205,7 @@ export function HomePage() {
               <SafeImage
                 src={PROPERTY_IMAGES.hero}
                 alt={t.hero.photoAlt}
+                priority
                 className="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#102A43]/85 via-[#102A43]/20 to-transparent pointer-events-none" />
@@ -271,6 +273,7 @@ export function HomePage() {
       </section>
 
       {/* 02. Numbered Property Categories Gallery */}
+      <Reveal>
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-20">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
@@ -318,8 +321,10 @@ export function HomePage() {
           ))}
         </div>
       </section>
+      </Reveal>
 
       {/* 03. Recently Confirmed Available Rooms */}
+      <Reveal delayMs={40}>
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-20">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
@@ -348,8 +353,10 @@ export function HomePage() {
           ))}
         </div>
       </section>
+      </Reveal>
 
       {/* 04. Signature Deep Navy Architectural Band — True Cost Transparency */}
+      <Reveal>
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
         <div className="relative overflow-hidden bg-[#102A43] dark:bg-[#0F1B2A] rounded-[32px] border border-[#1E3A5F] dark:border-slate-800 p-7 sm:p-10 lg:p-14 text-white">
           <div
@@ -410,8 +417,10 @@ export function HomePage() {
           </div>
         </div>
       </section>
+      </Reveal>
 
       {/* 05. Landlord SaaS Operating System Showcase */}
+      <Reveal>
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           <div className="lg:col-span-6 aspect-[4/3] rounded-[28px] overflow-hidden border border-[#E2E8F0] dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800 group">
@@ -464,8 +473,10 @@ export function HomePage() {
           </div>
         </div>
       </section>
+      </Reveal>
 
       {/* 06. Verified Spotlight & City Directory */}
+      <Reveal>
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
@@ -521,8 +532,10 @@ export function HomePage() {
           })}
         </div>
       </section>
+      </Reveal>
 
       {/* 07. Editorial Guides & FAQ */}
+      <Reveal>
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
@@ -620,6 +633,7 @@ export function HomePage() {
           </div>
         </div>
       </section>
+      </Reveal>
     </PublicLayout>
   );
 }

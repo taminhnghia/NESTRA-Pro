@@ -80,7 +80,7 @@
     </g>
 
     <!-- Brand Wordmark -->
-    <text x="114" y="61" fill="#FFFFFF" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="56" font-weight="700" letter-spacing="6">NESTRA</text>
+    <text x="114" y="61" fill="#FFFFFF" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="56" font-weight="700" letter-spacing="5">NESTRA <tspan fill="#00A982" font-size="48" font-weight="600" letter-spacing="1">Pro</tspan></text>
 
     <!-- Tagline -->
     <text x="0" y="168" fill="#00A982" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="28" font-weight="700" letter-spacing="0.5">Smarter Homes. Better Living.</text>

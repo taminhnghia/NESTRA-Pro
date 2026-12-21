@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayout";
+import { PortalSkeleton } from "@/src/components/common/Motion";
 import { useApp } from "@/src/contexts/AppContext";
 import { AnalyticsService } from "@/src/services/AnalyticsService";
 import { DepositService } from "@/src/services/DepositService";
@@ -1439,7 +1440,7 @@ export function HostPortal() {
       )}
 
       {/* V1.2 Lazy-loaded Modular Host Features */}
-      <Suspense fallback={<div className="py-16 text-center text-sm text-[#64748B]">Đang tải mô-đun...</div>}>
+      <Suspense fallback={<PortalSkeleton />}>
         {cleanRoute === "smart-building" && <SmartBuildingPage />}
         {cleanRoute === "properties" && <PropertiesPage />}
         {cleanRoute === "floors" && <FloorsPage />}

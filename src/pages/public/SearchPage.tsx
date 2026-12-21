@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Search, SlidersHorizontal, BookmarkPlus, Sparkles, X, Grid3X3, List } from "lucide-react";
 import { useApp } from "@/src/contexts/AppContext";
@@ -30,6 +30,12 @@ export function SearchPage() {
   const [sortBy, setSortBy] = useState(searchParams.get("sort") || "relevant");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
+  const PAGE_SIZE = 9;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [query, category, city, maxCost, costBasis, verifiedOnly, includeUnconfirmed, selectedAmenities, sortBy]);
 
   const toggleAmenity = (key: string) => {
     setSelectedAmenities((prev) =>
@@ -377,17 +383,37 @@ export function SearchPage() {
                 </div>
               </div>
             ) : (
-              <div
-                className={
-                  viewMode === "grid"
-                    ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
-                    : "flex flex-col gap-4"
-                }
-              >
-                {filteredListings.map((l) => (
-                  <ListingCard key={l.id} listing={l} variant={viewMode} />
-                ))}
-              </div>
+              <>
+                <div
+                  className={
+                    viewMode === "grid"
+                      ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 animate-fade-in"
+                      : "flex flex-col gap-4 animate-fade-in"
+                  }
+                >
+                  {filteredListings.slice(0, visibleCount).map((l) => (
+                    <ListingCard key={l.id} listing={l} variant={viewMode} />
+                  ))}
+                </div>
+                {visibleCount < filteredListings.length && (
+                  <div className="pt-4 flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                      className="px-6 min-h-[44px] rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F1B2A] text-sm font-semibold text-[#102A43] dark:text-white hover:border-[#00A982] transition-all active:scale-[0.98]"
+                    >
+                      {language === "en"
+                        ? `Show more (${Math.min(PAGE_SIZE, filteredListings.length - visibleCount)} remaining)`
+                        : `Xem thêm (${filteredListings.length - visibleCount} phòng còn lại)`}
+                    </button>
+                    <p className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums">
+                      {language === "en"
+                        ? `Showing ${Math.min(visibleCount, filteredListings.length)} / ${filteredListings.length}`
+                        : `Đang hiển thị ${Math.min(visibleCount, filteredListings.length)} / ${filteredListings.length}`}
+                    </p>
+                  </div>
+                )}
+              </>
             )}
           </section>
         </div>

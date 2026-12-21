@@ -81,10 +81,16 @@ export function NestraLogo({ variant = "horizontal", size = "md" }: NestraLogoPr
   const gapClass = size === "sm" ? "gap-2" : size === "lg" ? "gap-3" : "gap-2.5";
   const textClass =
     size === "sm"
-      ? "text-[15px] font-bold tracking-[0.08em] leading-none"
+      ? "text-[15px] font-bold tracking-[0.07em] leading-none"
       : size === "lg"
-      ? "text-2xl font-bold tracking-[0.08em] leading-none"
-      : "text-[17px] font-bold tracking-[0.08em] leading-none";
+      ? "text-2xl font-bold tracking-[0.07em] leading-none"
+      : "text-[17px] font-bold tracking-[0.07em] leading-none";
+  const proClass =
+    size === "sm"
+      ? "text-[14px] font-semibold tracking-[0.02em] leading-none"
+      : size === "lg"
+      ? "text-[22px] font-semibold tracking-[0.02em] leading-none"
+      : "text-[16px] font-semibold tracking-[0.02em] leading-none";
 
   const isWhite = variant === "white";
 
@@ -92,14 +98,24 @@ export function NestraLogo({ variant = "horizontal", size = "md" }: NestraLogoPr
     <span className={`inline-flex items-center ${gapClass} shrink-0 whitespace-nowrap select-none`}>
       <NestraMark size={iconSize} inverted={isWhite} rounded="squircle" />
       {variant !== "icon" && (
-        <span
-          className={`${textClass} ${
-            isWhite ? "text-white" : "text-[#102A43] dark:text-white"
-          }`}
-        >
-          {brandName}
+        <span className="inline-flex items-baseline gap-1.5 leading-none">
+          <span
+            className={`${textClass} ${
+              isWhite ? "text-white" : "text-[#102A43] dark:text-white"
+            }`}
+          >
+            {brandName}
+          </span>
+          <span
+            className={`${proClass} ${
+              isWhite ? "text-emerald-300" : "text-[#00A982]"
+            }`}
+          >
+            Pro
+          </span>
         </span>
       )}
     </span>
   );
 }
+
