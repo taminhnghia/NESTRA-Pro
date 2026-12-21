@@ -177,19 +177,23 @@ export function PublicLayout({ children }: PublicLayoutProps) {
 
           {/* Zone 2: 5 concise single-line nav links */}
           <nav aria-label={t.nav.mainNavAria} className="hidden md:flex items-center gap-7">
-            {navLinks.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`text-sm font-medium whitespace-nowrap shrink-0 transition-colors pb-0.5 ${
-                  isActive(item.to)
-                    ? "text-[#102A43] dark:text-white border-b-2 border-[#00A982]"
-                    : "text-[#64748B] dark:text-slate-400 hover:text-[#102A43] dark:hover:text-white"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {navLinks.map((item) => {
+              const active = isActive(item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  data-active={active ? "true" : "false"}
+                  className={`nestra-nav-underline text-sm font-medium whitespace-nowrap shrink-0 transition-colors pb-1 ${
+                    active
+                      ? "text-[#102A43] dark:text-white font-semibold"
+                      : "text-[#64748B] dark:text-slate-400 hover:text-[#102A43] dark:hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
           {/* Zone 3: Compact VI/EN toggle + primary CTA + mobile drawer button */}

@@ -235,10 +235,10 @@ export function PortalLayout({
                   <button
                     type="button"
                     onClick={() => setCollapsedGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }))}
-                    className="w-full flex items-center justify-between px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B] hover:text-[#102A43] dark:hover:text-white"
+                    className="w-full flex items-center justify-between px-3 pt-3.5 pb-1.5 text-[11px] font-semibold text-[#94A3B8] dark:text-slate-500 hover:text-[#102A43] dark:hover:text-white transition-colors"
                   >
                     <span className="truncate">{groupName}</span>
-                    <span>{isCollapsed ? "+" : "−"}</span>
+                    <span className="font-mono text-xs">{isCollapsed ? "+" : "−"}</span>
                   </button>
                   {!isCollapsed &&
                     items.map((item) => {
@@ -249,10 +249,10 @@ export function PortalLayout({
                           key={item.to}
                           to={item.to}
                           onClick={() => setSidebarOpen(false)}
-                          className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
+                          className={`flex items-center gap-2.5 px-3 min-h-[38px] lg:min-h-[34px] rounded-xl text-[12.5px] transition-all whitespace-nowrap ${
                             active
-                              ? "bg-[#E5F8F2] dark:bg-emerald-950/50 text-[#007F64] dark:text-emerald-400 font-semibold"
-                              : "text-[#64748B] dark:text-slate-400 hover:bg-[#F5F7FA] dark:hover:bg-slate-800 hover:text-[#102A43] dark:hover:text-white"
+                              ? "bg-[#E5F8F2] dark:bg-emerald-950/60 text-[#007F64] dark:text-[#00A982] font-semibold ring-1 ring-inset ring-[#00A982]/20"
+                              : "text-[#475569] dark:text-slate-400 font-medium hover:bg-[#F5F7FA] dark:hover:bg-slate-800/80 hover:text-[#102A43] dark:hover:text-white"
                           }`}
                         >
                           <Icon className="w-4 h-4 shrink-0" />

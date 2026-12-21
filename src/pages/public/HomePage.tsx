@@ -5,6 +5,7 @@ import {
   MapPin,
   Sparkles,
   ArrowRight,
+  ArrowUpRight,
   ChevronDown,
   Play,
   ShieldCheck,
@@ -25,6 +26,7 @@ import { FAQS_EN, localizeCity, localizeGuide, localizeUnit } from "@/src/i18n/c
 export function HomePage() {
   const { state, language } = useApp();
   const t = TRANSLATIONS[language];
+  const isEn = language === "en";
   const navigate = useNavigate();
 
   const [query, setQuery] = useState("");
@@ -32,7 +34,6 @@ export function HomePage() {
   const [maxBudget, setMaxBudget] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  // Unified Marketplace Query Service (A02): exclude occupied/maintenance/inactive/unconfirmed
   const activeConfirmed = MarketplaceQueryService.getAvailableListings(state);
   const availableSoon = MarketplaceQueryService.getAvailableSoonListings(state);
   const publicVerifiedCount = MarketplaceQueryService.getVerifiedListings(state).length;
@@ -55,54 +56,70 @@ export function HomePage() {
     navigate(`/tim-kiem?${params.toString()}`);
   };
 
-  const quickSuggestions =
-    language === "en"
-      ? [
-          { label: "Near UEH under 4M", q: "UEH", max: "4000000" },
-          { label: "Studio with balcony", q: "ban công", cat: "studio" },
-          { label: "Pet friendly", q: "thú cưng" },
-          { label: "Near Metro line", q: "Metro" },
-          { label: "Mezzanine room", q: "gác lửng" },
-        ]
-      : [
-          { label: "Phòng gần UEH dưới 4 triệu", q: "UEH", max: "4000000" },
-          { label: "Studio có ban công", q: "ban công", cat: "studio" },
-          { label: "Cho nuôi thú cưng", q: "thú cưng" },
-          { label: "Gần tuyến Metro", q: "Metro" },
-          { label: "Phòng có gác lửng", q: "gác lửng" },
-        ];
+  const quickSuggestions = isEn
+    ? [
+        { label: "Near UEH under 4M", q: "UEH", max: "4000000" },
+        { label: "Studio with balcony", q: "ban công", cat: "studio" },
+        { label: "Pet friendly", q: "thú cưng" },
+        { label: "Near Metro line", q: "Metro" },
+        { label: "Mezzanine room", q: "gác lửng" },
+      ]
+    : [
+        { label: "Phòng gần UEH dưới 4 triệu", q: "UEH", max: "4000000" },
+        { label: "Studio có ban công", q: "ban công", cat: "studio" },
+        { label: "Cho nuôi thú cưng", q: "thú cưng" },
+        { label: "Gần tuyến Metro", q: "Metro" },
+        { label: "Phòng có gác lửng", q: "gác lửng" },
+      ];
+
+  const hostFeatures = [
+    { index: "01", text: t.home.hostBullet1 },
+    { index: "02", text: t.home.hostBullet2 },
+    { index: "03", text: t.home.hostBullet3 },
+  ];
 
   return (
     <PublicLayout>
-      {/* 01. Hero Section — Single dominant sunlit architectural visual + unified search */}
-      <section className="relative bg-white dark:bg-[#0B1622] pt-8 pb-14 lg:pt-12 lg:pb-20 border-b border-[#E2E8F0] dark:border-slate-800">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-            <div className="lg:col-span-6 flex flex-col justify-center">
-              <p className="text-xs font-semibold text-[#007F64] dark:text-emerald-400 mb-3">
-                {language === "en" ? state.brandConfig.brandTaglineEn : state.brandConfig.brandTaglineVi} · {t.hero.eyebrowSuffix}
+      {/* 01. Flagship Architectural Hero */}
+      <section className="relative overflow-hidden bg-white dark:bg-[#0B1622] border-b border-[#E2E8F0] dark:border-slate-800/90">
+        {/* Subtle blueprint grid canvas masked gently toward edges */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 nestra-grid-canvas [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)] pointer-events-none"
+        />
+
+        <div className="relative max-w-[1360px] mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-16 lg:pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+            {/* Left Editorial Proposition & Search Console */}
+            <div className="lg:col-span-6 flex flex-col justify-center animate-fade-up">
+              <p className="text-xs font-semibold tracking-wide text-[#007F64] dark:text-[#00A982] mb-4">
+                {isEn ? state.brandConfig.brandTaglineEn : state.brandConfig.brandTaglineVi}
+                <span className="mx-2 text-[#CBD5E1] dark:text-slate-600" aria-hidden="true">·</span>
+                <span className="text-[#64748B] dark:text-slate-400 font-medium">{t.hero.eyebrowSuffix}</span>
               </p>
-              <h1 className="headline-balance text-[clamp(2.15rem,4vw,3.5rem)] font-bold tracking-tight text-[#102A43] dark:text-white leading-[1.12] mb-4">
+
+              <h1 className="headline-balance text-[clamp(2.3rem,4.3vw,3.75rem)] font-bold tracking-[-0.03em] text-[#102A43] dark:text-white leading-[1.08] mb-5">
                 {t.hero.headline}
               </h1>
-              <p className="text-base sm:text-lg text-[#64748B] dark:text-slate-400 leading-relaxed max-w-xl mb-7">
+
+              <p className="text-base sm:text-[17px] text-[#475569] dark:text-slate-400 leading-relaxed max-w-[54ch] mb-8">
                 {t.hero.subheadline}
               </p>
 
-              {/* Unified Search Form */}
+              {/* Floating Unified Search Console */}
               <form
                 onSubmit={handleSearch}
-                className="bg-[#F5F7FA] dark:bg-slate-900 p-2 rounded-2xl border border-[#E2E8F0] dark:border-slate-700"
+                className="nestra-search-shadow bg-white dark:bg-[#0F1B2A] p-2.5 rounded-2xl border border-[#E2E8F0] dark:border-slate-700/80"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-0 sm:divide-x divide-[#E2E8F0] dark:divide-slate-800">
                   <div className="sm:col-span-5 relative">
-                    <MapPin className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <MapPin className="w-4 h-4 text-[#00A982] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder={t.hero.locationPlaceholder}
-                      className="w-full pl-9 pr-3 py-3 rounded-xl bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-sm text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00A982]"
+                      className="w-full pl-10 pr-3 py-3 rounded-xl sm:rounded-r-none bg-[#F8FAFC] sm:bg-transparent dark:bg-slate-800/50 sm:dark:bg-transparent text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:bg-[#F8FAFC] dark:focus:bg-slate-800/60 transition-colors"
                     />
                   </div>
                   <div className="sm:col-span-4">
@@ -110,12 +127,12 @@ export function HomePage() {
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
                       aria-label={t.hero.categoryAria}
-                      className="w-full px-3 py-3 rounded-xl bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-sm text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00A982]"
+                      className="w-full px-3.5 py-3 rounded-xl sm:rounded-none bg-[#F8FAFC] sm:bg-transparent dark:bg-slate-800/50 sm:dark:bg-transparent text-sm text-[#0F172A] dark:text-white focus:outline-none focus:bg-[#F8FAFC] dark:focus:bg-slate-800/60 transition-colors"
                     >
                       <option value="">{t.hero.allCategories}</option>
                       {PROPERTY_CATEGORIES.slice(0, 8).map((c) => (
                         <option key={c.slug} value={c.slug}>
-                          {language === "en" ? c.nameEn : c.nameVi}
+                          {isEn ? c.nameEn : c.nameVi}
                         </option>
                       ))}
                     </select>
@@ -125,7 +142,7 @@ export function HomePage() {
                       value={maxBudget}
                       onChange={(e) => setMaxBudget(e.target.value)}
                       aria-label={t.hero.maxBudgetAria}
-                      className="w-full px-3 py-3 rounded-xl bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-sm text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00A982]"
+                      className="w-full px-3.5 py-3 rounded-xl sm:rounded-l-none bg-[#F8FAFC] sm:bg-transparent dark:bg-slate-800/50 sm:dark:bg-transparent text-sm text-[#0F172A] dark:text-white focus:outline-none focus:bg-[#F8FAFC] dark:focus:bg-slate-800/60 transition-colors"
                     >
                       <option value="">{t.hero.anyBudget}</option>
                       <option value="3000000">{t.hero.upTo3m}</option>
@@ -135,36 +152,38 @@ export function HomePage() {
                     </select>
                   </div>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
+
+                <div className="mt-2.5 pt-2.5 border-t border-[#F1F5F9] dark:border-slate-800 flex flex-wrap items-center gap-2">
                   <button
                     type="submit"
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#102A43] hover:bg-[#007F64] dark:bg-[#00A982] dark:text-[#0B1622] text-white text-sm font-semibold transition-colors whitespace-nowrap"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#102A43] hover:bg-[#007F64] dark:bg-[#00A982] dark:text-[#0B1622] dark:hover:bg-emerald-400 text-white text-sm font-semibold transition-all duration-150 active:scale-[0.98] whitespace-nowrap min-h-[44px]"
                   >
                     <Search className="w-4 h-4" />
                     {t.hero.searchBtn}
                   </button>
                   <Link
                     to="/tim-bang-ai"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-sm font-medium text-[#007F64] dark:text-emerald-400 hover:border-[#00A982] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E5F8F2]/80 dark:bg-emerald-950/50 text-sm font-semibold text-[#007F64] dark:text-[#00A982] hover:bg-[#E5F8F2] dark:hover:bg-emerald-950/80 transition-colors whitespace-nowrap min-h-[44px]"
                   >
                     <Sparkles className="w-4 h-4" />
                     {t.hero.aiSearchBtn}
                   </Link>
                   <Link
                     to="/ban-do"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium text-[#64748B] dark:text-slate-300 hover:text-[#102A43] dark:hover:text-white transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#64748B] dark:text-slate-300 hover:text-[#102A43] dark:hover:text-white transition-colors whitespace-nowrap min-h-[44px]"
                   >
                     {t.hero.mapSearchBtn}
                   </Link>
                 </div>
               </form>
 
-              {/* Quick Suggestion Buttons */}
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-                <span className="text-[#64748B] dark:text-slate-400">{t.hero.quickSuggest}</span>
+              {/* Editorial Quick Search Suggestions */}
+              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                <span className="text-[#64748B] dark:text-slate-400 font-medium">{t.hero.quickSuggest}</span>
                 {quickSuggestions.map((s) => (
                   <button
                     key={s.label}
+                    type="button"
                     onClick={() => {
                       const p = new URLSearchParams();
                       if (s.q) p.set("q", s.q);
@@ -172,7 +191,7 @@ export function HomePage() {
                       if (s.cat) p.set("cat", s.cat);
                       navigate(`/tim-kiem?${p.toString()}`);
                     }}
-                    className="text-[#102A43] dark:text-slate-300 hover:text-[#007F64] dark:hover:text-emerald-400 underline underline-offset-4 decoration-[#CBD5E1] hover:decoration-[#00A982] transition-colors"
+                    className="text-[#102A43] dark:text-slate-300 hover:text-[#007F64] dark:hover:text-[#00A982] underline underline-offset-4 decoration-[#CBD5E1] dark:decoration-slate-700 hover:decoration-[#00A982] transition-colors"
                   >
                     {s.label}
                   </button>
@@ -180,55 +199,70 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* Right Dominant Architectural Photo */}
-            <div className="lg:col-span-6 relative rounded-2xl overflow-hidden min-h-[280px] sm:min-h-[380px] bg-[#F5F7FA] dark:bg-slate-800">
+            {/* Right Framed Architectural Showcase Plate */}
+            <div className="lg:col-span-6 relative rounded-[28px] overflow-hidden min-h-[300px] sm:min-h-[420px] bg-[#F1F5F9] dark:bg-slate-800 ring-1 ring-inset ring-black/5 dark:ring-white/10 group">
               <SafeImage
                 src={PROPERTY_IMAGES.hero}
                 alt={t.hero.photoAlt}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
               />
-              <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-black/75 via-black/35 to-transparent text-white">
-                <p className="text-xs font-medium text-white/85">{t.hero.photoEyebrow}</p>
-                <p className="text-sm sm:text-base font-semibold mt-0.5 tabular-nums">
-                  {language === "en"
-                    ? `${availableRoomsCount} / ${totalRoomsCount} confirmed available rooms · ${state.buildings.length} sample buildings`
-                    : `${availableRoomsCount} / ${totalRoomsCount} phòng đang trống đã xác nhận · ${state.buildings.length} tòa nhà mẫu`}
-                </p>
+              <div className="absolute inset-0 bg-gradient-to-t from-[#102A43]/85 via-[#102A43]/20 to-transparent pointer-events-none" />
+              <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-medium text-emerald-300 mb-1">{t.hero.photoEyebrow}</p>
+                  <p className="text-base sm:text-lg font-semibold leading-snug tabular-nums">
+                    {isEn
+                      ? `${availableRoomsCount} / ${totalRoomsCount} confirmed available rooms`
+                      : `${availableRoomsCount} / ${totalRoomsCount} phòng trống đã xác nhận`}
+                  </p>
+                  <p className="text-xs text-white/75 mt-1 tabular-nums">
+                    {isEn
+                      ? `${state.buildings.length} curated sample buildings across ${CITIES_MASTER.length} cities`
+                      : `${state.buildings.length} tòa nhà mẫu tại ${CITIES_MASTER.length} thành phố`}
+                  </p>
+                </div>
+                <Link
+                  to="/tim-kiem?sort=confirmed"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#102A43] text-xs font-semibold hover:bg-[#E5F8F2] transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+                >
+                  {isEn ? "Explore now" : "Khám phá ngay"}
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
             </div>
           </div>
 
-          {/* Grounded Proof Strip directly beneath Hero */}
-          <div className="mt-10 pt-8 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-2 md:grid-cols-4 gap-6">
-            <div>
-              <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white tabular-nums">
+          {/* Grounded Editorial Proof Strip */}
+          <div className="mt-12 pt-9 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-2 md:grid-cols-4 gap-y-6 md:gap-y-0 md:divide-x divide-[#E2E8F0] dark:divide-slate-800">
+            <div className="md:pr-8">
+              <p className="font-mono text-3xl font-bold text-[#102A43] dark:text-white tabular-nums tracking-tight">
                 {activeConfirmed.length}
               </p>
-              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
+              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1.5 leading-relaxed">
                 {t.hero.proofConfirmed}
               </p>
             </div>
-            <div>
-              <p className="font-mono text-2xl font-bold text-[#007F64] dark:text-emerald-400 tabular-nums">
+            <div className="md:px-8">
+              <p className="font-mono text-3xl font-bold text-[#007F64] dark:text-[#00A982] tabular-nums tracking-tight">
                 {publicVerifiedCount}
               </p>
-              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
+              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1.5 leading-relaxed">
                 {t.hero.proofVerified}
               </p>
             </div>
-            <div>
-              <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white tabular-nums">
+            <div className="md:px-8">
+              <p className="font-mono text-3xl font-bold text-[#102A43] dark:text-white tabular-nums tracking-tight">
                 {CITIES_MASTER.length}
               </p>
-              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
+              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1.5 leading-relaxed">
                 {t.hero.proofCities}
               </p>
             </div>
-            <div>
-              <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white tabular-nums">
-                {language === "en" ? "0 VND" : "0 đ"}
+            <div className="md:pl-8">
+              <p className="font-mono text-3xl font-bold text-[#102A43] dark:text-white tabular-nums tracking-tight">
+                {isEn ? "0 VND" : "0 đ"}
               </p>
-              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
+              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1.5 leading-relaxed">
                 {t.hero.proofFreeViewing}
               </p>
             </div>
@@ -236,54 +270,78 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 02. Property Categories Strip */}
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-14">
-        <div className="flex items-end justify-between gap-4 mb-6">
+      {/* 02. Numbered Property Categories Gallery */}
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#102A43] dark:text-white">
+            <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1.5">
+              {isEn ? "Curated Spaces" : "Không gian chọn lọc"}
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#102A43] dark:text-white headline-balance">
               {t.home.categoriesTitle}
             </h2>
-            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
+            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1.5">
               {t.home.categoriesSubtitle}
             </p>
           </div>
-          <Link to="/tim-kiem" className="text-sm font-semibold text-[#007F64] dark:text-emerald-400 hover:underline inline-flex items-center gap-1 whitespace-nowrap">
-            {t.home.viewAll} <ArrowRight className="w-4 h-4" />
+          <Link
+            to="/tim-kiem"
+            className="text-sm font-semibold text-[#102A43] dark:text-slate-200 hover:text-[#007F64] dark:hover:text-[#00A982] inline-flex items-center gap-1.5 whitespace-nowrap group transition-colors"
+          >
+            {t.home.viewAll}
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          {PROPERTY_CATEGORIES.slice(0, 10).map((cat) => (
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          {PROPERTY_CATEGORIES.slice(0, 10).map((cat, idx) => (
             <Link
               key={cat.slug}
               to={`/tim-kiem?cat=${cat.slug}`}
-              className="p-4 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#00A982] transition-colors flex flex-col justify-between"
+              className="group nestra-card-lift p-5 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#0F1B2A] hover:border-[#00A982]/60 flex flex-col justify-between min-h-[112px]"
             >
-              <span className="text-sm font-semibold text-[#102A43] dark:text-white">
-                {language === "en" ? cat.nameEn : cat.nameVi}
-              </span>
-              <span className="text-xs text-[#64748B] dark:text-slate-400 mt-2">
-                {localizeUnit(cat.rentUnit, language)}
-              </span>
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-mono text-[11px] font-medium text-[#94A3B8] tabular-nums">
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
+                <ArrowUpRight className="w-4 h-4 text-[#CBD5E1] dark:text-slate-600 group-hover:text-[#00A982] transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </div>
+              <div className="mt-4">
+                <p className="text-sm font-semibold text-[#102A43] dark:text-white group-hover:text-[#007F64] dark:group-hover:text-[#00A982] transition-colors">
+                  {isEn ? cat.nameEn : cat.nameVi}
+                </p>
+                <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
+                  {localizeUnit(cat.rentUnit, language)}
+                </p>
+              </div>
             </Link>
           ))}
         </div>
       </section>
 
       {/* 03. Recently Confirmed Available Rooms */}
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16">
-        <div className="flex items-end justify-between gap-4 mb-6">
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#102A43] dark:text-white">
+            <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1.5">
+              {isEn ? "Fresh Availability" : "Cập nhật gần đây"}
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#102A43] dark:text-white headline-balance">
               {t.home.recentTitle}
             </h2>
-            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
+            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1.5">
               {t.home.recentSubtitle}
             </p>
           </div>
-          <Link to="/tim-kiem?sort=confirmed" className="text-sm font-semibold text-[#007F64] dark:text-emerald-400 hover:underline inline-flex items-center gap-1 whitespace-nowrap">
-            {t.home.openFilters} <ArrowRight className="w-4 h-4" />
+          <Link
+            to="/tim-kiem?sort=confirmed"
+            className="text-sm font-semibold text-[#102A43] dark:text-slate-200 hover:text-[#007F64] dark:hover:text-[#00A982] inline-flex items-center gap-1.5 whitespace-nowrap group transition-colors"
+          >
+            {t.home.openFilters}
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {recentlyConfirmed.map((listing) => (
             <ListingCard key={listing.id} listing={listing} />
@@ -291,104 +349,114 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 04. Value Pillars & True Cost Callout (Asymmetric Split) */}
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16">
-        <div className="bg-[#F5F7FA] dark:bg-slate-900 rounded-3xl border border-[#E2E8F0] dark:border-slate-800 p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-5">
-            <p className="text-xs font-semibold text-[#007F64] dark:text-emerald-400 mb-2">
-              {t.home.transparencyEyebrow}
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#102A43] dark:text-white leading-tight headline-balance">
-              {t.home.transparencyTitle}
-            </h2>
-            <p className="text-sm sm:text-base text-[#64748B] dark:text-slate-400 mt-3 leading-relaxed">
-              {t.home.transparencyDesc}
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                to="/so-sanh"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#102A43] text-white dark:bg-[#00A982] dark:text-[#0B1622] text-sm font-semibold hover:bg-[#007F64] transition-colors"
-              >
-                <Calculator className="w-4 h-4" />
-                {t.home.compareCostBtn} ({state.compareIds.length}/5)
-              </Link>
-              <Link
-                to="/bang-gia-thue"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 text-sm font-medium text-[#102A43] dark:text-slate-200 hover:border-[#00A982]"
-              >
-                {t.home.viewInsightsBtn}
-              </Link>
-            </div>
-          </div>
-
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[
-              { icon: ShieldCheck, title: t.home.pillar1Title, desc: t.home.pillar1Desc },
-              { icon: CheckCircle2, title: t.home.pillar2Title, desc: t.home.pillar2Desc },
-              { icon: Play, title: t.home.pillar3Title, desc: t.home.pillar3Desc },
-            ].map((item) => (
-              <div
-                key={item.title}
-                className="bg-white dark:bg-slate-800/70 rounded-2xl p-5 border border-[#E2E8F0] dark:border-slate-700"
-              >
-                <item.icon className="w-5 h-5 text-[#00A982] mb-3" />
-                <h3 className="text-sm font-semibold text-[#102A43] dark:text-white mb-1.5">
-                  {item.title}
-                </h3>
-                <p className="text-xs text-[#64748B] dark:text-slate-400 leading-relaxed">
-                  {item.desc}
-                </p>
+      {/* 04. Signature Deep Navy Architectural Band — True Cost Transparency */}
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
+        <div className="relative overflow-hidden bg-[#102A43] dark:bg-[#0F1B2A] rounded-[32px] border border-[#1E3A5F] dark:border-slate-800 p-7 sm:p-10 lg:p-14 text-white">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 opacity-[0.06] bg-[linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] bg-[size:48px_48px] pointer-events-none"
+          />
+          <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-5">
+              <p className="text-xs font-semibold text-emerald-300 mb-3 tracking-wide">
+                {t.home.transparencyEyebrow}
+              </p>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.14] headline-balance">
+                {t.home.transparencyTitle}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-300 mt-4 leading-relaxed max-w-[46ch]">
+                {t.home.transparencyDesc}
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Link
+                  to="/so-sanh"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#00A982] hover:bg-emerald-400 text-[#0B1622] text-sm font-semibold transition-all active:scale-[0.98]"
+                >
+                  <Calculator className="w-4 h-4" />
+                  {t.home.compareCostBtn} ({state.compareIds.length}/5)
+                </Link>
+                <Link
+                  to="/bang-gia-thue"
+                  className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl border border-white/20 text-sm font-medium text-white hover:bg-white/10 transition-colors"
+                >
+                  {t.home.viewInsightsBtn}
+                </Link>
               </div>
-            ))}
+            </div>
+
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[
+                { icon: ShieldCheck, num: "01", title: t.home.pillar1Title, desc: t.home.pillar1Desc },
+                { icon: CheckCircle2, num: "02", title: t.home.pillar2Title, desc: t.home.pillar2Desc },
+                { icon: Play, num: "03", title: t.home.pillar3Title, desc: t.home.pillar3Desc },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-2xl p-6 bg-white/[0.06] border border-white/10 hover:border-[#00A982]/60 transition-colors flex flex-col"
+                >
+                  <div className="flex items-center justify-between mb-5">
+                    <item.icon className="w-5 h-5 text-[#00A982]" />
+                    <span className="font-mono text-[11px] text-white/45 tabular-nums">{item.num}</span>
+                  </div>
+                  <h3 className="text-[15px] font-semibold text-white mb-2 leading-snug">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 05. Landlord SaaS Introduction */}
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-6 aspect-[4/3] rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-slate-800">
+      {/* 05. Landlord SaaS Operating System Showcase */}
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          <div className="lg:col-span-6 aspect-[4/3] rounded-[28px] overflow-hidden border border-[#E2E8F0] dark:border-slate-800 bg-[#F1F5F9] dark:bg-slate-800 group">
             <SafeImage
               src={PROPERTY_IMAGES.building}
               alt={t.home.hostImgAlt}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
             />
           </div>
-          <div className="lg:col-span-6 lg:pl-4">
-            <p className="text-xs font-semibold text-[#007F64] dark:text-emerald-400 mb-2">
+
+          <div className="lg:col-span-6">
+            <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-2.5 tracking-wide">
               {t.home.hostEyebrow}
             </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#102A43] dark:text-white leading-tight headline-balance">
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-[#102A43] dark:text-white leading-[1.15] headline-balance">
               {t.home.hostTitle}
             </h2>
-            <p className="text-sm sm:text-base text-[#64748B] dark:text-slate-400 mt-3 leading-relaxed">
+            <p className="text-sm sm:text-base text-[#475569] dark:text-slate-400 mt-4 leading-relaxed max-w-[52ch]">
               {t.home.hostDesc}
             </p>
-            <ul className="mt-5 space-y-2.5 text-sm text-[#0F172A] dark:text-slate-200">
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#00A982] mt-0.5 shrink-0" />
-                <span>{t.home.hostBullet1}</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#00A982] mt-0.5 shrink-0" />
-                <span>{t.home.hostBullet2}</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#00A982] mt-0.5 shrink-0" />
-                <span>{t.home.hostBullet3}</span>
-              </li>
-            </ul>
-            <div className="mt-6 flex flex-wrap gap-3">
+
+            <div className="mt-7 divide-y divide-[#E2E8F0] dark:divide-slate-800 border-y border-[#E2E8F0] dark:border-slate-800">
+              {hostFeatures.map((feat) => (
+                <div key={feat.index} className="py-4 flex items-start gap-4">
+                  <span className="font-mono text-xs font-semibold text-[#007F64] dark:text-[#00A982] tabular-nums pt-0.5 shrink-0">
+                    {feat.index}.
+                  </span>
+                  <p className="text-sm text-[#0F172A] dark:text-slate-200 leading-relaxed">
+                    {feat.text}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 to="/host/dashboard"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#102A43] text-white dark:bg-[#00A982] dark:text-[#0B1622] text-sm font-semibold hover:bg-[#007F64] transition-colors"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#102A43] hover:bg-[#007F64] dark:bg-[#00A982] dark:text-[#0B1622] dark:hover:bg-emerald-400 text-white text-sm font-semibold transition-all active:scale-[0.98]"
               >
                 <Building2 className="w-4 h-4" />
                 {t.home.hostCta}
               </Link>
               <Link
                 to="/bang-gia"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-sm font-medium text-[#102A43] dark:text-slate-200 hover:border-[#00A982]"
+                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-sm font-medium text-[#102A43] dark:text-slate-200 hover:border-[#00A982] transition-colors"
               >
                 {t.home.hostPricingCta}
               </Link>
@@ -397,29 +465,37 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 06. Verified Spotlight & Featured Cities */}
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16">
-        <div className="flex items-end justify-between gap-4 mb-6">
+      {/* 06. Verified Spotlight & City Directory */}
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#102A43] dark:text-white">
+            <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1.5">
+              {isEn ? "Verified Collection" : "Danh sách đã xác thực"}
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#102A43] dark:text-white headline-balance">
               {t.home.verifiedTitle}
             </h2>
-            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
+            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1.5">
               {t.home.verifiedSubtitle}
             </p>
           </div>
-          <Link to="/tim-kiem?verified=1" className="text-sm font-semibold text-[#007F64] dark:text-emerald-400 hover:underline whitespace-nowrap">
+          <Link
+            to="/tim-kiem?verified=1"
+            className="text-sm font-semibold text-[#102A43] dark:text-slate-200 hover:text-[#007F64] dark:hover:text-[#00A982] inline-flex items-center gap-1.5 whitespace-nowrap group transition-colors"
+          >
             {t.home.viewVerified}
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {verifiedListings.map((listing) => (
             <ListingCard key={listing.id} listing={listing} />
           ))}
         </div>
 
-        {/* Featured Cities */}
-        <div className="mt-14 pt-10 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        {/* City Directory */}
+        <div className="mt-14 pt-12 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
           {CITIES_MASTER.map((city) => {
             const count = activeConfirmed.filter((l) => l.city === city.name).length;
             const minPrice = MarketplaceQueryService.getEffectiveListingPrice(state, { city: city.name });
@@ -427,10 +503,15 @@ export function HomePage() {
               <Link
                 key={city.name}
                 to={`/tim-kiem?city=${encodeURIComponent(city.name)}`}
-                className="p-4 rounded-xl border border-[#E2E8F0] dark:border-slate-800 hover:border-[#00A982] transition-colors bg-white dark:bg-slate-900"
+                className="group nestra-card-lift p-5 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 hover:border-[#00A982]/60 bg-white dark:bg-[#0F1B2A] flex flex-col justify-between"
               >
-                <p className="font-semibold text-[#102A43] dark:text-white">{localizeCity(city.name, language)}</p>
-                <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold text-[#102A43] dark:text-white group-hover:text-[#007F64] dark:group-hover:text-[#00A982] transition-colors">
+                    {localizeCity(city.name, language)}
+                  </p>
+                  <ArrowUpRight className="w-4 h-4 text-[#CBD5E1] dark:text-slate-600 group-hover:text-[#00A982] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+                <p className="text-xs text-[#64748B] dark:text-slate-400 mt-2 tabular-nums">
                   {count > 0
                     ? `${count} ${t.home.cityListingsPrefix} · ${t.home.cityFromPrefix} ${formatVND(minPrice, true, language)}`
                     : t.home.cityReady}
@@ -441,16 +522,26 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 07. Guides & FAQ */}
-      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16">
-        <div className="flex items-end justify-between gap-4 mb-6">
-          <h2 className="text-xl sm:text-2xl font-bold text-[#102A43] dark:text-white">
-            {t.home.guidesTitle}
-          </h2>
-          <Link to="/cam-nang" className="text-sm font-semibold text-[#007F64] dark:text-emerald-400 hover:underline whitespace-nowrap">
+      {/* 07. Editorial Guides & FAQ */}
+      <section className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-16 lg:pt-24">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-1.5">
+              {isEn ? "Knowledge Base" : "Kiến thức thuê nhà"}
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#102A43] dark:text-white">
+              {t.home.guidesTitle}
+            </h2>
+          </div>
+          <Link
+            to="/cam-nang"
+            className="text-sm font-semibold text-[#102A43] dark:text-slate-200 hover:text-[#007F64] dark:hover:text-[#00A982] inline-flex items-center gap-1.5 whitespace-nowrap group transition-colors"
+          >
             {t.home.allArticles}
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {state.guides.map((rawGuide) => {
             const g = localizeGuide(rawGuide, language);
@@ -458,19 +549,23 @@ export function HomePage() {
               <Link
                 key={g.id}
                 to={`/cam-nang/${g.slug}`}
-                className="group rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col"
+                className="group nestra-card-lift rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#0F1B2A] flex flex-col"
               >
-                <div className="aspect-[16/10] overflow-hidden bg-[#F5F7FA] dark:bg-slate-800">
-                  <SafeImage src={g.image} alt={g.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />
+                <div className="aspect-[16/10] overflow-hidden bg-[#F1F5F9] dark:bg-slate-800">
+                  <SafeImage
+                    src={g.image}
+                    alt={g.title}
+                    className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+                  />
                 </div>
-                <div className="p-4 flex flex-col flex-1">
-                  <p className="text-xs text-[#64748B] dark:text-slate-400 mb-1.5">
+                <div className="p-5 flex flex-col flex-1">
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 mb-2">
                     {g.category} · {g.readMinutes} {t.home.readMinutes}
                   </p>
-                  <h3 className="text-base font-semibold text-[#0F172A] dark:text-white leading-snug group-hover:text-[#007F64]">
+                  <h3 className="text-base font-semibold text-[#0F172A] dark:text-white leading-snug tracking-[-0.01em] group-hover:text-[#007F64] dark:group-hover:text-[#00A982] transition-colors">
                     {g.title}
                   </h3>
-                  <p className="text-xs text-[#64748B] dark:text-slate-400 mt-2 line-clamp-2">
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 mt-2.5 leading-relaxed line-clamp-2">
                     {g.excerpt}
                   </p>
                 </div>
@@ -479,31 +574,43 @@ export function HomePage() {
           })}
         </div>
 
-        {/* FAQ Accordion */}
-        <div className="mt-16 max-w-3xl">
-          <h2 className="text-xl sm:text-2xl font-bold text-[#102A43] dark:text-white mb-6">
-            {t.home.faqTitle}
-          </h2>
-          <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 border-y border-[#E2E8F0] dark:border-slate-800">
-            {(language === "en" ? FAQS_EN : FAQS).map((item, idx) => {
+        {/* Clean Split FAQ Section */}
+        <div className="mt-20 pt-14 border-t border-[#E2E8F0] dark:border-slate-800 grid grid-cols-1 lg:grid-cols-12 gap-10">
+          <div className="lg:col-span-4">
+            <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] mb-2">
+              {isEn ? "Support" : "Hỗ trợ"}
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#102A43] dark:text-white headline-balance">
+              {t.home.faqTitle}
+            </h2>
+            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-3 leading-relaxed">
+              {isEn
+                ? "Clear answers on verified listings, total monthly living costs, and landlord tools."
+                : "Giải đáp rõ ràng về tin xác thực, cách tính tổng chi phí thực tế và công cụ quản lý cho chủ nhà."}
+            </p>
+          </div>
+          <div className="lg:col-span-8 divide-y divide-[#E2E8F0] dark:divide-slate-800 border-y border-[#E2E8F0] dark:border-slate-800">
+            {(isEn ? FAQS_EN : FAQS).map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
                 <div key={item.q}>
                   <button
+                    type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full py-4 flex items-center justify-between gap-4 text-left"
+                    aria-expanded={isOpen}
+                    className="w-full py-5 flex items-center justify-between gap-4 text-left group"
                   >
-                    <span className="text-sm sm:text-base font-semibold text-[#0F172A] dark:text-white">
+                    <span className="text-sm sm:text-base font-semibold text-[#0F172A] dark:text-white group-hover:text-[#007F64] dark:group-hover:text-[#00A982] transition-colors">
                       {item.q}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-[#64748B] shrink-0 transition-transform ${
-                        isOpen ? "rotate-180" : ""
+                      className={`w-4 h-4 text-[#64748B] shrink-0 transition-transform duration-200 ${
+                        isOpen ? "rotate-180 text-[#00A982]" : ""
                       }`}
                     />
                   </button>
                   {isOpen && (
-                    <p className="pb-4 text-sm text-[#64748B] dark:text-slate-400 leading-relaxed">
+                    <p className="pb-5 text-sm text-[#475569] dark:text-slate-400 leading-relaxed max-w-[65ch] animate-fade-in">
                       {item.a}
                     </p>
                   )}

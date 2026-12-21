@@ -32,8 +32,9 @@ import {
   FileSpreadsheet,
   CalendarRange,
   Boxes,
+  ArrowUpRight,
 } from "lucide-react";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from "recharts";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayout";
 import { useApp } from "@/src/contexts/AppContext";
 import { AnalyticsService } from "@/src/services/AnalyticsService";
@@ -421,29 +422,67 @@ export function HostPortal() {
         </div>
       )}
 
-      {/* DASHBOARD V3 */}
+      {/* DASHBOARD V3 — Executive Overview */}
       {section === "dashboard" && (
-        <div className="space-y-6">
-          {/* Today's Action Strip */}
+        <div className="space-y-6 animate-fade-up">
+          {/* Executive Header Strip */}
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-2 border-b border-[#E2E8F0] dark:border-slate-800">
+            <div>
+              <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982]">
+                {org.name} · {roleLabel(activeOrgRole)}
+              </p>
+              <h2 className="text-2xl font-bold tracking-[-0.02em] text-[#102A43] dark:text-white mt-0.5">
+                {language === "en" ? "Operations overview" : "Tổng quan vận hành"}
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/host/smart-building"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F1B2A] text-xs font-semibold text-[#102A43] dark:text-white hover:border-[#00A982] transition-colors"
+              >
+                <Building2 className="w-3.5 h-3.5 text-[#00A982]" />
+                {language === "en" ? "Smart Building" : "Sơ đồ tòa nhà"}
+              </Link>
+              <Link
+                to="/host/reports"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#102A43] dark:bg-[#00A982] text-white dark:text-[#0B1622] text-xs font-semibold hover:bg-[#007F64] transition-colors"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                {language === "en" ? "Report Center" : "Trung tâm báo cáo"}
+              </Link>
+            </div>
+          </div>
+
+          {/* Today's Priority Action Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             {[
-              { label: "Hóa đơn chờ dữ liệu", value: invoices.filter((i) => i.status === "PENDING_DATA").length, to: "/host/invoices", tone: "text-amber-600" },
-              { label: "Phòng có nợ", value: new Set(invoices.filter((i) => ["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(i.status) && i.totalAmount > i.paidAmount).map((i) => i.roomId)).size, to: "/host/debt-collection", tone: "text-rose-600" },
-              { label: "HĐ sắp hết hạn", value: kpis.expiringContracts, to: "/host/renewals", tone: "text-sky-600" },
-              { label: "Bảo trì đang mở", value: tickets.filter((t) => !["RESOLVED", "CLOSED"].includes(t.status)).length, to: "/host/maintenance/calendar", tone: "text-orange-600" },
-              { label: "Mở Smart Building", value: `${rooms.length} phòng`, to: "/host/smart-building", tone: "text-[#007F64]" },
+              { label: "Hóa đơn chờ dữ liệu", value: invoices.filter((i) => i.status === "PENDING_DATA").length, to: "/host/invoices", tone: "text-amber-600 dark:text-amber-400" },
+              { label: "Phòng có nợ", value: new Set(invoices.filter((i) => ["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(i.status) && i.totalAmount > i.paidAmount).map((i) => i.roomId)).size, to: "/host/debt-collection", tone: "text-rose-600 dark:text-rose-400" },
+              { label: "HĐ sắp hết hạn", value: kpis.expiringContracts, to: "/host/renewals", tone: "text-sky-600 dark:text-sky-400" },
+              { label: "Bảo trì đang mở", value: tickets.filter((t) => !["RESOLVED", "CLOSED"].includes(t.status)).length, to: "/host/maintenance/calendar", tone: "text-orange-600 dark:text-orange-400" },
+              { label: "Mở Smart Building", value: `${rooms.length} phòng`, to: "/host/smart-building", tone: "text-[#007F64] dark:text-[#00A982]" },
             ].map((action) => (
-              <Link key={action.label} to={action.to} className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 hover:border-[#00A982] transition-colors">
-                <p className="text-[11px] text-[#64748B]">{action.label}</p>
-                <p className={`font-mono text-lg font-bold mt-1 tabular-nums ${action.tone}`}>{action.value}</p>
+              <Link
+                key={action.label}
+                to={action.to}
+                className="group nestra-card-lift p-4 rounded-2xl bg-white dark:bg-[#0F1B2A] border border-[#E2E8F0] dark:border-slate-800 hover:border-[#00A982]/60 flex flex-col justify-between"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">{action.label}</p>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[#CBD5E1] dark:text-slate-600 group-hover:text-[#00A982] transition-all shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+                <p className={`font-mono text-xl font-bold mt-2 tabular-nums tracking-tight ${action.tone}`}>
+                  {action.value}
+                </p>
               </Link>
             ))}
           </div>
 
+          {/* Core Financial KPI Grid */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { label: "Tỷ lệ lấp đầy", value: `${kpis.occupancyRate}%`, sub: `${kpis.occupiedRooms}/${kpis.activeOperationalRooms} phòng khai thác` },
-              { label: "Tiền thực thu", value: formatVND(kpis.collectedRevenue), sub: `Tỷ lệ thu ${kpis.collectionRate}% / phát hành ${formatVND(kpis.issuedInvoiceValue, true)}` },
+              { label: "Tiền thực thu", value: formatVND(kpis.collectedRevenue), sub: `Tỷ lệ thu ${kpis.collectionRate}% / phát hành ${formatVND(kpis.issuedInvoiceValue, true)}`, tone: "text-[#007F64] dark:text-[#00A982]" },
               { label: "Công nợ chưa thu", value: formatVND(kpis.outstandingDebt), sub: `Quá hạn: ${formatVND(kpis.debtAging.overdueTotal, true)}`, tone: "text-amber-600 dark:text-amber-400" },
               { label: "Tiền cọc đang giữ (riêng)", value: formatVND(kpis.heldDeposits), sub: `Còn thiếu cọc: ${formatVND(depositSummary.outstanding, true)}` },
               { label: "Dòng tiền thuần", value: formatVND(kpis.netCashFlow), sub: `Chi phí vận hành: ${formatVND(kpis.totalExpenses, true)}` },
@@ -451,49 +490,104 @@ export function HostPortal() {
               { label: "Doanh thu TB/phòng", value: formatVND(kpis.avgRevenuePerRoom), sub: `Tính trên ${kpis.occupiedRooms} phòng đang thuê` },
               { label: "HĐ sắp hết hạn", value: `${kpis.expiringContracts}`, sub: `Bảo trì mở: ${tickets.filter((t) => !["RESOLVED", "CLOSED"].includes(t.status)).length}` },
             ].map((k) => (
-              <div key={k.label} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-                <p className="text-xs text-[#64748B] dark:text-slate-400">{k.label}</p>
-                <p className={`font-mono text-lg sm:text-xl font-bold mt-2 tabular-nums ${k.tone || "text-[#102A43] dark:text-white"}`}>
+              <div
+                key={k.label}
+                className="p-5 rounded-2xl bg-white dark:bg-[#0F1B2A] border border-[#E2E8F0] dark:border-slate-800 hover:border-[#CBD5E1] dark:hover:border-slate-700 transition-colors"
+              >
+                <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">{k.label}</p>
+                <p className={`font-mono text-xl sm:text-[22px] font-bold mt-2 tabular-nums tracking-tight ${k.tone || "text-[#102A43] dark:text-white"}`}>
                   {k.value}
                 </p>
-                <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">{k.sub}</p>
+                <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1.5 leading-snug">{k.sub}</p>
               </div>
             ))}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-8 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-              <h2 className="text-base font-semibold text-[#102A43] dark:text-white mb-4">
-                Doanh thu lập phiếu vs. Tiền thực thu theo kỳ (đã loại hóa đơn hủy)
-              </h2>
-              <div className="h-64 w-full">
+            <div className="lg:col-span-8 p-6 rounded-2xl bg-white dark:bg-[#0F1B2A] border border-[#E2E8F0] dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+                <div>
+                  <h3 className="text-base font-semibold text-[#102A43] dark:text-white">
+                    Doanh thu lập phiếu vs. Tiền thực thu theo kỳ
+                  </h3>
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
+                    Đã tự động loại trừ hóa đơn hủy và tiền cọc
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-xs text-[#64748B] dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#102A43] dark:bg-slate-400" />
+                    Lập hóa đơn
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#00A982]" />
+                    Thực thu
+                  </span>
+                </div>
+              </div>
+              <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={monthlyChart}>
-                    <XAxis dataKey="period" tick={{ fontSize: 12 }} />
-                    <YAxis tickFormatter={(v) => `${(v / 1_000_000).toFixed(0)}tr`} tick={{ fontSize: 12 }} width={48} />
-                    <Tooltip formatter={(val) => formatVND(Number(val))} />
-                    <Bar dataKey="billed" name="Lập hóa đơn" fill="#102A43" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="collected" name="Thực thu" fill="#00A982" radius={[6, 6, 0, 0]} />
+                  <BarChart data={monthlyChart} barGap={6}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" strokeOpacity={0.6} />
+                    <XAxis dataKey="period" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                    <YAxis tickFormatter={(v) => `${(v / 1_000_000).toFixed(0)}tr`} tick={{ fontSize: 12, fill: "#64748B" }} width={48} axisLine={false} tickLine={false} />
+                    <Tooltip
+                      cursor={{ fill: "rgba(0,169,130,0.06)" }}
+                      contentStyle={{
+                        borderRadius: "12px",
+                        border: "1px solid #E2E8F0",
+                        boxShadow: "0 12px 32px -12px rgba(16,42,67,0.2)",
+                        fontSize: "12px",
+                      }}
+                      formatter={(val) => formatVND(Number(val))}
+                    />
+                    <Bar dataKey="billed" name="Lập hóa đơn" fill="#102A43" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                    <Bar dataKey="collected" name="Thực thu" fill="#00A982" radius={[6, 6, 0, 0]} maxBarSize={32} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="lg:col-span-4 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3">
-              <h2 className="text-base font-semibold text-[#102A43] dark:text-white">Tuổi nợ (Debt Aging)</h2>
-              <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800 text-xs">
-                {[
-                  { label: "Đến hạn hôm nay", val: kpis.debtAging.dueToday },
-                  { label: "Quá hạn 1–7 ngày", val: kpis.debtAging.days1To7 },
-                  { label: "Quá hạn 8–30 ngày", val: kpis.debtAging.days8To30 },
-                  { label: "Quá hạn 31–60 ngày", val: kpis.debtAging.days31To60 },
-                  { label: "Quá hạn trên 60 ngày", val: kpis.debtAging.over60Days },
-                ].map((row) => (
-                  <div key={row.label} className="py-2.5 flex items-center justify-between">
-                    <span className="text-[#64748B]">{row.label}</span>
-                    <span className="font-mono font-bold tabular-nums">{formatVND(row.val)}</span>
-                  </div>
-                ))}
+            <div className="lg:col-span-4 p-6 rounded-2xl bg-white dark:bg-[#0F1B2A] border border-[#E2E8F0] dark:border-slate-800 flex flex-col">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base font-semibold text-[#102A43] dark:text-white">Tuổi nợ</h3>
+                <Link to="/host/debt-collection" className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] hover:underline">
+                  Xử lý
+                </Link>
+              </div>
+              <div className="space-y-4 text-xs flex-1">
+                {(() => {
+                  const agingRows = [
+                    { label: "Đến hạn hôm nay", val: kpis.debtAging.dueToday, bar: "bg-[#00A982]" },
+                    { label: "Quá hạn 1–7 ngày", val: kpis.debtAging.days1To7, bar: "bg-amber-400" },
+                    { label: "Quá hạn 8–30 ngày", val: kpis.debtAging.days8To30, bar: "bg-amber-500" },
+                    { label: "Quá hạn 31–60 ngày", val: kpis.debtAging.days31To60, bar: "bg-orange-500" },
+                    { label: "Quá hạn trên 60 ngày", val: kpis.debtAging.over60Days, bar: "bg-rose-500" },
+                  ];
+                  const maxVal = Math.max(1, ...agingRows.map((r) => r.val));
+                  return agingRows.map((row) => {
+                    const pct = row.val > 0 ? Math.max(4, Math.round((row.val / maxVal) * 100)) : 0;
+                    return (
+                      <div key={row.label} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#475569] dark:text-slate-400">{row.label}</span>
+                          <span className="font-mono font-semibold text-[#102A43] dark:text-white tabular-nums">
+                            {formatVND(row.val)}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[#F1F5F9] dark:bg-slate-800 overflow-hidden">
+                          <div className={`h-full rounded-full transition-all duration-300 ${row.bar}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+              <div className="mt-5 pt-4 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs">
+                <span className="font-medium text-[#64748B] dark:text-slate-400">Tổng quá hạn</span>
+                <span className="font-mono text-sm font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                  {formatVND(kpis.debtAging.overdueTotal)}
+                </span>
               </div>
             </div>
           </div>

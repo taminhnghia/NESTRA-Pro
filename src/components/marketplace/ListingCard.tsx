@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Heart, GitCompare, Play, ShieldCheck } from "lucide-react";
+import { Heart, GitCompare, Play, ShieldCheck, ArrowUpRight, MapPin } from "lucide-react";
 import { Listing } from "@/src/types/domain";
 import { useApp } from "@/src/contexts/AppContext";
 import { formatVND, formatRelativeTimeVi, getStatusLabelVi, hoursSince } from "@/src/utils/format";
@@ -14,9 +14,16 @@ interface ListingCardProps {
   highlighted?: boolean;
   onHover?: (id: string | null) => void;
   matchScore?: number;
+  variant?: "grid" | "list";
 }
 
-export function ListingCard({ listing, highlighted, onHover, matchScore }: ListingCardProps) {
+export function ListingCard({
+  listing,
+  highlighted,
+  onHover,
+  matchScore,
+  variant = "grid",
+}: ListingCardProps) {
   const { state, language, toggleFavorite, toggleCompare } = useApp();
   const t = TRANSLATIONS[language];
   const { profile } = useHousehold();
@@ -24,117 +31,161 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
   const isCompared = state.compareIds.includes(listing.id);
   const est = estimateWithHouseholdProfile(listing, profile);
   const isStale = hoursSince(listing.lastConfirmedAt) > 168; // > 7 days
+  const isList = variant === "list";
 
   return (
     <article
       onMouseEnter={() => onHover?.(listing.id)}
       onMouseLeave={() => onHover?.(null)}
-      className={`group flex flex-col bg-white dark:bg-slate-900 rounded-2xl border overflow-hidden transition-all duration-200 ${
+      className={`group nestra-card-lift flex ${
+        isList ? "flex-col sm:flex-row" : "flex-col"
+      } bg-white dark:bg-[#0F1B2A] rounded-2xl border overflow-hidden ${
         highlighted
           ? "border-[#00A982] ring-2 ring-[#00A982]/20"
-          : "border-[#E2E8F0] dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+          : "border-[#E2E8F0] dark:border-slate-800 hover:border-[#00A982]/50 dark:hover:border-[#00A982]/40"
       }`}
     >
-      {/* Photo container with clean scrim for corner actions */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-[#F5F7FA] dark:bg-slate-800">
+      {/* Architectural Photo Container */}
+      <div
+        className={`relative overflow-hidden bg-[#F1F5F9] dark:bg-slate-800 shrink-0 ${
+          isList ? "aspect-[4/3] sm:aspect-auto sm:w-72 md:w-80" : "aspect-[4/3]"
+        }`}
+      >
         <Link to={`/phong/${listing.slug}`} className="block w-full h-full">
           <SafeImage
             src={listing.images[0]}
             alt={localizeListingTitle(listing, language)}
-            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+            className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
           />
         </Link>
-        <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/40 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/45 via-black/15 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 via-black/10 to-transparent pointer-events-none" />
+
+        {/* Corner interactive controls */}
         <div className="absolute top-3 right-3 flex items-center gap-1.5">
           <button
+            type="button"
             onClick={() => toggleCompare(listing.id)}
             title={isCompared ? t.common.removeCompare : t.common.addCompare}
             aria-label={isCompared ? t.common.removeCompare : t.common.addCompare}
-            className={`w-8 h-8 rounded-full flex items-center justify-center backdrop-blur transition-colors ${
+            className={`w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-all duration-150 active:scale-90 ${
               isCompared
-                ? "bg-[#00A982] text-white"
-                : "bg-white/90 text-[#102A43] hover:bg-white"
+                ? "bg-[#00A982] text-white shadow-sm"
+                : "bg-white/92 text-[#102A43] hover:bg-white shadow-sm"
             }`}
           >
             <GitCompare className="w-4 h-4" />
           </button>
           <button
+            type="button"
             onClick={() => toggleFavorite(listing.id)}
             title={isFav ? t.common.unsave : t.common.save}
             aria-label={isFav ? t.common.unsave : t.common.save}
-            className={`w-8 h-8 rounded-full flex items-center justify-center backdrop-blur transition-colors ${
+            className={`w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-all duration-150 active:scale-90 ${
               isFav
-                ? "bg-[#FF6846] text-white"
-                : "bg-white/90 text-[#102A43] hover:bg-white"
+                ? "bg-[#FF6846] text-white shadow-sm"
+                : "bg-white/92 text-[#102A43] hover:bg-white shadow-sm"
             }`}
           >
             <Heart className={`w-4 h-4 ${isFav ? "fill-current" : ""}`} />
           </button>
         </div>
-        {listing.hasVideo && (
-          <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/65 text-white text-xs font-medium backdrop-blur-sm">
-            <Play className="w-3 h-3 fill-current" />
-            <span>{language === "en" ? "Reels" : "Video"}</span>
-          </div>
-        )}
+
+        {/* Bottom media affordance & photo count */}
+        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+          {listing.hasVideo ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 text-white text-[11px] font-medium backdrop-blur-md">
+              <Play className="w-3 h-3 fill-current" />
+              <span>{language === "en" ? "Reels tour" : "Video tour"}</span>
+            </span>
+          ) : (
+            <span />
+          )}
+          {listing.images.length > 1 && (
+            <span className="text-[11px] font-mono font-medium text-white/90 tabular-nums drop-shadow">
+              {listing.images.length} {language === "en" ? "photos" : "ảnh"}
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* Zero-pill unboxed metadata typography */}
-      <div className="p-4 flex flex-col flex-1 gap-2">
-        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs text-[#64748B] dark:text-slate-400">
-          {listing.isSponsored && (
-            <>
-              <span className="font-semibold text-[#FF6846]">{t.common.sponsored}</span>
-              <span aria-hidden="true">·</span>
-            </>
-          )}
-          <span className={isStale ? "text-amber-600 dark:text-amber-400 font-medium" : "text-[#007F64] dark:text-emerald-400 font-medium"}>
-            {isStale ? t.common.needsConfirm : getStatusLabelVi(listing.status, language)}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>{formatRelativeTimeVi(listing.lastConfirmedAt, language)}</span>
-          {listing.isVerified && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 text-[#102A43] dark:text-slate-200 font-medium">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#00A982]" />
-                {t.common.verified}
-              </span>
-            </>
+      {/* Zero-pill Editorial Content */}
+      <div className={`p-5 flex flex-col flex-1 gap-2.5 ${isList ? "justify-between" : ""}`}>
+        <div className="space-y-2">
+          {/* Unboxed status & freshness line */}
+          <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs text-[#64748B] dark:text-slate-400">
+            {listing.isSponsored && (
+              <>
+                <span className="font-semibold text-[#FF6846]">{t.common.sponsored}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <span
+              className={
+                isStale
+                  ? "text-amber-600 dark:text-amber-400 font-semibold"
+                  : "text-[#007F64] dark:text-[#00A982] font-semibold"
+              }
+            >
+              {isStale ? t.common.needsConfirm : getStatusLabelVi(listing.status, language)}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{formatRelativeTimeVi(listing.lastConfirmedAt, language)}</span>
+            {listing.isVerified && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-[#102A43] dark:text-slate-200 font-medium">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#00A982]" />
+                  {t.common.verified}
+                </span>
+              </>
+            )}
+          </div>
+
+          {/* Listing Headline */}
+          <Link
+            to={`/phong/${listing.slug}`}
+            className={`block font-semibold text-[#0F172A] dark:text-white leading-snug tracking-[-0.01em] line-clamp-2 group-hover:text-[#007F64] dark:group-hover:text-[#00A982] transition-colors ${
+              isList ? "text-lg" : "text-[15.5px]"
+            }`}
+          >
+            {localizeListingTitle(listing, language)}
+          </Link>
+
+          {/* Address & Specs */}
+          <p className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-slate-400 line-clamp-1">
+            <MapPin className="w-3.5 h-3.5 shrink-0 text-[#94A3B8]" />
+            <span className="truncate">
+              {localizeAddress(listing.publicAddress, language)} · {listing.area} m² · {t.common.maxPeople}{" "}
+              {listing.maxOccupants} {t.common.people}
+            </span>
+          </p>
+
+          {matchScore !== undefined && (
+            <p className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] tabular-nums">
+              {t.common.matchScore}: {matchScore}/100
+            </p>
           )}
         </div>
 
-        <Link
-          to={`/phong/${listing.slug}`}
-          className="text-[15px] font-semibold text-[#0F172A] dark:text-white leading-snug line-clamp-2 hover:text-[#007F64] dark:hover:text-emerald-400 transition-colors"
-        >
-          {localizeListingTitle(listing, language)}
-        </Link>
-
-        <p className="text-xs text-[#64748B] dark:text-slate-400 line-clamp-1">
-          {localizeAddress(listing.publicAddress, language)} · {listing.area} m² · {t.common.maxPeople} {listing.maxOccupants} {t.common.people}
-        </p>
-
-        {matchScore !== undefined && (
-          <p className="text-xs font-medium text-[#007F64] dark:text-emerald-400 tabular-nums">
-            {t.common.matchScore}: {matchScore}/100
-          </p>
-        )}
-
-        <div className="mt-auto pt-3 border-t border-[#F1F5F9] dark:border-slate-800 flex items-end justify-between gap-2">
-          <div>
-            <p className="font-mono text-base font-bold text-[#102A43] dark:text-white tabular-nums">
+        {/* Pricing Footer */}
+        <div className="mt-auto pt-3.5 border-t border-[#F1F5F9] dark:border-slate-800/90 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-[17px] font-bold text-[#102A43] dark:text-white tabular-nums tracking-tight">
               {formatVND(listing.baseRent, false, language)}
-              <span className="font-sans text-xs font-normal text-[#64748B] dark:text-slate-400"> /{t.common.month}</span>
+              <span className="font-sans text-xs font-normal text-[#64748B] dark:text-slate-400">
+                {" "}/{t.common.month}
+              </span>
             </p>
-            <p className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums">
+            <p className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums mt-0.5 truncate">
               {t.common.estTotal} ({profile.occupants} {t.common.people}):{" "}
-              <span className="font-medium text-[#0F172A] dark:text-slate-200">
+              <span className="font-semibold text-[#0F172A] dark:text-slate-200">
                 {formatVND(est.monthlyEstimatedCost, true, language)}
               </span>
               {profile.occupants > 1 && (
                 <span>
-                  {" "}· {formatVND(Math.round(est.monthlyEstimatedCost / profile.occupants), true, language)}/{t.common.perPerson}
+                  {" "}· {formatVND(Math.round(est.monthlyEstimatedCost / profile.occupants), true, language)}/
+                  {t.common.perPerson}
                 </span>
               )}
               {est.unknownItems.length > 0 && (
@@ -145,9 +196,10 @@ export function ListingCard({ listing, highlighted, onHover, matchScore }: Listi
 
           <Link
             to={`/phong/${listing.slug}`}
-            className="text-xs font-semibold text-[#007F64] dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0 pb-0.5"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#102A43] dark:text-slate-100 group-hover:text-[#007F64] dark:group-hover:text-[#00A982] whitespace-nowrap shrink-0 pb-0.5 transition-colors"
           >
-            {t.common.details}
+            <span>{t.common.details}</span>
+            <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </Link>
         </div>
       </div>

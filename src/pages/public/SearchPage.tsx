@@ -259,32 +259,33 @@ export function SearchPage() {
 
   return (
     <PublicLayout>
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8">
-        {/* Top search & sort toolbar */}
-        <div className="flex flex-col md:flex-row md:items-center gap-3 pb-6 border-b border-[#E2E8F0] dark:border-slate-800">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8 lg:py-10">
+        {/* Elevated Search & Sort Toolbar */}
+        <div className="nestra-search-shadow bg-white dark:bg-[#0F1B2A] rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-3 flex flex-col lg:flex-row lg:items-center gap-2.5">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#00A982] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.search.placeholder}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F5F7FA] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#00A982]"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#00A982]"
             />
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button
+              type="button"
               onClick={() => setShowFiltersMobile(true)}
-              className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-sm font-medium"
+              className="lg:hidden inline-flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium hover:border-[#00A982]"
             >
-              <SlidersHorizontal className="w-4 h-4" />
+              <SlidersHorizontal className="w-4 h-4 text-[#00A982]" />
               {language === "en" ? "Filters" : "Bộ lọc"}
             </button>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               aria-label={t.search.sortLabel}
-              className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-sm"
+              className="px-3.5 min-h-[42px] rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-sm text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00A982]"
             >
               <option value="relevant">{t.search.sortDefault}</option>
               <option value="confirmed">{t.search.sortConfirmed}</option>
@@ -295,34 +296,37 @@ export function SearchPage() {
               <option value="price_desc">{t.search.sortPriceDesc}</option>
               <option value="area_desc">{language === "en" ? "Largest area" : "Diện tích lớn nhất"}</option>
             </select>
-            <div className="hidden sm:flex items-center gap-1 p-1 bg-[#F5F7FA] dark:bg-slate-800 rounded-xl">
+            <div className="hidden sm:flex items-center gap-1 p-1 bg-[#F1F5F9] dark:bg-slate-800 rounded-xl">
               <button
+                type="button"
                 onClick={() => setViewMode("grid")}
                 aria-label={language === "en" ? "Grid view" : "Xem dạng lưới"}
-                className={`p-1.5 rounded-lg ${viewMode === "grid" ? "bg-white dark:bg-slate-700 shadow-sm" : "text-[#64748B]"}`}
+                className={`p-2 rounded-lg transition-all ${viewMode === "grid" ? "bg-white dark:bg-slate-700 text-[#102A43] dark:text-white shadow-sm" : "text-[#64748B] hover:text-[#102A43] dark:hover:text-white"}`}
               >
                 <Grid3X3 className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode("list")}
                 aria-label={language === "en" ? "List view" : "Xem dạng danh sách"}
-                className={`p-1.5 rounded-lg ${viewMode === "list" ? "bg-white dark:bg-slate-700 shadow-sm" : "text-[#64748B]"}`}
+                className={`p-2 rounded-lg transition-all ${viewMode === "list" ? "bg-white dark:bg-slate-700 text-[#102A43] dark:text-white shadow-sm" : "text-[#64748B] hover:text-[#102A43] dark:hover:text-white"}`}
               >
                 <List className="w-4 h-4" />
               </button>
             </div>
             <button
+              type="button"
               onClick={() =>
                 saveSearch(query || city || category || (language === "en" ? "Saved search" : "Tìm kiếm đã lưu"), window.location.search)
               }
-              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold hover:border-[#00A982]"
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold hover:border-[#00A982] transition-colors"
             >
               <BookmarkPlus className="w-4 h-4" />
               {language === "en" ? "Save search" : "Lưu lọc"}
             </button>
             <Link
               to="/tim-bang-ai"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#E5F8F2] dark:bg-emerald-950/60 text-[#007F64] dark:text-emerald-400 text-xs font-semibold hover:opacity-90"
+              className="inline-flex items-center gap-1.5 px-4 min-h-[42px] rounded-xl bg-[#102A43] dark:bg-[#00A982] text-white dark:text-[#0B1622] text-xs font-semibold hover:bg-[#007F64] transition-colors"
             >
               <Sparkles className="w-4 h-4" />
               {t.search.openAI}
@@ -331,39 +335,42 @@ export function SearchPage() {
         </div>
 
         {/* Main Split Layout */}
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <aside className="hidden lg:block lg:col-span-3">{filterPanel}</aside>
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-20 p-5 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#0F1B2A]">
+            {filterPanel}
+          </aside>
 
           <section className="lg:col-span-9 space-y-5">
             <HouseholdCostCalculator compact />
             <div className="flex items-center justify-between gap-4">
               <p className="text-sm text-[#64748B] dark:text-slate-400 tabular-nums">
-                <strong className="text-[#0F172A] dark:text-white">{filteredListings.length}</strong> {t.search.resultsSuffix}
+                <strong className="text-[#102A43] dark:text-white font-mono">{filteredListings.length}</strong> {t.search.resultsSuffix}
                 {maxCost && ` · ${language === "en" ? "max" : "tối đa"} ${formatVND(Number(maxCost), true, language)} (${costBasis === "total" ? (language === "en" ? "total" : "tổng phí") : (language === "en" ? "rent" : "giá thuê")})`}
               </p>
-              <Link to="/ban-do" className="text-xs font-semibold text-[#007F64] dark:text-emerald-400 hover:underline">
+              <Link to="/ban-do" className="text-xs font-semibold text-[#007F64] dark:text-[#00A982] hover:underline">
                 {t.search.openMap}
               </Link>
             </div>
 
             {filteredListings.length === 0 ? (
-              <div className="py-16 px-6 text-center rounded-2xl border border-dashed border-[#CBD5E1] dark:border-slate-700">
+              <div className="py-20 px-6 text-center rounded-3xl border border-dashed border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0F1B2A]/50">
                 <h2 className="text-lg font-semibold text-[#102A43] dark:text-white">
                   {t.search.emptyTitle}
                 </h2>
-                <p className="text-sm text-[#64748B] dark:text-slate-400 mt-2">
+                <p className="text-sm text-[#64748B] dark:text-slate-400 mt-2 max-w-md mx-auto">
                   {t.search.emptyDesc}
                 </p>
-                <div className="mt-5 flex justify-center gap-3">
+                <div className="mt-6 flex justify-center gap-3">
                   <button
+                    type="button"
                     onClick={clearAll}
-                    className="px-4 py-2 rounded-xl bg-[#102A43] text-white text-sm font-semibold"
+                    className="px-5 py-2.5 rounded-xl bg-[#102A43] dark:bg-[#00A982] text-white dark:text-[#0B1622] text-sm font-semibold"
                   >
                     {t.search.clearFilters}
                   </button>
                   <Link
                     to="/tim-bang-ai"
-                    className="px-4 py-2 rounded-xl border border-[#00A982] text-[#007F64] text-sm font-semibold"
+                    className="px-5 py-2.5 rounded-xl border border-[#00A982] text-[#007F64] dark:text-[#00A982] text-sm font-semibold"
                   >
                     NESTRA AI
                   </Link>
@@ -378,7 +385,7 @@ export function SearchPage() {
                 }
               >
                 {filteredListings.map((l) => (
-                  <ListingCard key={l.id} listing={l} />
+                  <ListingCard key={l.id} listing={l} variant={viewMode} />
                 ))}
               </div>
             )}
@@ -386,29 +393,46 @@ export function SearchPage() {
         </div>
       </div>
 
-      {/* Mobile Filter Drawer */}
+      {/* Mobile Bottom Sheet Filter Drawer */}
       {showFiltersMobile && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/40" onClick={() => setShowFiltersMobile(false)} />
-          <div className="relative ml-auto w-full max-w-xs bg-white dark:bg-[#0B1622] h-full overflow-y-auto p-5 shadow-xl">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E2E8F0] dark:border-slate-800">
-              <h2 className="font-semibold text-[#102A43] dark:text-white">
-                {language === "en" ? "Search filters" : "Bộ lọc tìm kiếm"}
-              </h2>
-              <button onClick={() => setShowFiltersMobile(false)} aria-label={t.common.close}>
-                <X className="w-5 h-5" />
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label={language === "en" ? "Search filters" : "Bộ lọc tìm kiếm"}
+        >
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-[2px] animate-fade-in" onClick={() => setShowFiltersMobile(false)} />
+          <div className="relative w-full max-h-[86dvh] rounded-t-3xl bg-white dark:bg-[#0F1B2A] border-t border-[#E2E8F0] dark:border-slate-800 flex flex-col overflow-hidden shadow-2xl animate-sheet-up">
+            <div className="shrink-0 pt-2.5 pb-3 px-5 border-b border-[#E2E8F0] dark:border-slate-800">
+              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-3" />
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-[#102A43] dark:text-white">
+                  {language === "en" ? "Search filters" : "Bộ lọc tìm kiếm"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowFiltersMobile(false)}
+                  aria-label={t.common.close}
+                  className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-full text-[#64748B] hover:bg-[#F5F7FA] dark:hover:bg-slate-800"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">{filterPanel}</div>
+            <div className="shrink-0 p-4 border-t border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#0F1B2A] pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <button
+                type="button"
+                onClick={() => setShowFiltersMobile(false)}
+                className="w-full min-h-[48px] rounded-xl bg-[#102A43] dark:bg-[#00A982] text-white dark:text-[#0B1622] text-sm font-semibold active:scale-[0.98] transition-transform"
+              >
+                {language === "en" ? `View ${filteredListings.length} results` : `Xem ${filteredListings.length} kết quả`}
               </button>
             </div>
-            {filterPanel}
-            <button
-              onClick={() => setShowFiltersMobile(false)}
-              className="mt-6 w-full py-3 rounded-xl bg-[#102A43] text-white text-sm font-semibold"
-            >
-              {language === "en" ? `View ${filteredListings.length} results` : `Xem ${filteredListings.length} kết quả`}
-            </button>
           </div>
         </div>
       )}
     </PublicLayout>
   );
 }
+
