@@ -40,6 +40,7 @@ import { OperationsService } from "@/src/services/OperationsService";
 import { QRService } from "@/src/services/QRService";
 import { CommissionCoordinator, buildCommissionRequestId } from "@/src/services/CommissionCoordinator";
 import { OwnerPayoutCoordinator, buildOwnerPayoutRequestId } from "@/src/services/OwnerPayoutCoordinator";
+import { TransactionCoordinator } from "@/src/services/TransactionCoordinator";
 import { buildMasterDemoV2State } from "@/src/data/seed/masterDemoV2";
 import { IndexedDBRepository } from "@/src/repositories/indexeddb/IndexedDBRepository";
 import { AuditService } from "@/src/services/AuditService";
@@ -2496,61 +2497,107 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const payCommissionEntitlementAsync: AppContextValue["payCommissionEntitlementAsync"] = async (entitlementId, amount, options) => {
     const reqId = options?.requestId || buildCommissionRequestId(entitlementId);
-    let wasDuplicate = false;
-    let finalStatus = "";
-    const commitRes = await commitStateAsync((latest) => {
-      const ent = (latest.commissionEntitlements || []).find((e) => e.id === entitlementId);
-      if (!ent) return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
-      const res = CommissionCoordinator.executeCommissionPayment({
-        entitlement: ent,
-        amount,
-        requestId: reqId,
-        method: options?.method,
-        note: options?.note,
-        actor: currentAccount.name,
-        existingPayments: latest.commissionPayments || [],
-        existingPostings: latest.financialPostings || [],
-        expectedRevision: latest.revision ?? revisionRef.current,
-        currentRevision: latest.revision ?? revisionRef.current,
-      });
-      if (!res.ok) return { ok: false, error: res.error || "Thanh toán hoa hồng thất bại." };
-      if (res.duplicate) {
-        wasDuplicate = true;
-        return { ok: true, nextState: latest };
-      }
-      finalStatus = res.updatedEntitlement?.status || "";
-      return {
-        ok: true,
-        nextState: {
-          ...latest,
-          commissionEntitlements: (latest.commissionEntitlements || []).map((e) =>
-            e.id === entitlementId ? res.updatedEntitlement! : e
-          ),
-          commissionPayments: res.paymentRecord
-            ? [res.paymentRecord, ...(latest.commissionPayments || [])]
-            : latest.commissionPayments,
-          financialPostings: res.posting
-            ? [res.posting, ...(latest.financialPostings || [])]
-            : latest.financialPostings,
-          commissionWorkflowEvents: res.workflowEvent
-            ? [res.workflowEvent, ...(latest.commissionWorkflowEvents || [])]
-            : latest.commissionWorkflowEvents,
-          auditLogs: res.auditLog ? [res.auditLog, ...latest.auditLogs] : latest.auditLogs,
-        },
-      };
-    });
-    if (!commitRes.ok) {
-      notify(commitRes.error || "Lưu giao dịch hoa hồng thất bại.", "error");
-      return { ok: false, error: commitRes.error };
+    const authoritative = (await IndexedDBRepository.loadState()) ?? state;
+    const entLookup = (authoritative.commissionEntitlements || []).find((e) => e.id === entitlementId);
+    if (!entLookup) {
+      notify("Không tìm thấy khoản hoa hồng.", "error");
+      return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
     }
-    if (wasDuplicate) {
+    let finalStatus = "";
+    const txRes = await TransactionCoordinator.run(
+      {
+        requestId: reqId,
+        domain: "BROKER_COMMISSION",
+        organizationId: activeOrganization?.id || entLookup.organizationId,
+        resourceOrganizationId: entLookup.organizationId,
+        actor: currentAccount.name,
+        actorId: currentAccount.id,
+        actorRole: currentAccount.role,
+        allowedRoles: ["landlord", "org_owner", "property_manager", "accountant", "admin", "super_admin"],
+        accountingPeriod: new Date().toISOString().slice(0, 7),
+        payload: { entitlementId, amount, method: options?.method, note: options?.note },
+        expectedRevision: authoritative.revision ?? revisionRef.current,
+        currentRevision: authoritative.revision ?? revisionRef.current,
+        state: authoritative,
+        monthEndClosings: authoritative.monthEndClosings,
+        idempotencyRegistry: authoritative.idempotencyRegistry,
+      },
+      {
+        validate: () => (amount > 0 ? { ok: true } : { ok: false, error: "Số tiền thanh toán hoa hồng phải lớn hơn 0." }),
+        execute: () => {
+          const ent = (authoritative.commissionEntitlements || []).find((e) => e.id === entitlementId);
+          if (!ent) return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
+          const res = CommissionCoordinator.executeCommissionPayment({
+            entitlement: ent,
+            amount,
+            requestId: reqId,
+            method: options?.method,
+            note: options?.note,
+            actor: currentAccount.name,
+            existingPayments: authoritative.commissionPayments || [],
+            existingPostings: authoritative.financialPostings || [],
+            expectedRevision: authoritative.revision ?? revisionRef.current,
+            currentRevision: authoritative.revision ?? revisionRef.current,
+          });
+          if (!res.ok) return { ok: false, error: res.error || "Thanh toán hoa hồng thất bại." };
+          finalStatus = res.updatedEntitlement?.status || "";
+          return {
+            ok: true,
+            resultRef: res.paymentRecord?.id || entitlementId,
+            summary: `Chi hoa hồng ${amount.toLocaleString("vi-VN")} đ (${finalStatus})`,
+            nextState: {
+              ...authoritative,
+              commissionEntitlements: (authoritative.commissionEntitlements || []).map((e) =>
+                e.id === entitlementId ? res.updatedEntitlement! : e
+              ),
+              commissionPayments: res.paymentRecord
+                ? [res.paymentRecord, ...(authoritative.commissionPayments || [])]
+                : authoritative.commissionPayments,
+              financialPostings: res.posting
+                ? [res.posting, ...(authoritative.financialPostings || [])]
+                : authoritative.financialPostings,
+              commissionWorkflowEvents: res.workflowEvent
+                ? [res.workflowEvent, ...(authoritative.commissionWorkflowEvents || [])]
+                : authoritative.commissionWorkflowEvents,
+              auditLogs: res.auditLog ? [res.auditLog, ...authoritative.auditLogs] : authoritative.auditLogs,
+            },
+          };
+        },
+        attachMetadata: (next, meta) => ({
+          ...next,
+          auditLogs: [meta.auditLog, ...next.auditLogs],
+          idempotencyRegistry: [meta.idempotencyRecord, ...(next.idempotencyRegistry || [])],
+        }),
+        persist: async (next, expectedRev) => {
+          const saveRes = await IndexedDBRepository.saveStateWithRevision(
+            { ...next, updatedAt: new Date().toISOString() },
+            expectedRev
+          );
+          if (!saveRes.ok) {
+            setStorageStatus((prev) => ({ ...prev, available: !saveRes.quotaExceeded, error: saveRes.error, revision: saveRes.revision }));
+          }
+          return saveRes;
+        },
+      }
+    );
+    if (!txRes.ok) {
+      notify(txRes.error || "Lưu giao dịch hoa hồng thất bại.", "error");
+      return { ok: false, error: txRes.error };
+    }
+    if (txRes.duplicate) {
       notify("Yêu cầu trùng requestId đã được xử lý trước đó — không ghi nhận trùng.", "info");
       return { ok: true, duplicate: true };
     }
+    if (txRes.nextState && txRes.committedRevision !== undefined) {
+      skipNextPersistRef.current = true;
+      revisionRef.current = txRes.committedRevision;
+      setState({ ...txRes.nextState, revision: txRes.committedRevision });
+      eventBus.emit("STATE_SYNCED", { organizationId: activeOrganization?.id });
+    }
     notify(
       finalStatus === "PAID"
-        ? "Đã thanh toán đủ hoa hồng & lưu bền vững vào IndexedDB."
-        : "Đã thanh toán từng phần hoa hồng & lưu bền vững vào IndexedDB.",
+        ? "Đã thanh toán đủ hoa hồng & lưu bền vững qua Transaction Engine V2."
+        : "Đã thanh toán từng phần hoa hồng & lưu bền vững qua Transaction Engine V2.",
       "success"
     );
     return { ok: true };
@@ -2558,62 +2605,113 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const executeOwnerPayoutAsync: AppContextValue["executeOwnerPayoutAsync"] = async (input) => {
     const reqId = input.requestId || buildOwnerPayoutRequestId(input.settlementId);
-    let wasDuplicate = false;
-    let remainingAfter = 0;
-    const commitRes = await commitStateAsync((latest) => {
-      const settlement = (latest.ownerSettlements || []).find((s) => s.id === input.settlementId);
-      if (!settlement) return { ok: false, error: "Không tìm thấy kỳ đối soát chủ nhà." };
-      const cashAccount = (latest.cashAccounts || []).find((a) => a.id === input.cashAccountId);
-      const res = OwnerPayoutCoordinator.executePayout({
-        settlement,
-        cashAccount,
-        amount: input.amount,
-        requestId: reqId,
-        method: input.method,
-        referenceCode: input.referenceCode,
-        adjustmentNote: input.adjustmentNote,
-        actor: currentAccount.name,
-        existingOwnerPayments: latest.ownerPayments || [],
-        existingCashTransactions: latest.cashTransactions || [],
-        existingPostings: latest.financialPostings || [],
-        depositsHeld: latest.deposits || [],
-      });
-      if (!res.ok) return { ok: false, error: res.error || "Chi trả chủ nhà thất bại." };
-      if (res.duplicate) {
-        wasDuplicate = true;
-        return { ok: true, nextState: latest };
-      }
-      remainingAfter = res.updatedSettlement?.remainingAmount ?? 0;
-      return {
-        ok: true,
-        nextState: {
-          ...latest,
-          ownerSettlements: (latest.ownerSettlements || []).map((s) =>
-            s.id === settlement.id ? res.updatedSettlement! : s
-          ),
-          ownerPayments: res.ownerPayment
-            ? [res.ownerPayment, ...(latest.ownerPayments || [])]
-            : latest.ownerPayments,
-          cashTransactions: res.cashTransaction
-            ? [res.cashTransaction, ...(latest.cashTransactions || [])]
-            : latest.cashTransactions,
-          financialPostings: res.posting
-            ? [res.posting, ...(latest.financialPostings || [])]
-            : latest.financialPostings,
-          auditLogs: res.auditLog ? [res.auditLog, ...latest.auditLogs] : latest.auditLogs,
-        },
-      };
-    });
-    if (!commitRes.ok) {
-      notify(commitRes.error || "Chi trả chủ nhà thất bại.", "error");
-      return { ok: false, error: commitRes.error };
+    const authoritative = (await IndexedDBRepository.loadState()) ?? state;
+    const settlementLookup = (authoritative.ownerSettlements || []).find((s) => s.id === input.settlementId);
+    if (!settlementLookup) {
+      notify("Không tìm thấy kỳ đối soát chủ nhà.", "error");
+      return { ok: false, error: "Không tìm thấy kỳ đối soát chủ nhà." };
     }
-    if (wasDuplicate) {
+    let remainingAfter = 0;
+    const txRes = await TransactionCoordinator.run(
+      {
+        requestId: reqId,
+        domain: "OWNER_PAYOUT",
+        organizationId: activeOrganization?.id || settlementLookup.organizationId,
+        resourceOrganizationId: settlementLookup.organizationId,
+        actor: currentAccount.name,
+        actorId: currentAccount.id,
+        actorRole: currentAccount.role,
+        allowedRoles: ["landlord", "org_owner", "property_manager", "accountant", "admin", "super_admin"],
+        accountingPeriod: settlementLookup.period || new Date().toISOString().slice(0, 7),
+        payload: {
+          settlementId: input.settlementId,
+          cashAccountId: input.cashAccountId,
+          amount: input.amount,
+          method: input.method,
+        },
+        expectedRevision: authoritative.revision ?? revisionRef.current,
+        currentRevision: authoritative.revision ?? revisionRef.current,
+        state: authoritative,
+        monthEndClosings: authoritative.monthEndClosings,
+        idempotencyRegistry: authoritative.idempotencyRegistry,
+      },
+      {
+        validate: () => (input.amount > 0 ? { ok: true } : { ok: false, error: "Số tiền chi trả chủ nhà phải lớn hơn 0." }),
+        execute: () => {
+          const settlement = (authoritative.ownerSettlements || []).find((s) => s.id === input.settlementId);
+          if (!settlement) return { ok: false, error: "Không tìm thấy kỳ đối soát chủ nhà." };
+          const cashAccount = (authoritative.cashAccounts || []).find((a) => a.id === input.cashAccountId);
+          const res = OwnerPayoutCoordinator.executePayout({
+            settlement,
+            cashAccount,
+            amount: input.amount,
+            requestId: reqId,
+            method: input.method,
+            referenceCode: input.referenceCode,
+            adjustmentNote: input.adjustmentNote,
+            actor: currentAccount.name,
+            existingOwnerPayments: authoritative.ownerPayments || [],
+            existingCashTransactions: authoritative.cashTransactions || [],
+            existingPostings: authoritative.financialPostings || [],
+            depositsHeld: authoritative.deposits || [],
+          });
+          if (!res.ok) return { ok: false, error: res.error || "Chi trả chủ nhà thất bại." };
+          remainingAfter = res.updatedSettlement?.remainingAmount ?? 0;
+          return {
+            ok: true,
+            resultRef: res.ownerPayment?.id || settlement.id,
+            summary: `Chi trả chủ nhà ${input.amount.toLocaleString("vi-VN")} đ (còn ${remainingAfter.toLocaleString("vi-VN")} đ)`,
+            nextState: {
+              ...authoritative,
+              ownerSettlements: (authoritative.ownerSettlements || []).map((s) =>
+                s.id === settlement.id ? res.updatedSettlement! : s
+              ),
+              ownerPayments: res.ownerPayment
+                ? [res.ownerPayment, ...(authoritative.ownerPayments || [])]
+                : authoritative.ownerPayments,
+              cashTransactions: res.cashTransaction
+                ? [res.cashTransaction, ...(authoritative.cashTransactions || [])]
+                : authoritative.cashTransactions,
+              financialPostings: res.posting
+                ? [res.posting, ...(authoritative.financialPostings || [])]
+                : authoritative.financialPostings,
+              auditLogs: res.auditLog ? [res.auditLog, ...authoritative.auditLogs] : authoritative.auditLogs,
+            },
+          };
+        },
+        attachMetadata: (next, meta) => ({
+          ...next,
+          auditLogs: [meta.auditLog, ...next.auditLogs],
+          idempotencyRegistry: [meta.idempotencyRecord, ...(next.idempotencyRegistry || [])],
+        }),
+        persist: async (next, expectedRev) => {
+          const saveRes = await IndexedDBRepository.saveStateWithRevision(
+            { ...next, updatedAt: new Date().toISOString() },
+            expectedRev
+          );
+          if (!saveRes.ok) {
+            setStorageStatus((prev) => ({ ...prev, available: !saveRes.quotaExceeded, error: saveRes.error, revision: saveRes.revision }));
+          }
+          return saveRes;
+        },
+      }
+    );
+    if (!txRes.ok) {
+      notify(txRes.error || "Chi trả chủ nhà thất bại.", "error");
+      return { ok: false, error: txRes.error };
+    }
+    if (txRes.duplicate) {
       notify("Yêu cầu trùng requestId đã được xử lý trước đó — không chi trùng.", "info");
       return { ok: true, duplicate: true };
     }
+    if (txRes.nextState && txRes.committedRevision !== undefined) {
+      skipNextPersistRef.current = true;
+      revisionRef.current = txRes.committedRevision;
+      setState({ ...txRes.nextState, revision: txRes.committedRevision });
+      eventBus.emit("STATE_SYNCED", { organizationId: activeOrganization?.id });
+    }
     notify(
-      `Đã chi trả chủ nhà & cập nhật sổ quỹ, bút toán, Owner Portal nguyên tử (còn lại: ${remainingAfter.toLocaleString("vi-VN")} đ).`,
+      `Đã chi trả chủ nhà & lưu bền vững qua Transaction Engine V2 (còn lại: ${remainingAfter.toLocaleString("vi-VN")} đ).`,
       "success"
     );
     return { ok: true };

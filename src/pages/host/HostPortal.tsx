@@ -97,6 +97,7 @@ const NestraConnectPage = lazy(() => import("@/src/features/host/NestraConnectPa
 const RevenueManagementPage = lazy(() => import("@/src/features/host/RevenueManagementPage").then((m) => ({ default: m.RevenueManagementPage })));
 const AutomationStudioPage = lazy(() => import("@/src/features/host/AutomationStudioPage").then((m) => ({ default: m.AutomationStudioPage })));
 const AIIntelligencePage = lazy(() => import("@/src/features/host/AIIntelligencePage").then((m) => ({ default: m.AIIntelligencePage })));
+const DataIntegrityCenterPage = lazy(() => import("@/src/features/host/DataIntegrityCenterPage").then((m) => ({ default: m.DataIntegrityCenterPage })));
 
 const HOST_NAV: PortalNavItem[] = [
   { group: "Tổng quan", to: "/host/dashboard", label: "Tổng quan", icon: LayoutDashboard },
@@ -127,6 +128,7 @@ const HOST_NAV: PortalNavItem[] = [
   { group: "Tài chính", to: "/host/cash-flow", label: "Dự báo dòng tiền", icon: Wallet },
   { group: "Tài chính", to: "/host/financial-calendar", label: "Lịch tài chính", icon: Calendar },
   { group: "Tài chính", to: "/host/reconciliation", label: "Đối soát 9 cặp", icon: ClipboardCheck },
+  { group: "Tài chính", to: "/host/data-integrity", label: "Toàn vẹn dữ liệu", icon: Shield },
   { group: "Thuê tổng & Chủ nhà", to: "/host/rental-business", label: "Thuê tổng & Chủ nhà", icon: Building2 },
   { group: "Thuê tổng & Chủ nhà", to: "/host/owner-settlements", label: "Đối soát chủ nhà", icon: FileSpreadsheet },
   { group: "Môi giới & Hoa hồng", to: "/host/brokers-commissions", label: "Môi giới & Hoa hồng", icon: Users },
@@ -1482,6 +1484,7 @@ export function HostPortal() {
         {cleanRoute === "brokers-commissions" && <BrokerCommissionHubPage />}
         {(cleanRoute === "accounts-payable" || cleanRoute === "cashflow") && <FinancialEngineHubPage />}
         {cleanRoute === "reconciliation" && <ReconciliationCenterPage />}
+        {cleanRoute === "data-integrity" && <DataIntegrityCenterPage />}
         {cleanRoute === "connect" && <NestraConnectPage />}
         {cleanRoute === "revenue" && <RevenueManagementPage />}
         {cleanRoute === "automation" && <AutomationStudioPage />}

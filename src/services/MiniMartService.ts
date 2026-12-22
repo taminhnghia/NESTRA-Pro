@@ -27,14 +27,15 @@ const ALLOWED_FULFILL_ROLES: ReadonlySet<string> = new Set<UserRole>([
   "super_admin",
 ]);
 
-function inferContainerType(product: Pick<StoreProductRecord, "containerType" | "name" | "category">): ReusableContainerType {
-  if (product.containerType) return product.containerType;
-  const text = `${product.name} ${product.category}`.toLowerCase();
-  if (text.includes("gas")) return "GAS_CYLINDER";
-  if (text.includes("20l")) return "WATER_20L";
-  if (text.includes("két") || text.includes("crate") || text.includes("thùng")) return "CRATE";
-  if (text.includes("tài sản") || text.includes("mượn") || text.includes("asset")) return "LOANED_ASSET";
-  return "WATER_19L";
+/**
+ * MEGA 04 Hardened: Never guesses containerType from product name or category.
+ * Returnable containers MUST carry an explicit containerType in Product Master.
+ */
+function resolveExplicitContainerType(
+  product: Pick<StoreProductRecord, "containerType" | "isReturnableContainer">
+): ReusableContainerType | undefined {
+  if (!product.isReturnableContainer) return undefined;
+  return product.containerType;
 }
 
 function isPeriodLockedLocal(
@@ -62,9 +63,9 @@ function containerLedgerMatches(
 
 export const MiniMartService = {
   /**
-   * Resolves containerType strictly from Product Master metadata (never hardcoded WATER_19L).
+   * Resolves containerType strictly from Product Master metadata (never guesses from name or defaults to WATER_19L).
    */
-  resolveContainerType: inferContainerType,
+  resolveContainerType: resolveExplicitContainerType,
 
   /**
    * Creates a RetailOrder (POS or Tenant Store) with:
@@ -152,7 +153,13 @@ export const MiniMartService = {
       const qty = line.quantity;
       const lineTotal = Math.round(line.product.salePrice * qty);
       const lineCost = Math.round(line.product.costPrice * qty);
-      const cType = line.product.isReturnableContainer ? inferContainerType(line.product) : undefined;
+      if (line.product.isReturnableContainer && !line.product.containerType) {
+        return {
+          ok: false,
+          error: `Sản phẩm có vỏ hoàn trả "${line.product.name}" thiếu containerType rõ ràng trong Product Master — từ chối tự suy đoán từ tên.`,
+        };
+      }
+      const cType = resolveExplicitContainerType(line.product);
       const depPerUnit = line.product.isReturnableContainer ? Math.max(0, Math.round(line.product.depositAmount || 0)) : 0;
       const containerDep = depPerUnit * qty;
 
@@ -187,18 +194,45 @@ export const MiniMartService = {
     const netRevenue = subtotalRevenue - discountAmount;
     const grossProfit = netRevenue - totalCostOfGoods;
 
-    // Enforce ROOM_DEBT guard
+    // Enforce strict ROOM_DEBT guard (MEGA 04: NO default credit limit, MUST have matching active contract)
     if (input.paymentMethod === "ROOM_DEBT") {
       if (!input.roomId) {
         return { ok: false, error: "Ghi nợ phòng bắt buộc phải chọn phòng cụ thể." };
       }
-      if (input.activeContract && input.activeContract.organizationId !== input.organizationId) {
+      if (!input.activeContract) {
+        return {
+          ok: false,
+          error: "Không có hợp đồng đang hiệu lực — từ chối ghi nợ phòng (ROOM_DEBT).",
+        };
+      }
+      if (input.activeContract.organizationId !== input.organizationId) {
         return { ok: false, error: "Hợp đồng không thuộc tổ chức hiện tại." };
       }
-      if (input.activeContract && input.activeContract.allowRetailCredit === false) {
+      if (input.activeContract.roomId !== input.roomId) {
+        return { ok: false, error: "Hợp đồng không khớp với phòng được chọn." };
+      }
+      if (input.tenantId && input.activeContract.tenantId !== input.tenantId) {
+        return { ok: false, error: "Hợp đồng không khớp với khách thuê hiện tại." };
+      }
+      if (
+        input.activeContract.status !== "ACTIVE" &&
+        input.activeContract.status !== "EXPIRING_SOON"
+      ) {
+        return {
+          ok: false,
+          error: `Hợp đồng ở trạng thái "${input.activeContract.status}" không được phép ghi nợ phòng.`,
+        };
+      }
+      if (input.activeContract.allowRetailCredit === false) {
         return { ok: false, error: "Hợp đồng của phòng này không cho phép ghi nợ cửa hàng nội khu." };
       }
-      const limit = input.activeContract?.debtLimitAmount ?? 2_000_000;
+      const limit = input.activeContract.debtLimitAmount;
+      if (limit === undefined || !Number.isFinite(limit) || limit <= 0) {
+        return {
+          ok: false,
+          error: "Hợp đồng chưa được cấp hạn mức ghi nợ Mini Mart (debtLimitAmount) — từ chối tự cấp hạn mức mặc định.",
+        };
+      }
       const projected = (input.existingRoomDebt || 0) + netRevenue + containerDepositTotal;
       if (projected > limit) {
         return {
@@ -374,7 +408,13 @@ export const MiniMartService = {
       });
 
       if (item.isReturnableContainer && order.roomId) {
-        const containerType = item.containerType || inferContainerType({ ...p, name: item.name, category: p.category });
+        const containerType = item.containerType || p.containerType;
+        if (!containerType) {
+          return {
+            ok: false,
+            error: `Sản phẩm có vỏ hoàn trả "${item.name}" thiếu containerType — không thể ghi sổ vỏ bình.`,
+          };
+        }
         const depUnit = item.containerDepositPerUnit ?? p.depositAmount ?? 0;
         const depAmt = Math.round(depUnit * item.quantity);
 
@@ -631,7 +671,8 @@ export const MiniMartService = {
         });
 
         if (item.isReturnableContainer && order.roomId && nextContainers.length > 0) {
-          const cType = item.containerType || inferContainerType({ name: item.name, category: p?.category || "" });
+          const cType = item.containerType || p?.containerType;
+          if (!cType) continue;
           const depAmt = Math.round((item.containerDepositPerUnit || 0) * qtyReturnedNow);
           const idx = nextContainers.findIndex((c) =>
             containerLedgerMatches(c, order.organizationId, order.roomId!, cType, order.tenantId)

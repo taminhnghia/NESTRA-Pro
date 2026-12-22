@@ -124,10 +124,31 @@ export const AutomationEngineService = {
         return { matchedCount: count, summary: `Tìm thấy ${count} hóa đơn quá hạn cần nhắc thanh toán.` };
       }
       case "ROOM_VACANT_LONG": {
-        const count = (state.rooms || []).filter(
-          (r) => r.organizationId === orgId && r.status === "AVAILABLE"
-        ).length;
-        return { matchedCount: count, summary: `Có ${count} phòng trống đủ điều kiện rà soát giá đề xuất.` };
+        const matchedRooms = (state.rooms || []).filter((r) => {
+          if (r.organizationId !== orgId || r.status !== "AVAILABLE") return false;
+          // Resolve vacant start timestamp strictly: vacantSince -> latest AVAILABLE history -> lastConfirmedAt
+          let vacantRef = r.vacantSince;
+          if (!vacantRef && r.statusHistory && r.statusHistory.length > 0) {
+            const availEvent = [...r.statusHistory]
+              .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+              .find((h) => h.newValue === "AVAILABLE" || h.newValue === "VACANT");
+            vacantRef = availEvent?.timestamp;
+          }
+          if (!vacantRef) vacantRef = r.lastConfirmedAt;
+          if (!vacantRef) return false;
+          const vacantMs = new Date(vacantRef).getTime();
+          if (!Number.isFinite(vacantMs)) return false;
+          const vacantDays = (today - vacantMs) / 86_400_000;
+          return vacantDays >= threshold;
+        });
+        const count = matchedRooms.length;
+        return {
+          matchedCount: count,
+          summary:
+            count > 0
+              ? `Có ${count} phòng trống ≥ ${threshold} ngày đủ điều kiện rà soát giá đề xuất.`
+              : `Không có phòng nào trống đủ ${threshold} ngày.`,
+        };
       }
       case "STOCK_LOW": {
         const count = (state.storeProducts || []).filter(
@@ -186,15 +207,50 @@ export const AutomationEngineService = {
   runWorkflow(
     state: AppStateData,
     workflow: AutomationWorkflowRecord,
-    mode: "DRY_RUN" | "LIVE_DEMO"
-  ): { ok: boolean; error?: string; log?: AutomationExecutionLog; updatedWorkflow?: AutomationWorkflowRecord } {
+    mode: "DRY_RUN" | "LIVE_DEMO",
+    options?: { targetEntityId?: string; nowIso?: string }
+  ): { ok: boolean; skippedCooldown?: boolean; error?: string; log?: AutomationExecutionLog; updatedWorkflow?: AutomationWorkflowRecord } {
     const safety = this.validateWorkflowSafety(workflow);
     if (!safety.ok) {
       return { ok: false, error: safety.error };
     }
 
+    const now = options?.nowIso || new Date().toISOString();
     const { matchedCount, summary } = this.evaluateMatches(state, workflow);
-    const now = new Date().toISOString();
+    const triggerFingerprint = `${workflow.organizationId}:${workflow.id}:${workflow.trigger}:${options?.targetEntityId || "ALL"}:${matchedCount}:${now.slice(0, 10)}`;
+
+    // Cooldown / duplicate suppression for LIVE_DEMO
+    if (mode === "LIVE_DEMO" && workflow.cooldownHours && workflow.cooldownHours > 0) {
+      const cutoffMs = new Date(now).getTime() - workflow.cooldownHours * 3_600_000;
+      const recentSame = (state.automationLogs || []).find(
+        (l) =>
+          l.workflowId === workflow.id &&
+          l.mode === "LIVE_DEMO" &&
+          l.triggerFingerprint === triggerFingerprint &&
+          new Date(l.executedAt).getTime() >= cutoffMs
+      );
+      if (recentSame) {
+        return {
+          ok: true,
+          skippedCooldown: true,
+          log: {
+            id: `alog-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            executionId: `exec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            workflowId: workflow.id,
+            organizationId: workflow.organizationId,
+            triggerFingerprint,
+            targetEntityId: options?.targetEntityId,
+            mode,
+            status: "SKIPPED",
+            summary: `[CHỐNG LẶP] Đã bỏ qua do đang trong thời gian chờ ${workflow.cooldownHours} giờ.`,
+            matchedCount,
+            retryCount: 0,
+            executedAt: now,
+          },
+          updatedWorkflow: workflow,
+        };
+      }
+    }
 
     const status: AutomationExecutionLog["status"] =
       matchedCount === 0
@@ -205,8 +261,11 @@ export const AutomationEngineService = {
 
     const log: AutomationExecutionLog = {
       id: `alog-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      executionId: `exec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       workflowId: workflow.id,
       organizationId: workflow.organizationId,
+      triggerFingerprint,
+      targetEntityId: options?.targetEntityId,
       mode,
       status,
       summary:
@@ -216,6 +275,7 @@ export const AutomationEngineService = {
             ? `[CHỜ DUYỆT] ${summary} Đã tạo đề xuất ${workflow.action}.`
             : `${summary}`,
       matchedCount,
+      retryCount: 0,
       executedAt: now,
     };
 

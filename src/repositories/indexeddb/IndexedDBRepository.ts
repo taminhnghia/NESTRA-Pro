@@ -413,6 +413,7 @@ export function migrateStateToV30(raw: AppStateData): { state: AppStateData; rep
     automationWorkflows: baseResult.state.automationWorkflows ?? [],
     automationLogs: baseResult.state.automationLogs ?? [],
     saasPackageConfigs: baseResult.state.saasPackageConfigs ?? [],
+    idempotencyRegistry: baseResult.state.idempotencyRegistry ?? [],
   };
 
   return {

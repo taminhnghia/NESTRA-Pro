@@ -21,6 +21,9 @@ export interface ConnectListingLink {
   amenities: string[];
   publicImages: string[];
   promotions: string[];
+  version?: number;
+  contentFingerprint?: string;
+  lastEventOccurredAt?: string;
   lastSyncedAt?: string;
   lastError?: string;
 }
@@ -131,6 +134,7 @@ export interface AutomationWorkflowRecord {
   thresholdValue?: number;
   action: AutomationActionType;
   requiresApproval: boolean;
+  cooldownHours?: number;
   enabled: boolean;
   lastRunAt?: string;
   runCount: number;
@@ -138,12 +142,16 @@ export interface AutomationWorkflowRecord {
 
 export interface AutomationExecutionLog {
   id: string;
+  executionId?: string;
   workflowId: string;
   organizationId: string;
+  triggerFingerprint?: string;
+  targetEntityId?: string;
   mode: "DRY_RUN" | "LIVE_DEMO";
   status: "SUCCESS" | "PENDING_APPROVAL" | "SKIPPED" | "FAILED";
   summary: string;
   matchedCount: number;
+  retryCount?: number;
   executedAt: string;
 }
 
@@ -162,6 +170,19 @@ export interface SaaSPackageConfig {
   enabledModules: string[];
 }
 
+// --- V4.0: Persisted Idempotency Registry (MEGA RELEASE 04) ---
+export interface IdempotencyRecord {
+  requestId: string;
+  organizationId: string;
+  actorId: string;
+  domain: string;
+  payloadFingerprint: string;
+  resultRef?: string;
+  commitRevision: number;
+  status: "COMMITTED" | "REJECTED";
+  createdAt: string;
+}
+
 export interface V35AppStateExtensions {
   connectListings?: ConnectListingLink[];
   connectQueue?: ConnectQueueItem[];
@@ -171,4 +192,5 @@ export interface V35AppStateExtensions {
   automationWorkflows?: AutomationWorkflowRecord[];
   automationLogs?: AutomationExecutionLog[];
   saasPackageConfigs?: SaaSPackageConfig[];
+  idempotencyRegistry?: IdempotencyRecord[];
 }

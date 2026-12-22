@@ -42,11 +42,39 @@ export function createLocalMockAdapter(): NestraConnectAdapter {
   };
 }
 
+function hashContentFingerprint(parts: {
+  publicTitle: string;
+  publicPrice: number;
+  publicImages: string[];
+  amenities: string[];
+  availabilityStatus: string;
+  promotions: string[];
+}): string {
+  const canonical = JSON.stringify({
+    availabilityStatus: parts.availabilityStatus,
+    amenities: [...parts.amenities].sort(),
+    promotions: [...parts.promotions].sort(),
+    publicImages: parts.publicImages,
+    publicPrice: parts.publicPrice,
+    publicTitle: parts.publicTitle,
+  });
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < canonical.length; i++) {
+    hash ^= canonical.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `cf-${canonical.length}-${(hash >>> 0).toString(16).padStart(8, "0")}`;
+}
+
 /**
  * Strips ALL private tenant data, internal contract terms, cost prices, deposits held, and owner financials
  * before creating a public ConnectListingLink DTO.
  */
-export function buildPublicListingDTO(room: Room, listing?: Listing): ConnectListingLink {
+export function buildPublicListingDTO(
+  room: Room,
+  listing?: Listing,
+  options?: { propertyId?: string; promotions?: string[] }
+): ConnectListingLink {
   const mappedAvailability: ConnectListingLink["availabilityStatus"] =
     room.status === "AVAILABLE" ||
     room.status === "AVAILABLE_SOON" ||
@@ -56,20 +84,36 @@ export function buildPublicListingDTO(room: Room, listing?: Listing): ConnectLis
       ? room.status
       : "OCCUPIED";
 
+  const publicTitle = listing?.title || `Phòng ${room.code} (${room.area}m²)`;
+  const publicPrice = listing?.baseRent ?? room.baseRent;
+  const amenities = listing?.amenities ? [...listing.amenities] : [];
+  const publicImages = listing?.images ? [...listing.images] : [];
+  const promotions = options?.promotions ? [...options.promotions] : [];
+  const contentFingerprint = hashContentFingerprint({
+    publicTitle,
+    publicPrice,
+    publicImages,
+    amenities,
+    availabilityStatus: mappedAvailability,
+    promotions,
+  });
+
   return {
     id: `clink-${room.id}`,
     organizationId: room.organizationId,
-    propertyId: room.buildingId,
+    propertyId: options?.propertyId || room.buildingId,
     buildingId: room.buildingId,
     roomId: room.id,
     externalListingId: `nestra-ext-${room.id}`,
-    publicTitle: listing?.title || `Phòng ${room.code} (${room.area}m²)`,
-    publicPrice: listing?.baseRent ?? room.baseRent,
+    publicTitle,
+    publicPrice,
     availabilityStatus: mappedAvailability,
     syncStatus: mappedAvailability === "OCCUPIED" ? "PAUSED" : "PUBLISHED",
-    amenities: listing?.amenities ? [...listing.amenities] : [],
-    publicImages: listing?.images ? [...listing.images] : [],
-    promotions: [],
+    amenities,
+    publicImages,
+    promotions,
+    version: 1,
+    contentFingerprint,
     lastSyncedAt: new Date().toISOString(),
   };
 }
@@ -85,34 +129,79 @@ export const NestraConnectService = {
   publishListing(input: {
     room: Room;
     listing?: Listing;
+    propertyId?: string;
+    promotions?: string[];
+    occurredAt?: string;
     existingLinks: ConnectListingLink[];
     existingQueue: ConnectQueueItem[];
     adapter?: NestraConnectAdapter;
   }): {
     ok: boolean;
     error?: string;
+    unchanged?: boolean;
+    staleIgnored?: boolean;
     updatedLinks?: ConnectListingLink[];
     updatedQueue?: ConnectQueueItem[];
   } {
     const adapter = input.adapter || createLocalMockAdapter();
-    const dto = buildPublicListingDTO(input.room, input.listing);
-    const pubRes = adapter.publishListing(dto);
-    const now = new Date().toISOString();
+    const dto = buildPublicListingDTO(input.room, input.listing, {
+      propertyId: input.propertyId,
+      promotions: input.promotions,
+    });
+    const prevLink = input.existingLinks.find((l) => l.roomId === input.room.id);
+    const now = input.occurredAt || new Date().toISOString();
 
+    // Guard out-of-order stale publish event
+    if (
+      prevLink?.lastEventOccurredAt &&
+      new Date(now).getTime() < new Date(prevLink.lastEventOccurredAt).getTime()
+    ) {
+      return {
+        ok: true,
+        staleIgnored: true,
+        updatedLinks: input.existingLinks,
+        updatedQueue: input.existingQueue,
+      };
+    }
+
+    // Content-fingerprint versioning (image/title/amenity change bumps version even when price is unchanged!)
+    const prevVersion = prevLink?.version ?? 0;
+    const isContentChanged = !prevLink || prevLink.contentFingerprint !== dto.contentFingerprint;
+    const nextVersion = isContentChanged ? prevVersion + 1 : Math.max(1, prevVersion);
+
+    if (prevLink && !isContentChanged) {
+      return {
+        ok: true,
+        unchanged: true,
+        updatedLinks: input.existingLinks,
+        updatedQueue: input.existingQueue,
+      };
+    }
+
+    const versionedDto: ConnectListingLink = {
+      ...dto,
+      version: nextVersion,
+      lastEventOccurredAt: now,
+    };
+
+    const pubRes = adapter.publishListing(versionedDto);
     const event: ConnectEventEnvelope = {
       eventId: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       version: NESTRA_CONNECT_API_VERSION,
-      type: input.existingLinks.some((l) => l.roomId === input.room.id) ? "ListingUpdated" : "ListingPublished",
+      type: prevLink ? "ListingUpdated" : "ListingPublished",
       source: "NESTRA_PRO",
       organizationId: input.room.organizationId,
       occurredAt: now,
-      idempotencyKey: `pub:${input.room.organizationId}:${input.room.id}:${dto.publicPrice}:${dto.availabilityStatus}`,
+      idempotencyKey: `pub:${input.room.organizationId}:${input.room.id}:v${nextVersion}:${dto.contentFingerprint}`,
       payload: {
-        externalListingId: dto.externalListingId,
-        roomId: dto.roomId,
-        publicTitle: dto.publicTitle,
-        publicPrice: dto.publicPrice,
-        availabilityStatus: dto.availabilityStatus,
+        externalListingId: versionedDto.externalListingId,
+        roomId: versionedDto.roomId,
+        listingVersion: nextVersion,
+        contentFingerprint: versionedDto.contentFingerprint,
+        publicTitle: versionedDto.publicTitle,
+        publicPrice: versionedDto.publicPrice,
+        publicImagesCount: versionedDto.publicImages.length,
+        availabilityStatus: versionedDto.availabilityStatus,
       },
     };
 
@@ -135,7 +224,7 @@ export const NestraConnectService = {
     }
 
     const updatedDto: ConnectListingLink = {
-      ...dto,
+      ...versionedDto,
       externalListingId: pubRes.externalListingId,
       lastSyncedAt: now,
     };
@@ -260,11 +349,14 @@ export const NestraConnectService = {
     type: Extract<ConnectEventType, "ContractActivated" | "RoomVacated" | "ReservationConfirmed">;
     organizationId: string;
     roomId: string;
+    occurredAt?: string;
+    eventVersion?: number;
     existingLinks: ConnectListingLink[];
     existingQueue: ConnectQueueItem[];
     adapter?: NestraConnectAdapter;
   }): {
     ok: boolean;
+    staleIgnored?: boolean;
     updatedLinks: ConnectListingLink[];
     updatedQueue: ConnectQueueItem[];
     error?: string;
@@ -276,13 +368,53 @@ export const NestraConnectService = {
         : input.type === "ReservationConfirmed"
           ? "RESERVED"
           : "AVAILABLE";
-    const now = new Date().toISOString();
+    const now = input.occurredAt || new Date().toISOString();
 
     const targetLink = input.existingLinks.find(
       (l) => l.organizationId === input.organizationId && l.roomId === input.roomId
     );
+
+    // Event ordering guard: older event or lower version MUST NOT overwrite a newer link state!
+    if (targetLink) {
+      const incomingTime = new Date(now).getTime();
+      const currentTime = targetLink.lastEventOccurredAt ? new Date(targetLink.lastEventOccurredAt).getTime() : -Infinity;
+      const isOlderTimestamp = Number.isFinite(incomingTime) && Number.isFinite(currentTime) && incomingTime < currentTime;
+      const isLowerVersion =
+        input.eventVersion !== undefined &&
+        targetLink.version !== undefined &&
+        input.eventVersion < targetLink.version;
+
+      if (isOlderTimestamp || isLowerVersion) {
+        const staleItem: ConnectQueueItem = {
+          id: `cq-stale-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          direction: "OUTBOX",
+          event: {
+            eventId: `evt-stale-${Date.now()}`,
+            version: NESTRA_CONNECT_API_VERSION,
+            type: input.type,
+            source: "NESTRA_PRO",
+            organizationId: input.organizationId,
+            occurredAt: now,
+            idempotencyKey: `stale:${input.type}:${input.organizationId}:${input.roomId}:${now}`,
+            payload: { roomId: input.roomId, availabilityStatus: targetAvailability, ignoredReason: "OUT_OF_ORDER_STALE" },
+          },
+          status: "PROCESSED",
+          attempts: 1,
+          lastError: "Ignored older/out-of-order event to protect newer listing version.",
+          updatedAt: new Date().toISOString(),
+        };
+        return {
+          ok: true,
+          staleIgnored: true,
+          updatedLinks: input.existingLinks,
+          updatedQueue: [staleItem, ...input.existingQueue],
+        };
+      }
+    }
+
     const extId = targetLink?.externalListingId || `nestra-ext-${input.roomId}`;
     const res = adapter.updateAvailability(extId, targetAvailability);
+    const nextVersion = Math.max(targetLink?.version ?? 0, input.eventVersion ?? 0) + 1;
 
     const event: ConnectEventEnvelope = {
       eventId: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -291,11 +423,12 @@ export const NestraConnectService = {
       source: "NESTRA_PRO",
       organizationId: input.organizationId,
       occurredAt: now,
-      idempotencyKey: `avail:${input.type}:${input.organizationId}:${input.roomId}:${now.slice(0, 10)}`,
+      idempotencyKey: `avail:${input.type}:${input.organizationId}:${input.roomId}:v${nextVersion}`,
       payload: {
         externalListingId: extId,
         roomId: input.roomId,
         availabilityStatus: targetAvailability,
+        listingVersion: nextVersion,
       },
     };
 
@@ -316,6 +449,8 @@ export const NestraConnectService = {
                 ...l,
                 availabilityStatus: targetAvailability,
                 syncStatus: targetAvailability === "OCCUPIED" ? ("PAUSED" as const) : ("PUBLISHED" as const),
+                version: nextVersion,
+                lastEventOccurredAt: now,
                 lastSyncedAt: now,
               }
             : l

@@ -390,6 +390,7 @@ export interface Room {
   occupancyState?: RoomOccupancyState;
   reservationStatus?: ReservationStatus;
   availableFrom: string;
+  vacantSince?: string;
   expectedMoveOutDate?: string;
   lastConfirmedAt: string;
   confirmationSource: "host_one_tap" | "inspection" | "system_demo";

@@ -156,6 +156,7 @@ export function MiniMartHubPage() {
       activeContract,
       existingRoomDebt,
       actor: currentAccount.name,
+      actorRole: currentAccount.role,
     });
 
     if (!createRes.ok || !createRes.order) {
@@ -172,7 +173,9 @@ export function MiniMartHubPage() {
       products: state.storeProducts || [],
       containerLedgers: state.containerLedgers || [],
       existingPostings: state.financialPostings || [],
+      monthEndClosings: state.monthEndClosings,
       actor: currentAccount.name,
+      actorRole: currentAccount.role,
     });
 
     if (!fulfillRes.ok || !fulfillRes.updatedOrder) {
@@ -206,7 +209,9 @@ export function MiniMartHubPage() {
       products: state.storeProducts || [],
       containerLedgers: state.containerLedgers || [],
       existingPostings: state.financialPostings || [],
+      monthEndClosings: state.monthEndClosings,
       actor: currentAccount.name,
+      actorRole: currentAccount.role,
     });
     if (!res.ok || !res.updatedOrder) {
       setFeedback({ type: "err", text: res.error || "Không giao được đơn hàng." });
@@ -230,9 +235,12 @@ export function MiniMartHubPage() {
     const res = MiniMartService.returnOrder({
       order,
       products: state.storeProducts || [],
+      containerLedgers: state.containerLedgers || [],
       existingPostings: state.financialPostings || [],
+      monthEndClosings: state.monthEndClosings,
       reason: "Khách đổi/trả hàng tại quầy",
       actor: currentAccount.name,
+      actorRole: currentAccount.role,
     });
     if (!res.ok || !res.updatedOrder) {
       setFeedback({ type: "err", text: res.error || "Không hoàn trả được đơn hàng." });
@@ -243,6 +251,8 @@ export function MiniMartHubPage() {
       retailOrders: (prev.retailOrders || []).map((o) => (o.id === orderId ? res.updatedOrder! : o)),
       storeProducts: res.updatedProducts || prev.storeProducts,
       inventoryMovements: [...(res.movements || []), ...(prev.inventoryMovements || [])],
+      containerLedgers: res.updatedContainers || prev.containerLedgers,
+      containerTransactions: [...(res.containerTransactions || []), ...(prev.containerTransactions || [])],
       financialPostings: res.reversalPosting ? [res.reversalPosting, ...(prev.financialPostings || [])] : prev.financialPostings,
     }));
     setFeedback({ type: "ok", text: `Đã hoàn kho & đảo bút toán doanh thu đơn ${order.orderCode}.` });
