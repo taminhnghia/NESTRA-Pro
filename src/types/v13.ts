@@ -870,6 +870,7 @@ export interface StoreProductRecord {
   imageUrl?: string;
   status?: "ACTIVE" | "INACTIVE";
   isReturnableContainer?: boolean;
+  containerType?: import("./v35").ReusableContainerType;
   depositAmount?: number;
 }
 
@@ -877,7 +878,8 @@ export interface ContainerLedgerRecord {
   id: string;
   organizationId: string;
   roomId: string;
-  containerType: "WATER_19L" | "WATER_20L";
+  tenantId?: string;
+  containerType: import("./v35").ReusableContainerType;
   deliveredCount: number;
   returnedCount: number;
   depositHeld: number;

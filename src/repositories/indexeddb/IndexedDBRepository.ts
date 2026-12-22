@@ -5,10 +5,10 @@ import { generateSeedV13 } from "@/src/data/seed/seedV13";
 import { generateDefaultV2Collections } from "@/src/data/seed/masterDemoV2";
 import { generateExtraAssetsV28, generateSeedV28 } from "@/src/data/seed/seedV28";
 
-export const SCHEMA_VERSION = "2.0.0";
+export const SCHEMA_VERSION = "3.0.0";
 export const SEED_VERSION = "2.0.0";
 export const DATA_VERSION = 4;
-export const MIGRATION_VERSION = "2.0.0";
+export const MIGRATION_VERSION = "3.0.0";
 
 const DB_NAME = "nestra_pro_db";
 const DB_VERSION = 4;
@@ -357,6 +357,74 @@ export function migrateStateToV20(raw: AppStateData): { state: AppStateData; rep
   return { state: upgraded, report };
 }
 
+/**
+ * Idempotent migration to V3.0.0 (MEGA RELEASE 03).
+ * - Physical IndexedDB DB_VERSION remains 4 (zero destructive schema wipe).
+ * - For states already at logical schemaVersion >= "2.0.0", missing V3.5 arrays are initialized to []
+ *   so deleted demo records are NEVER re-injected into user operational data.
+ * - Safe to run 3+ times in a row with identical counts and zero duplicates.
+ */
+export function migrateStateToV30(raw: AppStateData): { state: AppStateData; report: MigrationReport } {
+  const fromVersion = raw.schemaVersion || "1.0.0";
+  const alreadyV2OrHigher = fromVersion >= "2.0.0";
+  const nowISO = new Date().toISOString();
+
+  // For states already at >= 2.0.0, preserve existing collections directly without re-seeding
+  const baseResult = alreadyV2OrHigher
+    ? {
+        state: {
+          ...raw,
+          revision: typeof raw.revision === "number" && raw.revision > 0 ? raw.revision : 1,
+          updatedAt: raw.updatedAt || nowISO,
+        } as AppStateData,
+        report: {
+          fromVersion,
+          toVersion: SCHEMA_VERSION,
+          migratedAt: raw.migrationCompletedAt || nowISO,
+          recordCounts: {
+            organizations: (raw.organizations || []).length,
+            properties: (raw.properties || []).length,
+            buildings: (raw.buildings || []).length,
+            rooms: (raw.rooms || []).length,
+            tenants: (raw.tenants || []).length,
+            contracts: (raw.contracts || []).length,
+            invoices: (raw.invoices || []).length,
+            payments: (raw.payments || []).length,
+            deposits: (raw.deposits || []).length,
+          },
+          warnings: [] as string[],
+        },
+      }
+    : migrateStateToV20(raw);
+
+  const upgraded: AppStateData = {
+    ...baseResult.state,
+    schemaVersion: SCHEMA_VERSION,
+    dataVersion: DATA_VERSION,
+    migrationVersion: MIGRATION_VERSION,
+    migrationCompletedAt: fromVersion !== SCHEMA_VERSION ? nowISO : baseResult.state.migrationCompletedAt || nowISO,
+    lastMigratedAt: fromVersion !== SCHEMA_VERSION ? nowISO : baseResult.state.lastMigratedAt || nowISO,
+    // Strictly empty defaults — never inject fake operational data into user state on migration
+    connectListings: baseResult.state.connectListings ?? [],
+    connectQueue: baseResult.state.connectQueue ?? [],
+    connectLeads: baseResult.state.connectLeads ?? [],
+    loyaltyPoints: baseResult.state.loyaltyPoints ?? [],
+    residentVouchers: baseResult.state.residentVouchers ?? [],
+    automationWorkflows: baseResult.state.automationWorkflows ?? [],
+    automationLogs: baseResult.state.automationLogs ?? [],
+    saasPackageConfigs: baseResult.state.saasPackageConfigs ?? [],
+  };
+
+  return {
+    state: upgraded,
+    report: {
+      ...baseResult.report,
+      fromVersion,
+      toVersion: SCHEMA_VERSION,
+    },
+  };
+}
+
 function openDB(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
   return new Promise((resolve) => {
@@ -471,7 +539,7 @@ export const IndexedDBRepository = {
         req.onsuccess = () => {
           const raw = req.result as AppStateData | undefined;
           if (!raw) return resolve(null);
-          resolve(migrateStateToV20(raw).state);
+          resolve(migrateStateToV30(raw).state);
         };
         req.onerror = () => resolve(null);
       } catch {
@@ -517,7 +585,7 @@ export const IndexedDBRepository = {
         if (!parsed.schemaVersion || parsed.schemaVersion < SCHEMA_VERSION) {
           this.saveLocalBackup(raw);
         }
-        return migrateStateToV20(parsed).state;
+        return migrateStateToV30(parsed).state;
       }
     } catch {
       return null;
@@ -554,7 +622,7 @@ export const IndexedDBRepository = {
       if (!Array.isArray(parsed.organizations) || !Array.isArray(parsed.rooms) || !Array.isArray(parsed.listings)) {
         return { ok: false, error: "Thiếu dữ liệu bắt buộc (organizations, rooms, listings)." };
       }
-      return { ok: true, data: migrateStateToV20(parsed as AppStateData).state };
+      return { ok: true, data: migrateStateToV30(parsed as AppStateData).state };
     } catch {
       return { ok: false, error: "Không thể giải mã JSON — file backup bị lỗi." };
     }

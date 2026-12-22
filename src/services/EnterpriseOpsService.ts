@@ -3,18 +3,30 @@ import type {
   CashAccount,
   CashTransaction,
   CashTransferRecord,
+  DepositRecord,
   ExpenseRecord,
   FinancialPosting,
   MonthEndClosingRecord,
   PropertyInvestment,
+  UserRole,
 } from "@/src/types/domain";
 import { computeCashAccountBalance } from "./OwnerPayoutCoordinator";
 import { FinancialPostingService } from "./FinancialPostingService";
 
+const ALLOWED_TRANSFER_ROLES: ReadonlySet<string> = new Set<UserRole>([
+  "landlord",
+  "org_owner",
+  "property_manager",
+  "accountant",
+  "admin",
+  "super_admin",
+]);
+
 /**
- * V2.6 — Enterprise Operations Service.
+ * V2.6 → V2.7 Hardened Enterprise Operations Service.
  * Covers:
- *  - Internal multi-fund cash transfers (NEVER counted as revenue or expense!)
+ *  - Internal multi-fund cash transfers with org isolation, period lock, held-deposit protection,
+ *    actor permission check, and requestId payload guard (NEVER counted as revenue or expense!)
  *  - Month-End Closing lock & authorized reopen with audit trail
  *  - Budget vs Actual variance alerts
  *  - Owner Investment ROI / Payback / Max affordable master lease rent
@@ -28,6 +40,11 @@ export const EnterpriseOpsService = {
     amount: number;
     note: string;
     actor: string;
+    actorRole?: UserRole;
+    transactionDate?: string;
+    monthEndClosings?: MonthEndClosingRecord[];
+    deposits?: DepositRecord[];
+    restrictedAmount?: number;
     existingTransfers: CashTransferRecord[];
     existingCashTransactions: CashTransaction[];
     existingPostings: FinancialPosting[];
@@ -40,26 +57,102 @@ export const EnterpriseOpsService = {
     cashIn?: CashTransaction;
     posting?: FinancialPosting;
   } {
+    const amt = Math.round(input.amount);
+
+    // Guard requestId reuse (same payload = idempotent return; mismatched payload = reject!)
     const dup = input.existingTransfers.find((t) => t.requestId === input.requestId);
-    if (dup) return { ok: true, duplicate: true, transfer: dup };
+    if (dup) {
+      if (
+        dup.organizationId !== input.organizationId ||
+        dup.fromAccountId !== input.fromAccount.id ||
+        dup.toAccountId !== input.toAccount.id ||
+        dup.amount !== amt
+      ) {
+        return {
+          ok: false,
+          error: `requestId "${input.requestId}" đã được sử dụng cho một giao dịch chuyển quỹ khác — từ chối để tránh sai lệch.`,
+        };
+      }
+      return { ok: true, duplicate: true, transfer: dup };
+    }
+
+    // Strict organization isolation on BOTH source and target accounts
+    if (input.fromAccount.organizationId !== input.organizationId) {
+      return {
+        ok: false,
+        error: `Tài khoản nguồn "${input.fromAccount.name}" không thuộc tổ chức hiện tại (${input.organizationId}).`,
+      };
+    }
+    if (input.toAccount.organizationId !== input.organizationId) {
+      return {
+        ok: false,
+        error: `Tài khoản đích "${input.toAccount.name}" không thuộc tổ chức hiện tại (${input.organizationId}). Giao dịch liên công ty phải dùng InterCompanyTransaction.`,
+      };
+    }
+
+    // Role authorization check
+    if (input.actorRole && !ALLOWED_TRANSFER_ROLES.has(input.actorRole)) {
+      return {
+        ok: false,
+        error: `Vai trò "${input.actorRole}" không có quyền thực hiện chuyển quỹ nội bộ.`,
+      };
+    }
 
     if (input.fromAccount.id === input.toAccount.id) {
       return { ok: false, error: "Quỹ nguồn và quỹ đích không được trùng nhau." };
     }
-    const amt = Math.round(input.amount);
     if (!Number.isFinite(amt) || amt <= 0) {
       return { ok: false, error: "Số tiền chuyển quỹ phải lớn hơn 0." };
     }
+
+    const now = new Date().toISOString();
+    const txDate = input.transactionDate || now.slice(0, 10);
+    const txPeriod = txDate.slice(0, 7);
+
+    // Period lock guard
+    if (this.isPeriodLocked(input.monthEndClosings, input.organizationId, txPeriod)) {
+      return {
+        ok: false,
+        error: `Kỳ tài chính ${txPeriod} đã bị khóa sổ — không thể thực hiện chuyển quỹ.`,
+      };
+    }
+
+    // Deposit-protected & restricted-cash-aware free balance check
     const sourceBal = computeCashAccountBalance(input.fromAccount, input.existingCashTransactions);
+    const heldDeposits = (input.deposits || [])
+      .filter((d) => d.organizationId === input.organizationId)
+      .reduce((s, d) => {
+        const bal =
+          d.currentBalance !== undefined
+            ? d.currentBalance
+            : Math.max(0, (d.receivedAmount || 0) - (d.refundedAmount || 0) - (d.deductionAmount || 0));
+        return s + Math.max(0, bal);
+      }, 0);
+    const restricted = Math.max(0, input.restrictedAmount || 0);
+    const availableForTransfer = Math.max(0, sourceBal - restricted);
+
     if (amt > sourceBal) {
       return {
         ok: false,
         error: `Quỹ "${input.fromAccount.name}" chỉ còn ${sourceBal.toLocaleString("vi-VN")} đ, không đủ để chuyển ${amt.toLocaleString("vi-VN")} đ.`,
       };
     }
+    if (amt > availableForTransfer) {
+      return {
+        ok: false,
+        error: `Quỹ "${input.fromAccount.name}" có ${restricted.toLocaleString("vi-VN")} đ đang bị hạn chế sử dụng (tiền khả dụng: ${availableForTransfer.toLocaleString("vi-VN")} đ).`,
+      };
+    }
+    if (input.deposits && input.deposits.length > 0 && input.fromAccount.name.toLowerCase().includes("cọc")) {
+      const freeDepositReserve = Math.max(0, sourceBal - heldDeposits);
+      if (amt > freeDepositReserve) {
+        return {
+          ok: false,
+          error: `Không được chuyển lẹm vào tiền cọc đang giữ hộ của khách (${heldDeposits.toLocaleString("vi-VN")} đ).`,
+        };
+      }
+    }
 
-    const now = new Date().toISOString();
-    const txDate = now.slice(0, 10);
     const id = `ctr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
 
     const postingRes = FinancialPostingService.postTransaction(input.existingPostings, {

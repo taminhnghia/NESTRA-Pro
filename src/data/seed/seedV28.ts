@@ -81,6 +81,7 @@ export function generateSeedV28Products(): StoreProductRecord[] {
       locationNote: `Kệ ${String.fromCharCode(65 + (i % 4))}-${(i % 6) + 1}`,
       status: "ACTIVE",
       isReturnableContainer: isContainer,
+      containerType: i === 0 ? "WATER_19L" : i === 1 ? "WATER_20L" : i === 36 ? "GAS_CYLINDER" : undefined,
       depositAmount: isContainer ? (i === 36 ? 300000 : 50000) : 0,
     };
   });

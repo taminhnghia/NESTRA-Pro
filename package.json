@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run src/tests/unit",
-    "test:integration": "vitest run src/tests/integration"
+    "test:integration": "vitest run src/tests/integration",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

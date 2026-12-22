@@ -1,7 +1,9 @@
 import type { V2AppStateExtensions } from "./v2";
 import type { V28AppStateExtensions } from "./v28";
+import type { V35AppStateExtensions } from "./v35";
 export * from "./v2";
 export * from "./v28";
+export * from "./v35";
 
 export type Language = "vi" | "en";
 
@@ -1187,7 +1189,7 @@ export interface QRCodeRecord {
   createdAt: string;
 }
 
-export interface AppStateData extends V2AppStateExtensions, V28AppStateExtensions {
+export interface AppStateData extends V2AppStateExtensions, V28AppStateExtensions, V35AppStateExtensions {
   schemaVersion?: string;
   dataVersion?: number;
   revision?: number;

@@ -126,6 +126,7 @@ export type RetailOrderStatus =
   | "DELIVERED"
   | "COMPLETED"
   | "CANCELLED"
+  | "PARTIALLY_RETURNED"
   | "RETURNED";
 
 export type RetailPaymentMethod =
@@ -140,11 +141,13 @@ export interface RetailOrderItem {
   sku: string;
   name: string;
   quantity: number;
+  returnedQty?: number;
   unitCost: number;
   unitPrice: number;
   lineTotal: number;
   lineCost: number;
   isReturnableContainer?: boolean;
+  containerType?: import("./v35").ReusableContainerType;
   containerDepositPerUnit?: number;
 }
 
@@ -168,6 +171,9 @@ export interface RetailOrderRecord {
   totalCostOfGoods: number;
   grossProfit: number;
   containerDepositTotal: number; // Liability — NEVER counted as revenue!
+  returnedRevenue?: number;
+  returnedCostOfGoods?: number;
+  returnedContainerDeposit?: number;
   status: RetailOrderStatus;
   postedRevenue: boolean; // True once stock out + revenue posting executed on DELIVERED/COMPLETED
   billedOnInvoiceId?: string; // Reference only when ROOM_DEBT is attached to monthly invoice
@@ -182,8 +188,9 @@ export interface ContainerTransactionRecord {
   id: string;
   organizationId: string;
   roomId: string;
+  tenantId?: string;
   orderId?: string;
-  containerType: "WATER_19L" | "WATER_20L" | "GAS_CYLINDER" | "CRATE";
+  containerType: import("./v35").ReusableContainerType;
   action: "DELIVERED" | "RETURNED" | "DEPOSIT_COLLECTED" | "DEPOSIT_REFUNDED";
   quantity: number;
   depositAmount: number; // Informational liability — NEVER revenue

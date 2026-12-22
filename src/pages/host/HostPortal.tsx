@@ -92,6 +92,11 @@ const BackupAndMasterDemoPage = lazy(() => import("@/src/features/host/V2Platfor
 const MiniMartHubPage = lazy(() => import("@/src/features/host/MiniMartPages").then((m) => ({ default: m.MiniMartHubPage })));
 const SmartAccessHubPage = lazy(() => import("@/src/features/host/SmartAccessPages").then((m) => ({ default: m.SmartAccessHubPage })));
 const EnterpriseOpsHubPage = lazy(() => import("@/src/features/host/EnterpriseOpsPages").then((m) => ({ default: m.EnterpriseOpsHubPage })));
+const ReconciliationCenterPage = lazy(() => import("@/src/features/host/ReconciliationCenterPage").then((m) => ({ default: m.ReconciliationCenterPage })));
+const NestraConnectPage = lazy(() => import("@/src/features/host/NestraConnectPage").then((m) => ({ default: m.NestraConnectPage })));
+const RevenueManagementPage = lazy(() => import("@/src/features/host/RevenueManagementPage").then((m) => ({ default: m.RevenueManagementPage })));
+const AutomationStudioPage = lazy(() => import("@/src/features/host/AutomationStudioPage").then((m) => ({ default: m.AutomationStudioPage })));
+const AIIntelligencePage = lazy(() => import("@/src/features/host/AIIntelligencePage").then((m) => ({ default: m.AIIntelligencePage })));
 
 const HOST_NAV: PortalNavItem[] = [
   { group: "Tổng quan", to: "/host/dashboard", label: "Tổng quan", icon: LayoutDashboard },
@@ -121,6 +126,7 @@ const HOST_NAV: PortalNavItem[] = [
   { group: "Tài chính", to: "/host/profitability", label: "Lợi nhuận BĐS (P&L)", icon: TrendingUp },
   { group: "Tài chính", to: "/host/cash-flow", label: "Dự báo dòng tiền", icon: Wallet },
   { group: "Tài chính", to: "/host/financial-calendar", label: "Lịch tài chính", icon: Calendar },
+  { group: "Tài chính", to: "/host/reconciliation", label: "Đối soát 9 cặp", icon: ClipboardCheck },
   { group: "Thuê tổng & Chủ nhà", to: "/host/rental-business", label: "Thuê tổng & Chủ nhà", icon: Building2 },
   { group: "Thuê tổng & Chủ nhà", to: "/host/owner-settlements", label: "Đối soát chủ nhà", icon: FileSpreadsheet },
   { group: "Môi giới & Hoa hồng", to: "/host/brokers-commissions", label: "Môi giới & Hoa hồng", icon: Users },
@@ -128,8 +134,12 @@ const HOST_NAV: PortalNavItem[] = [
   { group: "Bảo trì & Tài sản", to: "/host/maintenance/calendar", label: "Lịch bảo trì", icon: Calendar },
   { group: "Bảo trì & Tài sản", to: "/host/assets", label: "Tài sản & Nội thất", icon: Package },
   { group: "Dịch vụ & Hệ sinh thái", to: "/host/mini-mart", label: "NESTRA Mini Mart & Kho", icon: Package },
+  { group: "Dịch vụ & Hệ sinh thái", to: "/host/connect", label: "NESTRA Connect", icon: ArrowRightLeft },
   { group: "Dịch vụ & Hệ sinh thái", to: "/host/smart-access", label: "Khóa thông minh & Bãi xe", icon: Shield },
   { group: "Dịch vụ & Hệ sinh thái", to: "/provider/dashboard", label: "Cổng NCC dịch vụ", icon: Wrench },
+  { group: "Báo cáo & AI", to: "/host/revenue", label: "Revenue Management", icon: TrendingUp },
+  { group: "Báo cáo & AI", to: "/host/automation", label: "Automation Studio", icon: Zap },
+  { group: "Báo cáo & AI", to: "/host/ai-intelligence", label: "AI Intelligence", icon: Sparkles },
   { group: "Báo cáo & AI", to: "/host/copilot", label: "Business Copilot", icon: Sparkles },
   { group: "Báo cáo & AI", to: "/host/ai", label: "Trợ lý Host AI", icon: Sparkles },
   { group: "Báo cáo & AI", to: "/host/reports", label: "Trung tâm báo cáo", icon: FileSpreadsheet },
@@ -1470,7 +1480,12 @@ export function HostPortal() {
         {cleanRoute === "documents" && <DocumentsCenterPage />}
         {cleanRoute === "rental-business" && <RentalBusinessHubPage />}
         {cleanRoute === "brokers-commissions" && <BrokerCommissionHubPage />}
-        {(cleanRoute === "accounts-payable" || cleanRoute === "reconciliation" || cleanRoute === "cashflow") && <FinancialEngineHubPage />}
+        {(cleanRoute === "accounts-payable" || cleanRoute === "cashflow") && <FinancialEngineHubPage />}
+        {cleanRoute === "reconciliation" && <ReconciliationCenterPage />}
+        {cleanRoute === "connect" && <NestraConnectPage />}
+        {cleanRoute === "revenue" && <RevenueManagementPage />}
+        {cleanRoute === "automation" && <AutomationStudioPage />}
+        {cleanRoute === "ai-intelligence" && <AIIntelligencePage />}
         {cleanRoute === "foundation" && <FutureFoundationHubPage />}
         {/* V2.0 Mega Release Modular Features */}
         {cleanRoute === "owner-settlements" && <OwnerSettlementsPage />}

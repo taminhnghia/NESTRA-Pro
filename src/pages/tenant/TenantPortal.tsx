@@ -37,6 +37,7 @@ const TENANT_NAV: PortalNavItem[] = [
   { to: "/tenant/maintenance", label: "Báo sự cố", icon: Wrench },
   { to: "/tenant/expenses", label: "Chi phí chung", icon: Users },
   { to: "/tenant/community", label: "Cộng đồng & Khách", icon: Users },
+  { to: "/tenant/loyalty", label: "Điểm cư dân (Demo)", icon: Shield },
   { to: "/tenant/notifications", label: "Thông báo", icon: Bell },
 ];
 
@@ -763,6 +764,48 @@ export function TenantPortal() {
           tenantId={tenantProfile?.id || currentAccount.id}
         />
       )}
+
+      {section === "loyalty" && (() => {
+        const myPoints = (state.loyaltyPoints || [])
+          .filter((lp) => lp.tenantId === (tenantProfile?.id || currentAccount.id))
+          .reduce((s, lp) => s + lp.pointsDelta, 0);
+        const vouchers = state.residentVouchers || [];
+        return (
+          <div className="space-y-4">
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-2">
+              <p className="text-xs font-semibold text-[#007F64]">V3.2 Resident Super App (DEMO)</p>
+              <h2 className="text-xl font-bold text-[#102A43] dark:text-white">
+                {isEn ? "Resident Loyalty Points" : "Điểm thưởng cư dân"}
+              </h2>
+              <p className="font-mono text-3xl font-bold text-[#00A982]">{myPoints} {isEn ? "pts" : "điểm"}</p>
+              <p className="text-xs text-[#64748B]">
+                {isEn
+                  ? "Demo points earned from on-time rent, Mini Mart, and services. No real cash redemption or financial liability."
+                  : "Điểm thưởng minh họa từ thanh toán đúng hạn, Mini Mart và dịch vụ nội khu. Không quy đổi tiền mặt thật."}
+              </p>
+            </div>
+            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-2">
+              <h3 className="text-sm font-bold text-[#102A43] dark:text-white">
+                {isEn ? "Available demo vouchers" : "Ưu đãi voucher nội khu (Demo)"}
+              </h3>
+              {vouchers.length === 0 ? (
+                <p className="text-xs text-[#64748B]">
+                  {isEn ? "No demo vouchers issued yet." : "Chưa có voucher ưu đãi demo nào được phát hành."}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {vouchers.map((v) => (
+                    <div key={v.id} className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700">
+                      <p className="font-bold">{v.title}</p>
+                      <p className="font-mono text-[#007F64] mt-1">-{formatVND(v.discountAmount, false, language)} · {v.pointsCost} pts</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {section === "notifications" && (
         <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
