@@ -253,14 +253,17 @@ describe("MEGA RELEASE 04 — Critical Acceptance Suite (TEST 01–20)", () => {
         domain: "EXPENSE_PAYMENT",
         organizationId: "org-1",
         actor: "Host",
+        actorId: "acc-host",
         actorRole: "landlord",
         allowedRoles: ["landlord"],
+        accountingPeriod: PERIOD,
         payload: { amount: 100_000 },
         state: { value: 1 },
       },
       {
         validate: () => ({ ok: true }),
         execute: () => ({ ok: true, nextState: { value: 2 }, resultRef: "exp-1" }),
+        attachMetadata: (next) => next,
         persist: async () => ({ ok: false, error: "QuotaExceededError (simulated)" }),
       }
     );
@@ -279,8 +282,10 @@ describe("MEGA RELEASE 04 — Critical Acceptance Suite (TEST 01–20)", () => {
           domain: "RETAIL_SALE",
           organizationId: "org-1",
           actor: "Cashier",
+          actorId: "acc-cashier",
           actorRole: "sales_staff",
           allowedRoles: ["sales_staff", "landlord"],
+          accountingPeriod: PERIOD,
           expectedRevision: 10,
           currentRevision: dbRevision,
           payload: { sku: "LAST-1", qty: 1 },
@@ -289,6 +294,7 @@ describe("MEGA RELEASE 04 — Critical Acceptance Suite (TEST 01–20)", () => {
         {
           validate: () => (dbStock >= 1 ? { ok: true } : { ok: false, error: "Hết hàng" }),
           execute: () => ({ ok: true, nextState: { stock: 0 }, resultRef: requestId }),
+          attachMetadata: (next) => next,
           persist: async (next, expectedRev) => {
             if (expectedRev !== dbRevision) {
               return { ok: false, conflict: true, error: "Revision conflict — tab khác đã mua trước." };
@@ -315,8 +321,10 @@ describe("MEGA RELEASE 04 — Critical Acceptance Suite (TEST 01–20)", () => {
         domain: "OWNER_PAYOUT",
         organizationId: "org-1",
         actor: "Host",
+        actorId: "acc-host",
         actorRole: "landlord",
         allowedRoles: ["landlord"],
+        accountingPeriod: PERIOD,
         payload: { amount: 20_000_000, settlementId: "os-1" },
         state: { ok: true },
         allowInMemoryForTest: true,
@@ -336,8 +344,10 @@ describe("MEGA RELEASE 04 — Critical Acceptance Suite (TEST 01–20)", () => {
         domain: "OWNER_PAYOUT",
         organizationId: "org-1",
         actor: "Host",
+        actorId: "acc-host",
         actorRole: "landlord",
         allowedRoles: ["landlord"],
+        accountingPeriod: PERIOD,
         payload: { amount: 35_000_000, settlementId: "os-1" },
         state: { ok: true },
         idempotencyRegistry: [first.idempotencyRecord!],
@@ -358,8 +368,10 @@ describe("MEGA RELEASE 04 — Critical Acceptance Suite (TEST 01–20)", () => {
         domain: "OWNER_PAYOUT",
         organizationId: "org-1",
         actor: "Host",
+        actorId: "acc-host",
         actorRole: "landlord",
         allowedRoles: ["landlord"],
+        accountingPeriod: PERIOD,
         payload: { settlementId: "os-1", amount: 20_000_000 }, // key order changed intentionally
         state: { ok: true },
         idempotencyRegistry: [first.idempotencyRecord!],
@@ -412,6 +424,7 @@ describe("MEGA RELEASE 04 — Critical Acceptance Suite (TEST 01–20)", () => {
         domain: "EXPENSE_PAYMENT",
         organizationId: "org-1",
         actor: "Host",
+        actorId: "acc-acc",
         actorRole: "accountant",
         allowedRoles: ["accountant", "landlord"],
         accountingPeriod: "2026-01",

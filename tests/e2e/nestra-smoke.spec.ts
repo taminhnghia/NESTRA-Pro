@@ -72,4 +72,18 @@ test.describe("NESTRA Pro E2E — Critical Business Flows", () => {
     await expect(page.locator("body")).toBeVisible();
     await expect(page.locator("body")).toContainText(/Toàn vẹn/i);
   });
+
+  test("E36–E40: MEGA 05 consolidated views (Room 360, Executive Command, Ecosystem Hub) render without NaN", async ({ page }) => {
+    const routes: Array<{ path: string; expected: RegExp }> = [
+      { path: "/host/room-360", expected: /Room 360|Hồ sơ vận hành hợp nhất/i },
+      { path: "/host/executive", expected: /Executive Command Center|Tỷ lệ lấp đầy/i },
+      { path: "/host/integrations", expected: /Ecosystem Integration Hub|Adapter Registry/i },
+    ];
+    for (const r of routes) {
+      await page.goto(r.path);
+      await expect(page.locator("body")).toContainText(r.expected);
+      await expect(page.locator("body")).not.toContainText("NaN");
+      await expect(page.locator("body")).not.toContainText("Infinity");
+    }
+  });
 });

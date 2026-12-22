@@ -98,13 +98,18 @@ const RevenueManagementPage = lazy(() => import("@/src/features/host/RevenueMana
 const AutomationStudioPage = lazy(() => import("@/src/features/host/AutomationStudioPage").then((m) => ({ default: m.AutomationStudioPage })));
 const AIIntelligencePage = lazy(() => import("@/src/features/host/AIIntelligencePage").then((m) => ({ default: m.AIIntelligencePage })));
 const DataIntegrityCenterPage = lazy(() => import("@/src/features/host/DataIntegrityCenterPage").then((m) => ({ default: m.DataIntegrityCenterPage })));
+const Room360WorkspacePage = lazy(() => import("@/src/features/host/Room360WorkspacePage").then((m) => ({ default: m.Room360WorkspacePage })));
+const ExecutiveCommandCenterPage = lazy(() => import("@/src/features/host/ExecutiveCommandCenterPage").then((m) => ({ default: m.ExecutiveCommandCenterPage })));
+const EcosystemIntegrationHubPage = lazy(() => import("@/src/features/host/EcosystemIntegrationHubPage").then((m) => ({ default: m.EcosystemIntegrationHubPage })));
 
 const HOST_NAV: PortalNavItem[] = [
   { group: "Tổng quan", to: "/host/dashboard", label: "Tổng quan", icon: LayoutDashboard },
+  { group: "Tổng quan", to: "/host/executive", label: "Executive Command", icon: TrendingUp },
   { group: "Bất động sản", to: "/host/smart-building", label: "Smart Building", icon: Building2 },
   { group: "Bất động sản", to: "/host/properties", label: "Bất động sản", icon: Building2 },
   { group: "Bất động sản", to: "/host/floors", label: "Tầng & Nhân bản", icon: Layers },
   { group: "Phòng & Giường", to: "/host/rooms", label: "Tòa nhà & Phòng", icon: BedDouble },
+  { group: "Phòng & Giường", to: "/host/room-360", label: "Room 360 Workspace", icon: Layers },
   { group: "Phòng & Giường", to: "/host/beds", label: "Giường / KTX", icon: BedDouble },
   { group: "Phòng & Giường", to: "/host/room-types", label: "Loại phòng mẫu", icon: LayoutGrid },
   { group: "Phòng & Giường", to: "/host/bulk", label: "Tạo phòng hàng loạt", icon: Boxes },
@@ -137,6 +142,7 @@ const HOST_NAV: PortalNavItem[] = [
   { group: "Bảo trì & Tài sản", to: "/host/assets", label: "Tài sản & Nội thất", icon: Package },
   { group: "Dịch vụ & Hệ sinh thái", to: "/host/mini-mart", label: "NESTRA Mini Mart & Kho", icon: Package },
   { group: "Dịch vụ & Hệ sinh thái", to: "/host/connect", label: "NESTRA Connect", icon: ArrowRightLeft },
+  { group: "Dịch vụ & Hệ sinh thái", to: "/host/integrations", label: "Ecosystem Hub", icon: Boxes },
   { group: "Dịch vụ & Hệ sinh thái", to: "/host/smart-access", label: "Khóa thông minh & Bãi xe", icon: Shield },
   { group: "Dịch vụ & Hệ sinh thái", to: "/provider/dashboard", label: "Cổng NCC dịch vụ", icon: Wrench },
   { group: "Báo cáo & AI", to: "/host/revenue", label: "Revenue Management", icon: TrendingUp },
@@ -1485,6 +1491,9 @@ export function HostPortal() {
         {(cleanRoute === "accounts-payable" || cleanRoute === "cashflow") && <FinancialEngineHubPage />}
         {cleanRoute === "reconciliation" && <ReconciliationCenterPage />}
         {cleanRoute === "data-integrity" && <DataIntegrityCenterPage />}
+        {cleanRoute === "room-360" && <Room360WorkspacePage />}
+        {cleanRoute === "executive" && <ExecutiveCommandCenterPage />}
+        {cleanRoute === "integrations" && <EcosystemIntegrationHubPage />}
         {cleanRoute === "connect" && <NestraConnectPage />}
         {cleanRoute === "revenue" && <RevenueManagementPage />}
         {cleanRoute === "automation" && <AutomationStudioPage />}

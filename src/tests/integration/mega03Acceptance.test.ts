@@ -357,11 +357,16 @@ describe("MEGA RELEASE 03 — Acceptance Tests (TEST 01 – TEST 14)", () => {
         domain: "PAYMENT_RECEIPT",
         organizationId: "org-1",
         actor: "host",
+        actorId: "acc-host",
+        actorRole: "landlord",
+        allowedRoles: ["landlord", "accountant"],
+        accountingPeriod: "2026-12",
         state: { count: 0 },
       },
       {
         validate: () => ({ ok: true }),
         execute: () => ({ ok: true, nextState: { count: 1 } }),
+        attachMetadata: (s) => ({ ...s }),
         persist: async () => ({ ok: false, error: "IndexedDB quota exceeded" }),
       }
     );
@@ -377,6 +382,10 @@ describe("MEGA RELEASE 03 — Acceptance Tests (TEST 01 – TEST 14)", () => {
         domain: "INVOICE_ADJUSTMENT",
         organizationId: "org-1",
         actor: "host",
+        actorId: "acc-host",
+        actorRole: "landlord",
+        allowedRoles: ["landlord", "accountant"],
+        accountingPeriod: "2026-12",
         expectedRevision: 5,
         currentRevision: 7,
         state: { value: 1 },
@@ -384,6 +393,8 @@ describe("MEGA RELEASE 03 — Acceptance Tests (TEST 01 – TEST 14)", () => {
       {
         validate: () => ({ ok: true }),
         execute: () => ({ ok: true, nextState: { value: 2 } }),
+        attachMetadata: (s) => ({ ...s }),
+        persist: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
       }
     );
 

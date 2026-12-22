@@ -12,11 +12,12 @@ import {
 } from "lucide-react";
 import { useApp } from "@/src/contexts/AppContext";
 import { MiniMartService } from "@/src/services/MiniMartService";
+import { runAppTransaction } from "@/src/services/TransactionRunner";
 import type { RetailPaymentMethod, StoreProductRecord } from "@/src/types/domain";
 import { formatDateVN, formatVND } from "@/src/utils/format";
 
 export function MiniMartHubPage() {
-  const { state, activeOrganization, currentAccount, mutateState, language, notify } = useApp();
+  const { state, activeOrganization, currentAccount, mutateState, applyCommittedTransactionState, language, notify } = useApp();
   const orgId = activeOrganization?.id || "";
 
   const [tab, setTab] = useState<"dashboard" | "products" | "pos" | "orders" | "inventory" | "containers">("dashboard");
@@ -122,175 +123,312 @@ export function MiniMartHubPage() {
     return { rev, cogs, gp: rev - cogs, deposit };
   }, [posCart, products]);
 
-  const handleCreatePosOrder = () => {
+  const handleCreatePosOrder = async () => {
     if (!orgId) return;
-    const lines = posCart
-      .map((line) => ({
-        product: products.find((p) => p.id === line.productId)!,
-        quantity: line.quantity,
-      }))
-      .filter((l) => Boolean(l.product));
+    const currentPeriod = new Date().toISOString().slice(0, 7);
+    const cartSnapshot = posCart.map((l) => ({ ...l }));
+    const customerInput = posCustomer.trim();
+    let orderSummaryMsg = "";
 
-    const selectedRoom = rooms.find((r) => r.id === posRoomId);
-    const activeContract = selectedRoom
-      ? contracts.find((c) => c.roomId === selectedRoom.id && ["ACTIVE", "CHECKED_IN"].includes(c.status))
-      : null;
-    const existingRoomDebt = selectedRoom
-      ? orders
-          .filter((o) => o.roomId === selectedRoom.id && o.paymentMethod === "ROOM_DEBT" && !o.billedOnInvoiceId && o.status !== "CANCELLED" && o.status !== "RETURNED")
-          .reduce((s, o) => s + o.netRevenue + o.containerDepositTotal, 0)
-      : 0;
-
-    const createRes = MiniMartService.createOrder({
+    const txRes = await runAppTransaction({
       requestId: posRequestId,
+      domain: "RETAIL_SALE",
+      account: currentAccount,
       organizationId: orgId,
-      warehouseId: warehouses[0]?.id || "wh-default",
-      buildingId: selectedRoom?.buildingId,
-      roomId: selectedRoom?.id,
-      tenantId: activeContract?.tenantId,
-      customerName: posCustomer.trim() || (selectedRoom ? `Phòng ${selectedRoom.code}` : "Khách lẻ tại quầy"),
-      channel: "POS",
-      paymentMethod: posMethod,
-      lines,
-      existingOrders: state.retailOrders || [],
-      activeContract,
-      existingRoomDebt,
-      actor: currentAccount.name,
-      actorRole: currentAccount.role,
+      allowedRoles: ["landlord", "org_owner", "property_manager", "building_manager", "receptionist", "sales_staff", "accountant", "admin", "super_admin"],
+      accountingPeriod: currentPeriod,
+      requireResourceOwnership: Boolean(posRoomId),
+      resolveResourceOrgId: (auth) =>
+        posRoomId ? auth.rooms.find((r) => r.id === posRoomId)?.organizationId : orgId,
+      payload: { cart: cartSnapshot, roomId: posRoomId, paymentMethod: posMethod, customerName: customerInput },
+      fallbackState: state,
+      execute: (auth) => {
+        const authProducts = (auth.storeProducts || []).filter((p) => p.organizationId === orgId);
+        const authRooms = auth.rooms.filter((r) => r.organizationId === orgId);
+        const authContracts = auth.contracts.filter((c) => c.organizationId === orgId);
+        const authOrders = (auth.retailOrders || []).filter((o) => o.organizationId === orgId);
+        const authWarehouses = (auth.warehouses || []).filter((w) => w.organizationId === orgId);
+
+        const lines = cartSnapshot
+          .map((line) => ({
+            product: authProducts.find((p) => p.id === line.productId)!,
+            quantity: line.quantity,
+          }))
+          .filter((l) => Boolean(l.product));
+
+        const selectedRoom = authRooms.find((r) => r.id === posRoomId);
+        const activeContract = selectedRoom
+          ? authContracts.find((c) => c.roomId === selectedRoom.id && ["ACTIVE", "CHECKED_IN"].includes(c.status))
+          : null;
+        const existingRoomDebt = selectedRoom
+          ? authOrders
+              .filter(
+                (o) =>
+                  o.roomId === selectedRoom.id &&
+                  o.paymentMethod === "ROOM_DEBT" &&
+                  !o.billedOnInvoiceId &&
+                  o.status !== "CANCELLED" &&
+                  o.status !== "RETURNED"
+              )
+              .reduce((s, o) => s + o.netRevenue + o.containerDepositTotal, 0)
+          : 0;
+
+        const createRes = MiniMartService.createOrder({
+          requestId: posRequestId,
+          organizationId: orgId,
+          warehouseId: authWarehouses[0]?.id || "wh-default",
+          buildingId: selectedRoom?.buildingId,
+          roomId: selectedRoom?.id,
+          tenantId: activeContract?.tenantId,
+          customerName: customerInput || (selectedRoom ? `Phòng ${selectedRoom.code}` : "Khách lẻ tại quầy"),
+          channel: "POS",
+          paymentMethod: posMethod,
+          lines,
+          existingOrders: auth.retailOrders || [],
+          activeContract,
+          existingRoomDebt,
+          actor: currentAccount.name,
+          actorRole: currentAccount.role,
+        });
+
+        if (!createRes.ok || !createRes.order) {
+          return { ok: false, error: createRes.error || "Không tạo được đơn POS." };
+        }
+        if (createRes.duplicate) {
+          return { ok: false, error: `Mã yêu cầu ${posRequestId} đã tồn tại — chặn tạo đơn trùng.` };
+        }
+
+        const fulfillRes = MiniMartService.fulfillAndPostOrder({
+          order: createRes.order,
+          products: auth.storeProducts || [],
+          containerLedgers: auth.containerLedgers || [],
+          existingPostings: auth.financialPostings || [],
+          monthEndClosings: auth.monthEndClosings,
+          actor: currentAccount.name,
+          actorRole: currentAccount.role,
+        });
+
+        if (!fulfillRes.ok || !fulfillRes.updatedOrder) {
+          return { ok: false, error: fulfillRes.error || "Không xuất kho & hạch toán được đơn POS." };
+        }
+
+        orderSummaryMsg = `Đã xuất kho & hạch toán ${fulfillRes.updatedOrder.orderCode}: Doanh thu ${formatVND(fulfillRes.updatedOrder.netRevenue, false, language)} · Lãi gộp ${formatVND(fulfillRes.updatedOrder.grossProfit, false, language)}${fulfillRes.updatedOrder.containerDepositTotal > 0 ? ` · Cọc vỏ (riêng) ${formatVND(fulfillRes.updatedOrder.containerDepositTotal, false, language)}` : ""}`;
+
+        return {
+          ok: true,
+          resultRef: fulfillRes.updatedOrder.id,
+          summary: orderSummaryMsg,
+          nextState: {
+            ...auth,
+            retailOrders: [fulfillRes.updatedOrder, ...(auth.retailOrders || [])],
+            storeProducts: fulfillRes.updatedProducts || auth.storeProducts,
+            inventoryMovements: [...(fulfillRes.movements || []), ...(auth.inventoryMovements || [])],
+            containerLedgers: fulfillRes.updatedContainers || auth.containerLedgers,
+            containerTransactions: [...(fulfillRes.containerTransactions || []), ...(auth.containerTransactions || [])],
+            financialPostings: fulfillRes.posting
+              ? [fulfillRes.posting, ...(auth.financialPostings || [])]
+              : auth.financialPostings,
+          },
+        };
+      },
+      onCommitted: ({ nextState, revision, persistedAt }) => {
+        applyCommittedTransactionState(nextState, revision, persistedAt);
+      },
     });
 
-    if (!createRes.ok || !createRes.order) {
-      setFeedback({ type: "err", text: createRes.error || "Không tạo được đơn POS." });
+    if (!txRes.ok) {
+      setFeedback({ type: "err", text: txRes.error || "Không tạo/hạch toán được đơn POS." });
       return;
     }
-    if (createRes.duplicate) {
-      setFeedback({ type: "err", text: `Mã yêu cầu ${posRequestId} đã tồn tại — chặn tạo đơn trùng.` });
+    if (txRes.duplicate) {
+      setFeedback({ type: "err", text: `Mã yêu cầu ${posRequestId} đã xử lý — chặn tạo đơn trùng.` });
       return;
     }
-
-    const fulfillRes = MiniMartService.fulfillAndPostOrder({
-      order: createRes.order,
-      products: state.storeProducts || [],
-      containerLedgers: state.containerLedgers || [],
-      existingPostings: state.financialPostings || [],
-      monthEndClosings: state.monthEndClosings,
-      actor: currentAccount.name,
-      actorRole: currentAccount.role,
-    });
-
-    if (!fulfillRes.ok || !fulfillRes.updatedOrder) {
-      setFeedback({ type: "err", text: fulfillRes.error || "Không xuất kho & hạch toán được đơn POS." });
-      return;
-    }
-
-    mutateState((prev) => ({
-      ...prev,
-      retailOrders: [fulfillRes.updatedOrder!, ...(prev.retailOrders || [])],
-      storeProducts: fulfillRes.updatedProducts || prev.storeProducts,
-      inventoryMovements: [...(fulfillRes.movements || []), ...(prev.inventoryMovements || [])],
-      containerLedgers: fulfillRes.updatedContainers || prev.containerLedgers,
-      containerTransactions: [...(fulfillRes.containerTransactions || []), ...(prev.containerTransactions || [])],
-      financialPostings: fulfillRes.posting ? [fulfillRes.posting, ...(prev.financialPostings || [])] : prev.financialPostings,
-    }));
 
     setPosCart([]);
     setPosCustomer("");
     setPosRequestId(`pos-${Date.now()}`);
-    const msg = `Đã xuất kho & hạch toán ${fulfillRes.updatedOrder.orderCode}: Doanh thu ${formatVND(fulfillRes.updatedOrder.netRevenue, false, language)} · Lãi gộp ${formatVND(fulfillRes.updatedOrder.grossProfit, false, language)}${fulfillRes.updatedOrder.containerDepositTotal > 0 ? ` · Cọc vỏ (riêng) ${formatVND(fulfillRes.updatedOrder.containerDepositTotal, false, language)}` : ""}`;
-    setFeedback({ type: "ok", text: msg });
-    notify(msg, "success");
+    const finalMsg = `${orderSummaryMsg} (Transaction Engine V3)`;
+    setFeedback({ type: "ok", text: finalMsg });
+    notify(finalMsg, "success");
   };
 
-  const handleFulfillOrder = (orderId: string) => {
+  const handleFulfillOrder = async (orderId: string) => {
     const order = (state.retailOrders || []).find((o) => o.id === orderId);
     if (!order) return;
-    const res = MiniMartService.fulfillAndPostOrder({
-      order,
-      products: state.storeProducts || [],
-      containerLedgers: state.containerLedgers || [],
-      existingPostings: state.financialPostings || [],
-      monthEndClosings: state.monthEndClosings,
-      actor: currentAccount.name,
-      actorRole: currentAccount.role,
+    const reqId = `fulfill-${orderId}-${Date.now()}`;
+    const txRes = await runAppTransaction({
+      requestId: reqId,
+      domain: "RETAIL_FULFILL",
+      account: currentAccount,
+      organizationId: orgId,
+      allowedRoles: ["landlord", "org_owner", "property_manager", "building_manager", "receptionist", "sales_staff", "accountant", "admin", "super_admin"],
+      accountingPeriod: new Date().toISOString().slice(0, 7),
+      requireResourceOwnership: true,
+      resolveResourceOrgId: (auth) =>
+        (auth.retailOrders || []).find((o) => o.id === orderId)?.organizationId,
+      payload: { orderId },
+      fallbackState: state,
+      execute: (auth) => {
+        const authOrder = (auth.retailOrders || []).find((o) => o.id === orderId);
+        if (!authOrder) return { ok: false, error: "Không tìm thấy đơn hàng." };
+        const res = MiniMartService.fulfillAndPostOrder({
+          order: authOrder,
+          products: auth.storeProducts || [],
+          containerLedgers: auth.containerLedgers || [],
+          existingPostings: auth.financialPostings || [],
+          monthEndClosings: auth.monthEndClosings,
+          actor: currentAccount.name,
+          actorRole: currentAccount.role,
+        });
+        if (!res.ok || !res.updatedOrder) return { ok: false, error: res.error || "Không giao được đơn hàng." };
+        return {
+          ok: true,
+          resultRef: orderId,
+          summary: `Giao & ghi nhận doanh thu đơn ${authOrder.orderCode}`,
+          nextState: {
+            ...auth,
+            retailOrders: (auth.retailOrders || []).map((o) => (o.id === orderId ? res.updatedOrder! : o)),
+            storeProducts: res.updatedProducts || auth.storeProducts,
+            inventoryMovements: [...(res.movements || []), ...(auth.inventoryMovements || [])],
+            containerLedgers: res.updatedContainers || auth.containerLedgers,
+            containerTransactions: [...(res.containerTransactions || []), ...(auth.containerTransactions || [])],
+            financialPostings: res.posting ? [res.posting, ...(auth.financialPostings || [])] : auth.financialPostings,
+          },
+        };
+      },
+      onCommitted: ({ nextState, revision, persistedAt }) => {
+        applyCommittedTransactionState(nextState, revision, persistedAt);
+      },
     });
-    if (!res.ok || !res.updatedOrder) {
-      setFeedback({ type: "err", text: res.error || "Không giao được đơn hàng." });
+    if (!txRes.ok) {
+      setFeedback({ type: "err", text: txRes.error || "Không giao được đơn hàng." });
       return;
     }
-    mutateState((prev) => ({
-      ...prev,
-      retailOrders: (prev.retailOrders || []).map((o) => (o.id === orderId ? res.updatedOrder! : o)),
-      storeProducts: res.updatedProducts || prev.storeProducts,
-      inventoryMovements: [...(res.movements || []), ...(prev.inventoryMovements || [])],
-      containerLedgers: res.updatedContainers || prev.containerLedgers,
-      containerTransactions: [...(res.containerTransactions || []), ...(prev.containerTransactions || [])],
-      financialPostings: res.posting ? [res.posting, ...(prev.financialPostings || [])] : prev.financialPostings,
-    }));
-    setFeedback({ type: "ok", text: `Đã giao & ghi nhận doanh thu 1 lần cho đơn ${order.orderCode}.` });
+    setFeedback({ type: "ok", text: `Đã giao & ghi nhận doanh thu 1 lần cho đơn ${order.orderCode} qua Transaction Engine V3.` });
   };
 
-  const handleReturnOrder = (orderId: string) => {
+  const handleReturnOrder = async (orderId: string) => {
     const order = (state.retailOrders || []).find((o) => o.id === orderId);
     if (!order) return;
-    const res = MiniMartService.returnOrder({
-      order,
-      products: state.storeProducts || [],
-      containerLedgers: state.containerLedgers || [],
-      existingPostings: state.financialPostings || [],
-      monthEndClosings: state.monthEndClosings,
-      reason: "Khách đổi/trả hàng tại quầy",
-      actor: currentAccount.name,
-      actorRole: currentAccount.role,
+    const reqId = `return-${orderId}-${Date.now()}`;
+    const txRes = await runAppTransaction({
+      requestId: reqId,
+      domain: "RETAIL_RETURN",
+      account: currentAccount,
+      organizationId: orgId,
+      allowedRoles: ["landlord", "org_owner", "property_manager", "accountant", "admin", "super_admin"],
+      accountingPeriod: new Date().toISOString().slice(0, 7),
+      requireResourceOwnership: true,
+      resolveResourceOrgId: (auth) =>
+        (auth.retailOrders || []).find((o) => o.id === orderId)?.organizationId,
+      payload: { orderId, reason: "Khách đổi/trả hàng tại quầy" },
+      fallbackState: state,
+      execute: (auth) => {
+        const authOrder = (auth.retailOrders || []).find((o) => o.id === orderId);
+        if (!authOrder) return { ok: false, error: "Không tìm thấy đơn hàng." };
+        const res = MiniMartService.returnOrder({
+          order: authOrder,
+          products: auth.storeProducts || [],
+          containerLedgers: auth.containerLedgers || [],
+          existingPostings: auth.financialPostings || [],
+          monthEndClosings: auth.monthEndClosings,
+          reason: "Khách đổi/trả hàng tại quầy",
+          actor: currentAccount.name,
+          actorRole: currentAccount.role,
+        });
+        if (!res.ok || !res.updatedOrder) return { ok: false, error: res.error || "Không hoàn trả được đơn hàng." };
+        return {
+          ok: true,
+          resultRef: orderId,
+          summary: `Hoàn trả & đảo bút toán đơn ${authOrder.orderCode}`,
+          nextState: {
+            ...auth,
+            retailOrders: (auth.retailOrders || []).map((o) => (o.id === orderId ? res.updatedOrder! : o)),
+            storeProducts: res.updatedProducts || auth.storeProducts,
+            inventoryMovements: [...(res.movements || []), ...(auth.inventoryMovements || [])],
+            containerLedgers: res.updatedContainers || auth.containerLedgers,
+            containerTransactions: [...(res.containerTransactions || []), ...(auth.containerTransactions || [])],
+            financialPostings: res.reversalPosting
+              ? [res.reversalPosting, ...(auth.financialPostings || [])]
+              : auth.financialPostings,
+          },
+        };
+      },
+      onCommitted: ({ nextState, revision, persistedAt }) => {
+        applyCommittedTransactionState(nextState, revision, persistedAt);
+      },
     });
-    if (!res.ok || !res.updatedOrder) {
-      setFeedback({ type: "err", text: res.error || "Không hoàn trả được đơn hàng." });
+    if (!txRes.ok) {
+      setFeedback({ type: "err", text: txRes.error || "Không hoàn trả được đơn hàng." });
       return;
     }
-    mutateState((prev) => ({
-      ...prev,
-      retailOrders: (prev.retailOrders || []).map((o) => (o.id === orderId ? res.updatedOrder! : o)),
-      storeProducts: res.updatedProducts || prev.storeProducts,
-      inventoryMovements: [...(res.movements || []), ...(prev.inventoryMovements || [])],
-      containerLedgers: res.updatedContainers || prev.containerLedgers,
-      containerTransactions: [...(res.containerTransactions || []), ...(prev.containerTransactions || [])],
-      financialPostings: res.reversalPosting ? [res.reversalPosting, ...(prev.financialPostings || [])] : prev.financialPostings,
-    }));
-    setFeedback({ type: "ok", text: `Đã hoàn kho & đảo bút toán doanh thu đơn ${order.orderCode}.` });
+    setFeedback({ type: "ok", text: `Đã hoàn kho & đảo bút toán doanh thu đơn ${order.orderCode} qua Transaction Engine V3.` });
   };
 
-  const handleStockIn = (p: StoreProductRecord) => {
+  const handleStockIn = async (p: StoreProductRecord) => {
     const qty = Math.round(Number(stockInQty[p.id] || 0));
     if (qty <= 0) {
       setFeedback({ type: "err", text: "Số lượng nhập kho phải > 0." });
       return;
     }
-    const now = new Date().toISOString();
-    mutateState((prev) => ({
-      ...prev,
-      storeProducts: (prev.storeProducts || []).map((x) =>
-        x.id === p.id ? { ...x, stockQty: x.stockQty + qty } : x
-      ),
-      inventoryMovements: [
-        {
-          id: `imv-in-${Date.now()}`,
-          organizationId: orgId,
-          warehouseId: p.warehouseId || warehouses[0]?.id || "wh-default",
-          productId: p.id,
-          sku: p.sku,
-          type: "STOCK_IN",
-          quantity: qty,
-          direction: "IN",
-          unitCost: p.costPrice,
-          totalCost: p.costPrice * qty,
-          note: `Nhập thêm tồn kho ${p.name}`,
-          actor: currentAccount.name,
-          createdAt: now,
-        },
-        ...(prev.inventoryMovements || []),
-      ],
-    }));
+    const reqId = `stockin-${p.id}-${qty}-${Date.now()}`;
+    const txRes = await runAppTransaction({
+      requestId: reqId,
+      domain: "STOCK_ADJUSTMENT",
+      account: currentAccount,
+      organizationId: orgId,
+      allowedRoles: ["landlord", "org_owner", "property_manager", "building_manager", "receptionist", "sales_staff", "admin", "super_admin"],
+      accountingPeriod: new Date().toISOString().slice(0, 7),
+      requireResourceOwnership: true,
+      resolveResourceOrgId: (auth) =>
+        (auth.storeProducts || []).find((x) => x.id === p.id)?.organizationId,
+      payload: { productId: p.id, sku: p.sku, qty },
+      fallbackState: state,
+      execute: (auth) => {
+        const target = (auth.storeProducts || []).find((x) => x.id === p.id);
+        if (!target) return { ok: false, error: "Không tìm thấy sản phẩm trong kho." };
+        const now = new Date().toISOString();
+        return {
+          ok: true,
+          resultRef: target.id,
+          summary: `Nhập kho +${qty} ${target.unit} ${target.sku}`,
+          nextState: {
+            ...auth,
+            storeProducts: (auth.storeProducts || []).map((x) =>
+              x.id === p.id ? { ...x, stockQty: x.stockQty + qty } : x
+            ),
+            inventoryMovements: [
+              {
+                id: `imv-in-${Date.now()}`,
+                organizationId: orgId,
+                warehouseId: target.warehouseId || warehouses[0]?.id || "wh-default",
+                productId: target.id,
+                sku: target.sku,
+                type: "STOCK_IN",
+                quantity: qty,
+                direction: "IN",
+                unitCost: target.costPrice,
+                totalCost: target.costPrice * qty,
+                note: `Nhập thêm tồn kho ${target.name}`,
+                actor: currentAccount.name,
+                createdAt: now,
+              },
+              ...(auth.inventoryMovements || []),
+            ],
+          },
+        };
+      },
+      onCommitted: ({ nextState, revision, persistedAt }) => {
+        applyCommittedTransactionState(nextState, revision, persistedAt);
+      },
+    });
+    if (!txRes.ok) {
+      setFeedback({ type: "err", text: txRes.error || "Không nhập kho được." });
+      return;
+    }
     setStockInQty((prev) => ({ ...prev, [p.id]: "" }));
-    setFeedback({ type: "ok", text: `Đã nhập thêm +${qty} ${p.unit} cho ${p.name}.` });
+    setFeedback({ type: "ok", text: `Đã nhập thêm +${qty} ${p.unit} cho ${p.name} qua Transaction Engine V3.` });
   };
 
   const handleAddProduct = (e: React.FormEvent) => {

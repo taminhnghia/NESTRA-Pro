@@ -170,13 +170,18 @@ export interface SaaSPackageConfig {
   enabledModules: string[];
 }
 
-// --- V4.0: Persisted Idempotency Registry (MEGA RELEASE 04) ---
+// --- V4.0 / V5.0: Persisted Idempotency Registry (MEGA RELEASE 04 & 05) ---
 export interface IdempotencyRecord {
   requestId: string;
+  namespaceKey?: string; // `${organizationId}::${domain}::${requestId}`
   organizationId: string;
   actorId: string;
+  actorRole?: string;
   domain: string;
+  accountingPeriod?: string;
+  transactionRef?: string;
   payloadFingerprint: string;
+  hashAlgorithm?: "SHA-256" | "FNV-1a";
   resultRef?: string;
   commitRevision: number;
   status: "COMMITTED" | "REJECTED";

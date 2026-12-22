@@ -529,6 +529,130 @@ export const IndexedDBRepository = {
     return res.ok;
   },
 
+  /**
+   * V3 Atomic Transaction Commit inside a single IndexedDB readwrite transaction.
+   * Verifies BOTH optimistic revision AND persisted idempotencyRegistry namespaceKey,
+   * then stamps the exact committed revision onto BOTH state.revision and the stored IdempotencyRecord.
+   */
+  async saveTransactionAtomically(
+    state: AppStateData,
+    expectedRevision: number | undefined,
+    meta: {
+      auditLog: import("@/src/types/domain").AuditLog;
+      idempotencyRecord: import("@/src/types/domain").IdempotencyRecord;
+    }
+  ): Promise<SaveStateResult & { duplicate?: boolean; idempotencyConflict?: boolean }> {
+    const db = await openDB();
+    if (!db) {
+      return {
+        ok: false,
+        revision: state.revision ?? 1,
+        error: "IndexedDB không khả dụng trên trình duyệt này (chế độ tạm thời).",
+      };
+    }
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        const getReq = store.get(STATE_RECORD_KEY);
+
+        getReq.onsuccess = () => {
+          const current = getReq.result as AppStateData | undefined;
+          const currentRev = current?.revision ?? 0;
+
+          if (current && current.idempotencyRegistry) {
+            const ns = meta.idempotencyRecord.namespaceKey;
+            const existing = current.idempotencyRegistry.find(
+              (r) =>
+                (ns && r.namespaceKey === ns) ||
+                r.requestId === meta.idempotencyRecord.requestId
+            );
+            if (existing) {
+              if (
+                existing.organizationId !== meta.idempotencyRecord.organizationId ||
+                existing.domain !== meta.idempotencyRecord.domain ||
+                existing.actorId !== meta.idempotencyRecord.actorId ||
+                existing.payloadFingerprint !== meta.idempotencyRecord.payloadFingerprint
+              ) {
+                tx.abort();
+                resolve({
+                  ok: false,
+                  revision: currentRev,
+                  conflict: true,
+                  idempotencyConflict: true,
+                  error: `Xung đột idempotency trong IndexedDB cho requestId "${meta.idempotencyRecord.requestId}".`,
+                });
+                return;
+              }
+              tx.abort();
+              resolve({
+                ok: true,
+                duplicate: true,
+                revision: existing.commitRevision,
+                persistedAt: current.lastPersistedAt,
+              });
+              return;
+            }
+          }
+
+          if (expectedRevision !== undefined && current && currentRev > expectedRevision) {
+            tx.abort();
+            resolve({
+              ok: false,
+              revision: currentRev,
+              conflict: true,
+              error: `Xung đột phiên bản dữ liệu (tab khác đang ở revision ${currentRev}).`,
+            });
+            return;
+          }
+
+          const persistedAt = new Date().toISOString();
+          const nextRev = Math.max(currentRev, expectedRevision ?? 0, state.revision ?? 0) + 1;
+          const syncedIdemp = { ...meta.idempotencyRecord, commitRevision: nextRev };
+          const existingAudit = state.auditLogs || [];
+          const hasAudit = existingAudit.some((a) => a.id === meta.auditLog.id);
+          const existingReg = state.idempotencyRegistry || [];
+          const filteredReg = existingReg.filter(
+            (r) =>
+              !(
+                (syncedIdemp.namespaceKey && r.namespaceKey === syncedIdemp.namespaceKey) ||
+                r.requestId === syncedIdemp.requestId
+              )
+          );
+
+          const toStore: AppStateData = {
+            ...state,
+            revision: nextRev,
+            lastPersistedAt: persistedAt,
+            auditLogs: hasAudit ? existingAudit : [meta.auditLog, ...existingAudit],
+            idempotencyRegistry: [syncedIdemp, ...filteredReg],
+          };
+          store.put(toStore, STATE_RECORD_KEY);
+
+          tx.oncomplete = () => resolve({ ok: true, revision: nextRev, persistedAt });
+          tx.onerror = () => {
+            const errName = tx.error?.name || "";
+            resolve({
+              ok: false,
+              revision: currentRev,
+              quotaExceeded: errName === "QuotaExceededError",
+              error:
+                errName === "QuotaExceededError"
+                  ? "Bộ nhớ trình duyệt đã đầy — không thể lưu dữ liệu mới."
+                  : "Lỗi ghi transaction nguyên tử vào IndexedDB.",
+            });
+          };
+        };
+
+        getReq.onerror = () => {
+          resolve({ ok: false, revision: state.revision ?? 1, error: "Không đọc được revision hiện tại." });
+        };
+      } catch {
+        resolve({ ok: false, revision: state.revision ?? 1, error: "Không thể mở transaction IndexedDB." });
+      }
+    });
+  },
+
   async loadState(): Promise<AppStateData | null> {
     const db = await openDB();
     if (!db) return null;

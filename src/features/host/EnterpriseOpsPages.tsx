@@ -10,10 +10,11 @@ import {
 import { useApp } from "@/src/contexts/AppContext";
 import { EnterpriseOpsService } from "@/src/services/EnterpriseOpsService";
 import { computeCashAccountBalance } from "@/src/services/OwnerPayoutCoordinator";
+import { runAppTransaction } from "@/src/services/TransactionRunner";
 import { formatDateVN, formatVND } from "@/src/utils/format";
 
 export function EnterpriseOpsHubPage() {
-  const { state, activeOrganization, currentAccount, mutateState, language } = useApp();
+  const { state, activeOrganization, currentAccount, mutateState, applyCommittedTransactionState, language } = useApp();
   const orgId = activeOrganization?.id || "";
 
   const [tab, setTab] = useState<"procurement" | "transfers" | "closing" | "budget" | "roi">("procurement");
@@ -66,7 +67,7 @@ export function EnterpriseOpsHubPage() {
     [budgetLines, state.expenses, orgId, currentPeriod]
   );
 
-  const handleTransfer = (e: React.FormEvent) => {
+  const handleTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
     const fromAcc = cashAccounts.find((a) => a.id === (fromId || cashAccounts[0]?.id));
     const toAcc = cashAccounts.find((a) => a.id === (toId || cashAccounts[1]?.id));
@@ -74,31 +75,62 @@ export function EnterpriseOpsHubPage() {
       setFeedback({ type: "err", text: "Cần ít nhất 2 quỹ tiền mặt/ngân hàng để chuyển nội bộ." });
       return;
     }
-    const res = EnterpriseOpsService.executeInternalCashTransfer({
-      requestId: `ctr-ui-${Date.now()}`,
+    const reqId = `ctr-ui-${fromAcc.id}-${toAcc.id}-${transferAmt}-${currentPeriod}-${Date.now()}`;
+    const txRes = await runAppTransaction({
+      requestId: reqId,
+      domain: "INTERNAL_TRANSFER",
+      account: currentAccount,
       organizationId: orgId,
-      fromAccount: fromAcc,
-      toAccount: toAcc,
-      amount: transferAmt,
-      note: transferNote,
-      actor: currentAccount.name,
-      existingTransfers: state.cashTransfers || [],
-      existingCashTransactions: state.cashTransactions || [],
-      existingPostings: state.financialPostings || [],
+      allowedRoles: ["landlord", "org_owner", "property_manager", "accountant", "admin", "super_admin"],
+      accountingPeriod: currentPeriod,
+      requireResourceOwnership: true,
+      resolveResourceOrgId: (auth) =>
+        (auth.cashAccounts || []).find((a) => a.id === fromAcc.id)?.organizationId,
+      payload: { fromAccountId: fromAcc.id, toAccountId: toAcc.id, amount: transferAmt, note: transferNote },
+      fallbackState: state,
+      execute: (auth) => {
+        const authFrom = (auth.cashAccounts || []).find((a) => a.id === fromAcc.id);
+        const authTo = (auth.cashAccounts || []).find((a) => a.id === toAcc.id);
+        if (!authFrom || !authTo) return { ok: false, error: "Không tìm thấy quỹ nguồn hoặc quỹ đích." };
+        const res = EnterpriseOpsService.executeInternalCashTransfer({
+          requestId: reqId,
+          organizationId: orgId,
+          fromAccount: authFrom,
+          toAccount: authTo,
+          amount: transferAmt,
+          note: transferNote,
+          actor: currentAccount.name,
+          actorRole: currentAccount.role,
+          monthEndClosings: auth.monthEndClosings,
+          deposits: auth.deposits,
+          existingTransfers: auth.cashTransfers || [],
+          existingCashTransactions: auth.cashTransactions || [],
+          existingPostings: auth.financialPostings || [],
+        });
+        if (!res.ok || !res.transfer) return { ok: false, error: res.error || "Không thể chuyển quỹ nội bộ." };
+        return {
+          ok: true,
+          resultRef: res.transfer.id,
+          summary: `Chuyển quỹ nội bộ ${formatVND(transferAmt, false, language)} ${authFrom.name} → ${authTo.name}`,
+          nextState: {
+            ...auth,
+            cashTransfers: [res.transfer, ...(auth.cashTransfers || [])],
+            cashTransactions: [res.cashOut!, res.cashIn!, ...(auth.cashTransactions || [])],
+            financialPostings: res.posting ? [res.posting, ...(auth.financialPostings || [])] : auth.financialPostings,
+          },
+        };
+      },
+      onCommitted: ({ nextState, revision, persistedAt }) => {
+        applyCommittedTransactionState(nextState, revision, persistedAt);
+      },
     });
-    if (!res.ok || !res.transfer) {
-      setFeedback({ type: "err", text: res.error || "Không thể chuyển quỹ nội bộ." });
+    if (!txRes.ok) {
+      setFeedback({ type: "err", text: txRes.error || "Không thể chuyển quỹ nội bộ." });
       return;
     }
-    mutateState((prev) => ({
-      ...prev,
-      cashTransfers: [res.transfer!, ...(prev.cashTransfers || [])],
-      cashTransactions: [res.cashOut!, res.cashIn!, ...(prev.cashTransactions || [])],
-      financialPostings: res.posting ? [res.posting, ...(prev.financialPostings || [])] : prev.financialPostings,
-    }));
     setFeedback({
       type: "ok",
-      text: `Đã chuyển quỹ nội bộ ${formatVND(transferAmt, false, language)} từ ${fromAcc.name} → ${toAcc.name} (không tính vào DT/CP).`,
+      text: `Đã chuyển quỹ nội bộ ${formatVND(transferAmt, false, language)} từ ${fromAcc.name} → ${toAcc.name} qua Transaction Engine V3 (không tính vào DT/CP).`,
     });
   };
 
@@ -113,35 +145,90 @@ export function EnterpriseOpsHubPage() {
     }));
   };
 
-  const handleLock = (closingId: string) => {
+  const handleLock = async (closingId: string) => {
     const c = closings.find((x) => x.id === closingId);
     if (!c) return;
-    const res = EnterpriseOpsService.lockPeriod(c, currentAccount.name);
-    if (!res.ok || !res.updated) {
-      setFeedback({ type: "err", text: res.error || "Chưa đủ điều kiện khóa sổ." });
+    const reqId = `close-${c.id}-${c.period}-${Date.now()}`;
+    const txRes = await runAppTransaction({
+      requestId: reqId,
+      domain: "PERIOD_CLOSE",
+      account: currentAccount,
+      organizationId: orgId,
+      allowedRoles: ["landlord", "org_owner", "accountant", "admin", "super_admin"],
+      accountingPeriod: c.period,
+      requireResourceOwnership: true,
+      resolveResourceOrgId: (auth) =>
+        (auth.monthEndClosings || []).find((x) => x.id === closingId)?.organizationId,
+      payload: { closingId, period: c.period, action: "LOCK" },
+      fallbackState: state,
+      execute: (auth) => {
+        const authClosing = (auth.monthEndClosings || []).find((x) => x.id === closingId);
+        if (!authClosing) return { ok: false, error: "Không tìm thấy kỳ kế toán." };
+        const res = EnterpriseOpsService.lockPeriod(authClosing, currentAccount.name);
+        if (!res.ok || !res.updated) return { ok: false, error: res.error || "Chưa đủ điều kiện khóa sổ." };
+        return {
+          ok: true,
+          resultRef: closingId,
+          summary: `Khóa sổ kỳ ${authClosing.period}`,
+          nextState: {
+            ...auth,
+            monthEndClosings: (auth.monthEndClosings || []).map((x) => (x.id === closingId ? res.updated! : x)),
+          },
+        };
+      },
+      onCommitted: ({ nextState, revision, persistedAt }) => {
+        applyCommittedTransactionState(nextState, revision, persistedAt);
+      },
+    });
+    if (!txRes.ok) {
+      setFeedback({ type: "err", text: txRes.error || "Chưa đủ điều kiện khóa sổ." });
       return;
     }
-    mutateState((prev) => ({
-      ...prev,
-      monthEndClosings: (prev.monthEndClosings || []).map((x) => (x.id === closingId ? res.updated! : x)),
-    }));
-    setFeedback({ type: "ok", text: `Đã khóa sổ kỳ ${c.period}.` });
+    setFeedback({ type: "ok", text: `Đã khóa sổ kỳ ${c.period} qua Transaction Engine V3.` });
   };
 
-  const handleReopen = (closingId: string) => {
+  const handleReopen = async (closingId: string) => {
     const c = closings.find((x) => x.id === closingId);
     if (!c) return;
-    const res = EnterpriseOpsService.reopenPeriod(c, currentAccount.name, reopenReason[closingId] || "");
-    if (!res.ok || !res.updated) {
-      setFeedback({ type: "err", text: res.error || "Không mở lại được kỳ kế toán." });
+    const reason = reopenReason[closingId] || "";
+    const reqId = `reopen-${c.id}-${c.period}-${Date.now()}`;
+    const txRes = await runAppTransaction({
+      requestId: reqId,
+      domain: "POST_LOCK_ADJUSTMENT",
+      account: currentAccount,
+      organizationId: orgId,
+      allowedRoles: ["org_owner", "admin", "super_admin"],
+      accountingPeriod: c.period,
+      requireResourceOwnership: true,
+      resolveResourceOrgId: (auth) =>
+        (auth.monthEndClosings || []).find((x) => x.id === closingId)?.organizationId,
+      payload: { closingId, period: c.period, action: "REOPEN", reason },
+      fallbackState: state,
+      execute: (auth) => {
+        const authClosing = (auth.monthEndClosings || []).find((x) => x.id === closingId);
+        if (!authClosing) return { ok: false, error: "Không tìm thấy kỳ kế toán." };
+        const res = EnterpriseOpsService.reopenPeriod(authClosing, currentAccount.name, reason);
+        if (!res.ok || !res.updated) return { ok: false, error: res.error || "Không mở lại được kỳ kế toán." };
+        return {
+          ok: true,
+          resultRef: closingId,
+          summary: `Mở lại kỳ ${authClosing.period}: ${reason}`,
+          nextState: {
+            ...auth,
+            monthEndClosings: (auth.monthEndClosings || []).map((x) => (x.id === closingId ? res.updated! : x)),
+          },
+        };
+      },
+      onCommitted: ({ nextState, revision, persistedAt }) => {
+        applyCommittedTransactionState(nextState, revision, persistedAt);
+      },
+    });
+    if (!txRes.ok) {
+      setFeedback({ type: "err", text: txRes.error || "Không mở lại được kỳ kế toán." });
       return;
     }
-    mutateState((prev) => ({
-      ...prev,
-      monthEndClosings: (prev.monthEndClosings || []).map((x) => (x.id === closingId ? res.updated! : x)),
-    }));
     setReopenReason((prev) => ({ ...prev, [closingId]: "" }));
-    setFeedback({ type: "ok", text: `Đã mở lại kỳ ${c.period} và lưu lịch sử kiểm toán.` });
+    setFeedback({ type: "ok", text: `Đã mở lại kỳ ${c.period} qua Transaction Engine V3 và lưu lịch sử kiểm toán.` });
   };
 
   return (
@@ -209,14 +296,45 @@ export function EnterpriseOpsHubPage() {
                       {p.status !== "RECEIVED" && (
                         <button
                           type="button"
-                          onClick={() => {
-                            mutateState((prev) => ({
-                              ...prev,
-                              procurementOrders: (prev.procurementOrders || []).map((x) =>
-                                x.id === p.id ? { ...x, status: "RECEIVED", receivedAt: new Date().toISOString() } : x
-                              ),
-                            }));
-                            setFeedback({ type: "ok", text: `Đã xác nhận nhận hàng (GRN) cho đơn ${p.poCode}.` });
+                          onClick={async () => {
+                            const reqId = `grn-${p.id}-${Date.now()}`;
+                            const txRes = await runAppTransaction({
+                              requestId: reqId,
+                              domain: "PROCUREMENT_RECEIPT",
+                              account: currentAccount,
+                              organizationId: orgId,
+                              allowedRoles: ["landlord", "org_owner", "property_manager", "building_manager", "receptionist", "accountant", "admin", "super_admin"],
+                              accountingPeriod: currentPeriod,
+                              requireResourceOwnership: true,
+                              resolveResourceOrgId: (auth) =>
+                                (auth.procurementOrders || []).find((x) => x.id === p.id)?.organizationId,
+                              payload: { poId: p.id, poCode: p.poCode, totalAmount: p.totalAmount },
+                              fallbackState: state,
+                              execute: (auth) => {
+                                const target = (auth.procurementOrders || []).find((x) => x.id === p.id);
+                                if (!target) return { ok: false, error: "Không tìm thấy đơn mua hàng." };
+                                if (target.status === "RECEIVED") return { ok: false, error: "Đơn mua hàng đã được nhận trước đó." };
+                                return {
+                                  ok: true,
+                                  resultRef: p.id,
+                                  summary: `Nhận GRN đơn mua ${p.poCode}`,
+                                  nextState: {
+                                    ...auth,
+                                    procurementOrders: (auth.procurementOrders || []).map((x) =>
+                                      x.id === p.id ? { ...x, status: "RECEIVED", receivedAt: new Date().toISOString() } : x
+                                    ),
+                                  },
+                                };
+                              },
+                              onCommitted: ({ nextState, revision, persistedAt }) => {
+                                applyCommittedTransactionState(nextState, revision, persistedAt);
+                              },
+                            });
+                            if (!txRes.ok) {
+                              setFeedback({ type: "err", text: txRes.error || "Không nhận được GRN." });
+                              return;
+                            }
+                            setFeedback({ type: "ok", text: `Đã xác nhận nhận hàng (GRN) cho đơn ${p.poCode} qua Transaction Engine V3.` });
                           }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#00A982] text-white font-semibold"
                         >
