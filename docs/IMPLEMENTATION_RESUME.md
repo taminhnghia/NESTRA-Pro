@@ -1,18 +1,16 @@
-# NESTRA PRO — IMPLEMENTATION RESUME (POST MEGA 05)
+# NESTRA Pro — Implementation Resume Notes (MEGA RELEASE 06)
 
-## Trạng thái hiện tại
-- **Version:** `2.0.0` (schema `3.0.0`, IndexedDB `DB_VERSION = 4`)
-- **Tests:** `npm run typecheck` **0 lỗi**, `npm run test` **10/10 file, 151/151 test PASS**
-- **Đã hoàn tất trong MEGA 05:**
-  - Transaction Engine V3 (`TransactionCoordinator.ts`, `TransactionRunner.ts`, `IndexedDBRepository.saveTransactionAtomically`)
-  - Helper `applyCommittedTransactionState` trong `AppContext.tsx` loại bỏ double-persist sau commit nguyên tử
-  - Đã route qua V3: hoa hồng môi giới, chi trả chủ nhà, chuyển quỹ nội bộ, khóa/mở lại kỳ, GRN đơn mua, Mini Mart POS/giao/hoàn trả/nhập kho
-  - Đã tạo 3 màn hình hợp nhất dùng dữ liệu thật: `/host/room-360`, `/host/executive`, `/host/integrations`
-  - Bộ test hồi quy `src/tests/integration/mega05Regression.test.ts` (17 test mới)
-  - Đồng bộ CI `node-version: 22` và mở rộng E2E spec E36–E40
+## Trạng thái bàn giao sau MEGA 06
+- **Codebase:** Feature-frozen Functional Demo (`package.json` `"2.0.0"`, schema `"3.0.0"`, IndexedDB `DB_VERSION = 4`).
+- **Transaction Engine V3.1:**
+  - `src/services/TransactionPolicyRegistry.ts` (40 domain policies + `resolveAccountingPeriodVN` theo `Asia/Ho_Chi_Minh`).
+  - `src/services/TransactionRunner.ts` (tách `onCommitted` ra ngoài `persist`, ép chính sách domain, kiểm tra membership, hỗ trợ `_deps` cho test).
+  - `src/services/TransactionCoordinator.ts` (gắn policy registry, đọc `monthEndClosings` authoritative từ storage).
+- **Handlers đã di chuyển sang V3.1:** 20 handler trọng yếu trong `src/contexts/AppContext.tsx` (bao gồm `transferRoom`) + 7 file caller đã cập nhật `await`.
+- **Kiểm thử tự động đã chạy & đạt:** `npm run typecheck` (0 lỗi) và `npm run test` (`11/11` file, `170/170` test PASS, bao gồm `src/tests/integration/mega06Certification.test.ts`).
+- **E2E & CI:** `playwright.config.ts` có `webServer`, `.github/workflows/ci.yml` chạy `npm run build` trước `npm run test:e2e`, 40 spec tách thành 5 file dưới `tests/e2e/` + 3 smoke check.
 
-## Việc cần làm tiếp theo (ưu tiên)
-1. Migrate 8 nhóm handler đồng bộ còn lại trong `AppContext.tsx` sang `runAppTransaction` V3.
-2. Cài `@playwright/test` + Chromium và chạy thực tế `npm run test:e2e` trên CI/local.
-3. Đối chiếu `.git` commit `108ee61cdfaae5b0564c824dc000f710d0888c2d` khi push lên GitHub và xác minh deploy thực tế trên `https://nestra-pro.vercel.app/`.
-4. Chỉ nâng `package.json` version lên `4.0.0` sau khi cả Playwright E2E thật và Vercel live check cùng pass.
+## Bước tiếp theo khi đưa lên GitHub / Vercel
+1. Chạy `npm install --save-dev @playwright/test` trên máy có mạng để cập nhật `package.json`/`package-lock.json` nếu muốn chạy E2E local.
+2. Push lên nhánh `main` để GitHub Actions chạy cả job `verify` và job `e2e` với Chromium thật.
+3. Sau khi deploy Vercel và verify các route chính (`/`, `/demo`, `/host/executive`, `/host/room-360`, `/host/data-integrity`), mới nâng phiên bản phát hành `V4.5`.

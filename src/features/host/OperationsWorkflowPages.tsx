@@ -40,11 +40,11 @@ export function RoomTransferPage() {
     [sourceDeposit, newDepositReq]
   );
 
-  const handleTransfer = (e: React.FormEvent) => {
+  const handleTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contractId || !toRoomId) return;
     if (isFutureDate) {
-      createRoomTransferOrder({
+      await createRoomTransferOrder({
         contractId,
         toRoomId,
         scheduledTransferDate: transferDate,
@@ -53,7 +53,7 @@ export function RoomTransferPage() {
         reason,
       });
     } else {
-      transferRoom({ contractId, toRoomId, transferDate, newMonthlyRent: newRent, reason });
+      await transferRoom({ contractId, toRoomId, transferDate, newMonthlyRent: newRent, reason });
     }
   };
 

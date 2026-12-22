@@ -119,13 +119,13 @@ export function BrokerCommissionHubPage() {
     setFeedback({ type: "ok", text: "Đã mở hồ sơ tranh chấp hoa hồng." });
   };
 
-  const handleSubmitReverse = (id: string) => {
+  const handleSubmitReverse = async (id: string) => {
     const reason = (reversalReasons[id] || "").trim();
     if (!reason) {
       setFeedback({ type: "err", text: "Vui lòng nhập lý do đảo / thu hồi hoa hồng." });
       return;
     }
-    const res = reverseCommissionEntitlement(id, reason);
+    const res = await reverseCommissionEntitlement(id, reason);
     if (!res.ok) {
       setFeedback({ type: "err", text: res.error || "Không thể đảo khoản hoa hồng." });
       return;
@@ -135,9 +135,9 @@ export function BrokerCommissionHubPage() {
     setFeedback({ type: "ok", text: "Đã đảo bút toán hoa hồng và tạo khoản phải thu hồi nếu đã chi trả." });
   };
 
-  const handleRefundClawback = (cbId: string, remaining: number) => {
+  const handleRefundClawback = async (cbId: string, remaining: number) => {
     const raw = Number(refundDrafts[cbId] ?? remaining);
-    const res = recordCommissionClawbackRefund(cbId, raw, undefined, "Hoàn trả hoa hồng thu hồi");
+    const res = await recordCommissionClawbackRefund(cbId, raw, undefined, "Hoàn trả hoa hồng thu hồi");
     if (!res.ok) {
       setFeedback({ type: "err", text: res.error || "Không thể ghi nhận hoàn tiền thu hồi." });
       return;

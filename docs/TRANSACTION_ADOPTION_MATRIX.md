@@ -1,24 +1,38 @@
-# NESTRA PRO — TRANSACTION ENGINE V3 ADOPTION MATRIX
+# NESTRA Pro — Transaction Adoption Matrix (MEGA RELEASE 06)
 
-| Nghiệp vụ | File / Hàm | Domain V3 | Trạng thái áp dụng |
-|---|---|---|---|
-| Chi trả hoa hồng môi giới (async) | `AppContext.tsx#payCommissionEntitlementAsync` | `BROKER_COMMISSION` | **ADOPTED_V3** |
-| Chi trả hoa hồng môi giới (legacy sync) | `AppContext.tsx#payCommissionEntitlement` | `BROKER_COMMISSION` (delegate async) | **ADOPTED_V3** |
-| Chi trả chủ nhà | `AppContext.tsx#executeOwnerPayoutAsync` | `OWNER_PAYOUT` | **ADOPTED_V3** |
-| Chuyển quỹ nội bộ | `EnterpriseOpsPages.tsx#handleTransfer` | `INTERNAL_TRANSFER` | **ADOPTED_V3** |
-| Khóa sổ kỳ kế toán | `EnterpriseOpsPages.tsx#handleLock` | `PERIOD_CLOSE` | **ADOPTED_V3** |
-| Mở lại kỳ kế toán | `EnterpriseOpsPages.tsx#handleReopen` | `POST_LOCK_ADJUSTMENT` | **ADOPTED_V3** |
-| Nhận hàng đơn mua (GRN) | `EnterpriseOpsPages.tsx` PO table | `PROCUREMENT_RECEIPT` | **ADOPTED_V3** |
-| Bán hàng POS Mini Mart | `MiniMartPages.tsx#handleCreatePosOrder` | `RETAIL_SALE` | **ADOPTED_V3** |
-| Giao đơn Mini Mart | `MiniMartPages.tsx#handleFulfillOrder` | `RETAIL_FULFILL` | **ADOPTED_V3** |
-| Hoàn trả đơn Mini Mart | `MiniMartPages.tsx#handleReturnOrder` | `RETAIL_RETURN` | **ADOPTED_V3** |
-| Nhập thêm tồn kho Mini Mart | `MiniMartPages.tsx#handleStockIn` | `STOCK_ADJUSTMENT` | **ADOPTED_V3** |
-| Thu tiền hóa đơn / Đảo thanh toán | `AppContext.tsx#recordInvoicePayment`, `reversePayment` | — | **PENDING_MIGRATION** (sync `setState`) |
-| Giao dịch tiền cọc | `AppContext.tsx#recordDepositTransaction` | — | **PENDING_MIGRATION** (sync `setState`) |
-| Chi phí vận hành | `AppContext.tsx#addExpense` | — | **PENDING_MIGRATION** (sync `setState`) |
-| Bàn giao nhận/trả phòng | `AppContext.tsx#performMoveIn`, `performMoveOut` | — | **PENDING_MIGRATION** (sync `setState`) |
-| Thanh toán khoản phải trả / thuê tổng | `AppContext.tsx#payPayable`, `payMasterLeaseSchedule` | — | **PENDING_MIGRATION** (sync `setState`) |
-| Đảo bút toán tài chính | `AppContext.tsx#reverseFinancialPosting` | — | **PENDING_MIGRATION** (sync `setState`) |
-| Chuyển phòng | `AppContext.tsx#createRoomTransferOrder`, `executeRoomTransferOrder` | — | **PENDING_MIGRATION** (sync `setState`) |
+Ghi nhận trung thực **từng handler riêng lẻ** (không gộp nhóm giả). Mọi kiểm soát quyền đều là **Demo Authorization** trên IndexedDB phía client, chưa phải Server-Side RBAC/RLS.
 
-> **Cam kết trung thực:** Hệ thống chưa đạt 100% adoption cho toàn bộ mutator trong `AppContext.tsx`. 11 luồng trọng yếu đã chạy qua `runAppTransaction` V3 + atomic IndexedDB commit; 8 nhóm handler đồng bộ legacy được ghi nhận rõ là `PENDING_MIGRATION` cho đợt tiếp theo.
+| # | Handler / Entrypoint | File | Domain | Engine | Async `Promise` | Ownership | VN Period | Idempotent |
+| - | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `performMoveIn` | `src/contexts/AppContext.tsx` | `MOVE_IN` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 2 | `performMoveOut` | `src/contexts/AppContext.tsx` | `MOVE_OUT` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 3 | `recordDepositTransaction` | `src/contexts/AppContext.tsx` | `DEPOSIT_RECEIPT`/`REFUND`/`ADJUSTMENT` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 4 | `issueInvoice` | `src/contexts/AppContext.tsx` | `INVOICE_ISSUE` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 5 | `cancelInvoice` | `src/contexts/AppContext.tsx` | `INVOICE_CANCEL` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 6 | `recordInvoicePayment` | `src/contexts/AppContext.tsx` | `PAYMENT_RECEIPT` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 7 | `reversePayment` | `src/contexts/AppContext.tsx` | `PAYMENT_REVERSAL` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 8 | `addExpense` | `src/contexts/AppContext.tsx` | `EXPENSE_PAYMENT` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 9 | `addCashTransaction` | `src/contexts/AppContext.tsx` | `CASH_TRANSACTION` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 10 | `renewContract` | `src/contexts/AppContext.tsx` | `CONTRACT_RENEWAL` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 11 | `transferRoom` | `src/contexts/AppContext.tsx` | `ROOM_TRANSFER` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 12 | `createRoomTransferOrder` | `src/contexts/AppContext.tsx` | `ROOM_TRANSFER` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 13 | `executeRoomTransferOrder` | `src/contexts/AppContext.tsx` | `ROOM_TRANSFER` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 14 | `recordOwnerDepositTx` | `src/contexts/AppContext.tsx` | `OWNER_DEPOSIT` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 15 | `payMasterLeaseSchedule` | `src/contexts/AppContext.tsx` | `MASTER_LEASE_PAYMENT` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 16 | `payCommissionEntitlement` | `src/contexts/AppContext.tsx` | `BROKER_COMMISSION` | V3.1 (delegates async) | Yes | Yes | Yes | Yes |
+| 17 | `payCommissionEntitlementAsync` | `src/contexts/AppContext.tsx` | `BROKER_COMMISSION` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 18 | `reverseCommissionEntitlement` | `src/contexts/AppContext.tsx` | `COMMISSION_REVERSAL` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 19 | `recordCommissionClawbackRefund` | `src/contexts/AppContext.tsx` | `COMMISSION_CLAWBACK_REFUND` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 20 | `executeOwnerPayoutAsync` | `src/contexts/AppContext.tsx` | `OWNER_PAYOUT` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 21 | `payPayable` | `src/contexts/AppContext.tsx` | `MASTER_LEASE_PAYMENT`/`BROKER_COMMISSION`/`SUPPLIER_PAYMENT` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 22 | `reverseFinancialPosting` | `src/contexts/AppContext.tsx` | `POSTING_REVERSAL` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 23 | `handleFulfillOrder` | `src/features/host/MiniMartPages.tsx` | `RETAIL_FULFILL` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 24 | `handleReturnOrder` | `src/features/host/MiniMartPages.tsx` | `RETAIL_RETURN` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+| 25 | `handleStockIn` | `src/features/host/MiniMartPages.tsx` | `STOCK_ADJUSTMENT` | V3.1 (`runAppTransaction`) | Yes | Yes | N/A (non-fin) | Yes |
+| 26 | Enterprise Ops transfers/close/reopen/GRN | `src/features/host/EnterpriseOpsPages.tsx` | `INTERNAL_TRANSFER`, `PERIOD_CLOSE`, `POST_LOCK_ADJUSTMENT`, `PROCUREMENT_RECEIPT` | V3.1 (`runAppTransaction`) | Yes | Yes | Yes | Yes |
+
+## Non-Financial / Legacy Sync Helpers (Documented Honestly)
+Các thao tác không phát sinh bút toán kế toán trực tiếp vẫn chạy đồng bộ trong `AppContext.tsx` qua `mutateState`/`setState` (giữ nguyên do Feature Freeze):
+- `recalculateInvoice` (tính lại bản nháp chưa phát hành)
+- `approveRoomTransferOrder` / `cancelRoomTransferOrder` (cập nhật trạng thái lệnh nháp)
+- `addContractAppendix`, `addDebtPromise`, `createQRCode`, `revokeQRCode`, `updateAssetStatus`, `addStaffMember`

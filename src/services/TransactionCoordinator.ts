@@ -1,52 +1,17 @@
 import type { AuditLog, IdempotencyRecord, MonthEndClosingRecord, UserRole } from "@/src/types/domain";
 import { EnterpriseOpsService } from "./EnterpriseOpsService";
 
-export type TransactionDomain =
-  | "PAYMENT_RECEIPT"
-  | "MULTI_INVOICE_PAYMENT"
-  | "EXPENSE_PAYMENT"
-  | "DEPOSIT_RECEIPT"
-  | "DEPOSIT_REFUND"
-  | "DEPOSIT_TRANSFER"
-  | "OWNER_PAYOUT"
-  | "BROKER_COMMISSION"
-  | "INTERNAL_TRANSFER"
-  | "RETAIL_SALE"
-  | "RETAIL_FULFILL"
-  | "PROCUREMENT_RECEIPT"
-  | "WAREHOUSE_TRANSFER"
-  | "STOCK_ADJUSTMENT"
-  | "RETAIL_RETURN"
-  | "RETAIL_REFUND"
-  | "CONTAINER_DELIVERY"
-  | "CONTAINER_RETURN"
-  | "SUPPLIER_PAYMENT"
-  | "INVOICE_ADJUSTMENT"
-  | "ROOM_TRANSFER"
-  | "CONTRACT_TERMINATION"
-  | "PERIOD_CLOSE"
-  | "POST_LOCK_ADJUSTMENT";
+import {
+  ALL_TRANSACTION_DOMAINS,
+  TRANSACTION_DOMAIN_POLICIES,
+  type RegisteredTransactionDomain,
+} from "./TransactionPolicyRegistry";
 
-export const FINANCIAL_DOMAINS: ReadonlySet<TransactionDomain> = new Set<TransactionDomain>([
-  "PAYMENT_RECEIPT",
-  "MULTI_INVOICE_PAYMENT",
-  "EXPENSE_PAYMENT",
-  "DEPOSIT_RECEIPT",
-  "DEPOSIT_REFUND",
-  "DEPOSIT_TRANSFER",
-  "OWNER_PAYOUT",
-  "BROKER_COMMISSION",
-  "INTERNAL_TRANSFER",
-  "RETAIL_SALE",
-  "RETAIL_FULFILL",
-  "PROCUREMENT_RECEIPT",
-  "RETAIL_RETURN",
-  "RETAIL_REFUND",
-  "SUPPLIER_PAYMENT",
-  "INVOICE_ADJUSTMENT",
-  "PERIOD_CLOSE",
-  "POST_LOCK_ADJUSTMENT",
-]);
+export type TransactionDomain = RegisteredTransactionDomain;
+
+export const FINANCIAL_DOMAINS: ReadonlySet<TransactionDomain> = new Set<TransactionDomain>(
+  ALL_TRANSACTION_DOMAINS.filter((d) => TRANSACTION_DOMAIN_POLICIES[d].isFinancial)
+);
 
 export type TransactionErrorCode =
   | "VALIDATION_ERROR"
@@ -247,6 +212,8 @@ export const TransactionCoordinator = {
       loadAuthoritativeState?: () => Promise<{ ok: boolean; state?: TState; revision?: number; idempotencyRegistry?: IdempotencyRecord[]; error?: string }>;
       /** Reads owning organization directly from authoritative loaded state (preferred over caller-supplied resourceOrganizationId). */
       resolveResourceOrgId?: (authoritativeState: TState) => string | undefined;
+      /** Reads authoritative month-end closings directly from loaded state so stale caller arrays cannot bypass locks. */
+      resolveMonthEndClosings?: (authoritativeState: TState) => MonthEndClosingRecord[] | undefined;
       validate: (authoritativeState: TState) => { ok: boolean; error?: string };
       execute: (authoritativeState: TState) => {
         ok: boolean;
@@ -265,7 +232,7 @@ export const TransactionCoordinator = {
         nextState: TState,
         expectedRevision?: number,
         meta?: { auditLog: AuditLog; idempotencyRecord: IdempotencyRecord }
-      ) => Promise<{ ok: boolean; conflict?: boolean; error?: string; revision?: number }>;
+      ) => Promise<{ ok: boolean; duplicate?: boolean; conflict?: boolean; error?: string; revision?: number; persistedAt?: string }>;
       notify?: (result: { nextState: TState; payload?: TPayload; auditLog: AuditLog }) => void;
     }
   ): Promise<TransactionResult<TState, TPayload>> {
@@ -362,15 +329,27 @@ export const TransactionCoordinator = {
 
     activeLocks.add(namespaceKey);
     try {
-      // 2. Role Authorization
-      if (!isSystemPolicyActive && ctx.allowedRoles && !ctx.allowedRoles.includes(ctx.actorRole!)) {
-        return {
-          ok: false,
-          unauthorized: true,
-          errorCode: "AUTHORIZATION_ERROR",
-          error: `Vai trò "${ctx.actorRole}" không có quyền thực hiện nghiệp vụ ${ctx.domain}.`,
-          stepsCompleted,
-        };
+      // 2. Role Authorization (policy allow-list is authoritative — caller cannot widen privileges)
+      const domainPolicy = TRANSACTION_DOMAIN_POLICIES[ctx.domain];
+      if (!isSystemPolicyActive) {
+        if (domainPolicy && !domainPolicy.allowedRoles.includes(ctx.actorRole!)) {
+          return {
+            ok: false,
+            unauthorized: true,
+            errorCode: "AUTHORIZATION_ERROR",
+            error: `Vai trò "${ctx.actorRole}" không nằm trong chính sách quyền hệ thống cho ${ctx.domain}.`,
+            stepsCompleted,
+          };
+        }
+        if (ctx.allowedRoles && !ctx.allowedRoles.includes(ctx.actorRole!)) {
+          return {
+            ok: false,
+            unauthorized: true,
+            errorCode: "AUTHORIZATION_ERROR",
+            error: `Vai trò "${ctx.actorRole}" không có quyền thực hiện nghiệp vụ ${ctx.domain}.`,
+            stepsCompleted,
+          };
+        }
       }
       stepsCompleted.push("AUTHORIZE");
 
@@ -504,10 +483,13 @@ export const TransactionCoordinator = {
       }
       stepsCompleted.push("CHECK_IDEMPOTENCY");
 
-      // 7. Check Period Lock
+      // 7. Check Period Lock (prefer authoritative monthEndClosings loaded from storage)
+      const authoritativeClosings = handlers.resolveMonthEndClosings
+        ? handlers.resolveMonthEndClosings(authState)
+        : ctx.monthEndClosings;
       if (
         ctx.accountingPeriod &&
-        EnterpriseOpsService.isPeriodLocked(ctx.monthEndClosings, ctx.organizationId, ctx.accountingPeriod)
+        EnterpriseOpsService.isPeriodLocked(authoritativeClosings, ctx.organizationId, ctx.accountingPeriod)
       ) {
         return {
           ok: false,
@@ -679,8 +661,9 @@ export const TransactionCoordinator = {
         };
       }
       let committedRevision = plannedRevision;
+      let persistedDuplicate = false;
       if (handlers.persist) {
-        let persistRes: { ok: boolean; conflict?: boolean; error?: string; revision?: number };
+        let persistRes: { ok: boolean; duplicate?: boolean; conflict?: boolean; error?: string; revision?: number; persistedAt?: string };
         try {
           persistRes = await handlers.persist(stateToPersist, ctx.expectedRevision ?? authRevision, {
             auditLog,
@@ -703,6 +686,7 @@ export const TransactionCoordinator = {
             stepsCompleted,
           };
         }
+        persistedDuplicate = Boolean(persistRes.duplicate);
         if (persistRes.revision !== undefined) {
           committedRevision = persistRes.revision;
           idempotencyRecord.commitRevision = persistRes.revision;
@@ -712,7 +696,7 @@ export const TransactionCoordinator = {
 
       // 12. Confirm & Notify (isolated try/catch — notify failure NEVER retries a committed tx)
       stepsCompleted.push("CONFIRM");
-      if (handlers.notify) {
+      if (handlers.notify && !persistedDuplicate) {
         try {
           handlers.notify({ nextState: stateToPersist, payload: execRes.payload, auditLog });
         } catch {
@@ -723,6 +707,7 @@ export const TransactionCoordinator = {
 
       return {
         ok: true,
+        duplicate: persistedDuplicate || undefined,
         nextState: stateToPersist,
         payload: execRes.payload,
         transactionRef,

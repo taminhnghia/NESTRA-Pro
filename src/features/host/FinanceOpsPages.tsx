@@ -22,10 +22,10 @@ export function CashbookPage() {
   const [category, setCategory] = useState("Thu dịch vụ phát sinh");
   const [desc, setDesc] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accountId || amount <= 0) return;
-    addCashTransaction({
+    const res = await addCashTransaction({
       organizationId: orgId,
       accountId,
       type,
@@ -37,7 +37,7 @@ export function CashbookPage() {
       description: desc.trim() || category,
       date: new Date().toISOString().slice(0, 10),
     });
-    setDesc("");
+    if (res.ok) setDesc("");
   };
 
   return (
@@ -127,10 +127,10 @@ export function ExpensesPage() {
   const [description, setDescription] = useState("");
   const [vendorName, setVendorName] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (amount <= 0) return;
-    addExpense({
+    const res = await addExpense({
       organizationId: orgId,
       category,
       amount,
@@ -139,8 +139,10 @@ export function ExpensesPage() {
       vendorName: vendorName.trim() || undefined,
       expenseClass: "OPEX",
     });
-    setDescription("");
-    setVendorName("");
+    if (res.ok) {
+      setDescription("");
+      setVendorName("");
+    }
   };
 
   return (

@@ -1,8 +1,9 @@
-# GIỚI HẠN ĐÃ BIẾT (KNOWN LIMITATIONS — V2.0.0)
+# NESTRA Pro — Known Limitations (MEGA RELEASE 06)
 
-1. **Lưu trữ cục bộ trình duyệt:** Mọi dữ liệu Demo được lưu trong IndexedDB trên thiết bị hiện tại; xóa dữ liệu trình duyệt sẽ làm mất dữ liệu nếu chưa xuất bản sao lưu JSON.
-2. **Không có giao dịch thật:** Thanh toán thuê phòng, chi trả hoa hồng, nâng cấp gói SaaS đều chạy ở chế độ `SIMULATION` (không thu/chi tiền thật).
-3. **Không điều khiển IoT thật:** Adapter khóa thông minh/đồng hồ là registry mô phỏng; không hỗ trợ khóa cửa từ xa và tuyệt đối không khóa cửa vì công nợ.
-4. **Copilot offline (Rule-based):** `BusinessCopilotService` sử dụng bộ luật bám sát dữ liệu tổ chức (`LOCAL_RULE_BASED`) thay vì gọi LLM trả phí.
-5. **Báo cáo hợp nhất nội bộ:** Chức năng loại trừ giao dịch nội bộ ở Enterprise Hub phục vụ quản trị nội bộ, không thay thế báo cáo tài chính hợp nhất kiểm toán.
-6. **Không có kiểm thử E2E trình duyệt tự động:** Mới kiểm chứng bằng Vitest (unit + integration), TypeScript `tsc --noEmit` và Vite build.
+1. **Client-Side Persistence Only (`IndexedDB`, `DB_VERSION = 4`):** Dữ liệu chỉ lưu trong trình duyệt của từng thiết bị, chưa đồng bộ server thời gian thực hay đa người dùng thật.
+2. **Demo Authorization ≠ Server-Side RBAC:** `TransactionPolicyRegistry` kiểm soát quyền trên IndexedDB phía client để ngăn sai sót nghiệp vụ trong Demo, chưa thay thế xác thực/phân quyền backend (JWT/RLS) khi thương mại hóa.
+3. **Playwright E2E Blocked in Container:** Container hiện không có `@playwright/test` và Chromium binary (`BLOCKED_ENVIRONMENT`). 40 case E01–E40 đã tách riêng sẵn sàng chạy trên GitHub Actions CI.
+4. **Live Vercel Deploy Not Executed:** Container không có Vercel CLI token để xác minh trực tiếp `https://nestra-pro.vercel.app/`.
+5. **No `.git` Metadata:** Workspace không chứa thư mục `.git` nên không thể xác nhận hash commit thực tế qua `git rev-parse HEAD`.
+6. **Non-Financial Helper Handlers Remain Sync:** Các thao tác không sinh bút toán trực tiếp (`recalculateInvoice`, `approveRoomTransferOrder`, `cancelRoomTransferOrder`, `addContractAppendix`, `addDebtPromise`, `createQRCode`, `revokeQRCode`) vẫn chạy đồng bộ theo phạm vi Feature Freeze.
+7. **Simulated External Integrations:** Thanh toán QR, eSign, IoT khóa cửa/camera, email/SMS/Zalo đều là chế độ Demo mô phỏng, tuân thủ nguyên tắc quyền riêng tư (không lắp camera phòng ngủ, không tự khóa cửa vì nợ tiền).

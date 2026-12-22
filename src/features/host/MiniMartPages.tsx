@@ -13,6 +13,7 @@ import {
 import { useApp } from "@/src/contexts/AppContext";
 import { MiniMartService } from "@/src/services/MiniMartService";
 import { runAppTransaction } from "@/src/services/TransactionRunner";
+import { resolveAccountingPeriodVN } from "@/src/services/TransactionPolicyRegistry";
 import type { RetailPaymentMethod, StoreProductRecord } from "@/src/types/domain";
 import { formatDateVN, formatVND } from "@/src/utils/format";
 
@@ -263,7 +264,7 @@ export function MiniMartHubPage() {
       account: currentAccount,
       organizationId: orgId,
       allowedRoles: ["landlord", "org_owner", "property_manager", "building_manager", "receptionist", "sales_staff", "accountant", "admin", "super_admin"],
-      accountingPeriod: new Date().toISOString().slice(0, 7),
+      accountingPeriod: resolveAccountingPeriodVN() ?? undefined,
       requireResourceOwnership: true,
       resolveResourceOrgId: (auth) =>
         (auth.retailOrders || []).find((o) => o.id === orderId)?.organizationId,
@@ -318,7 +319,7 @@ export function MiniMartHubPage() {
       account: currentAccount,
       organizationId: orgId,
       allowedRoles: ["landlord", "org_owner", "property_manager", "accountant", "admin", "super_admin"],
-      accountingPeriod: new Date().toISOString().slice(0, 7),
+      accountingPeriod: resolveAccountingPeriodVN() ?? undefined,
       requireResourceOwnership: true,
       resolveResourceOrgId: (auth) =>
         (auth.retailOrders || []).find((o) => o.id === orderId)?.organizationId,
@@ -379,7 +380,7 @@ export function MiniMartHubPage() {
       account: currentAccount,
       organizationId: orgId,
       allowedRoles: ["landlord", "org_owner", "property_manager", "building_manager", "receptionist", "sales_staff", "admin", "super_admin"],
-      accountingPeriod: new Date().toISOString().slice(0, 7),
+      accountingPeriod: resolveAccountingPeriodVN() ?? undefined,
       requireResourceOwnership: true,
       resolveResourceOrgId: (auth) =>
         (auth.storeProducts || []).find((x) => x.id === p.id)?.organizationId,

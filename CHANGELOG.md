@@ -1,5 +1,18 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.0.0] — MEGA RELEASE 06 (Feature Freeze & Release Certification — DEMO_READY)
+### Fixed
+- **TransactionRunner V3.1 Post-Commit Isolation**: Moved `onCommitted` strictly outside the `persist` callback; UI exceptions after IndexedDB commit keep `ok: true` with `syncError`, never retry persistence, and trigger authoritative state reload.
+- **Vietnam Timezone Accounting Period (`resolveAccountingPeriodVN`)**: Replaced UTC `.toISOString().slice(0, 7)` in `TransactionRunner`, `AppContext`, and `MiniMartPages` with `Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })` and strict validation (rejects invalid dates instead of falling back to UTC).
+- **Authoritative Month-End Lock**: `TransactionCoordinator` reads `monthEndClosings` from authoritative storage via `resolveMonthEndClosings`.
+- **Migrated Legacy Financial/Lifecycle Handlers**: Routed all 20 critical `AppContext.tsx` handlers (including `transferRoom`) through async `runAppTransaction` V3.1 and updated 7 UI caller files to `await` results properly.
+
+### Added
+- **Centralized 40-Domain Policy Registry (`src/services/TransactionPolicyRegistry.ts`)**: Hard-enforces `allowedRoles` intersection (callers cannot widen privileges), `requiresMembership`, `requireResourceOwnership`, `requiresAccountingPeriod`, `requiresAudit`, and `requiresIdempotency`.
+- **MEGA 06 Certification Suite (`src/tests/integration/mega06Certification.test.ts`)**: 19 tests covering V3.1 guarantees, VN timezone boundaries, financial scenarios F01–F08, room transfer maintenance guard, and backup JSON validation (**11/11 files, 170/170 tests PASS**).
+- **Split E2E Specs & CI Readiness**: Separated `tests/e2e/` into 5 dedicated spec files (40 individual `test(...)` blocks, E01–E40) + 3 focused smoke checks, added Playwright `webServer` preview config, and added `npm run build` before `npm run test:e2e` in `.github/workflows/ci.yml` (`BLOCKED_ENVIRONMENT` for Chromium in this container).
+- **Honest Release Docs**: Added/updated `MEGA_06_STATUS.md`, `TRANSACTION_ADOPTION_MATRIX.md`, `FINANCIAL_CERTIFICATION_REPORT.md`, `ROLE_PERMISSION_TEST_MATRIX.md`, `REAL_BUSINESS_E2E_REPORT.md`, `DATA_RECOVERY_REPORT.md`, `VERCEL_VERIFICATION_REPORT.md`, `PILOT_DEMO_GUIDE.md`, `RELEASE_GATE_REPORT.md`, `KNOWN_LIMITATIONS.md`, and `IMPLEMENTATION_RESUME.md`.
+
 ## [2.0.0] — 2026-12-21 (MEGA RELEASE 01: V1.3.0 → V2.0.0)
 ### Fixed (Phase 0 — Critical)
 - **Strict Identity Isolation**: Removed fallback to `propertyOwners[0]`, `brokers[0]`, `"own-1"`, and `!broker ||` filter leaks across `OwnerPortal` and `BrokerPortal` via `AccessScopeService`.

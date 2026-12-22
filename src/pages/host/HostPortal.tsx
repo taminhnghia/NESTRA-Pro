@@ -1065,8 +1065,8 @@ export function HostPortal() {
                 <div className="flex justify-end gap-2 pt-2">
                   <button onClick={() => setDepModalId(null)} className="px-4 py-2 rounded-xl border text-xs">Hủy</button>
                   <button
-                    onClick={() => {
-                      const res = recordDepositTransaction(depModalId, { type: depTxType, amount: depTxAmount, reason: depTxReason || "Giao dịch cọc Demo" });
+                    onClick={async () => {
+                      const res = await recordDepositTransaction(depModalId, { type: depTxType, amount: depTxAmount, reason: depTxReason || "Giao dịch cọc Demo" });
                       if (res.ok) setDepModalId(null);
                     }}
                     className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold"
@@ -1303,8 +1303,8 @@ export function HostPortal() {
                 <div className="flex justify-end gap-2">
                   <button onClick={() => setPayInvoiceId(null)} className="px-4 py-2 rounded-xl border text-xs">Hủy</button>
                   <button
-                    onClick={() => {
-                      const res = recordInvoicePayment(payInvoiceId, payAmount, "bank_transfer");
+                    onClick={async () => {
+                      const res = await recordInvoicePayment(payInvoiceId, payAmount, "bank_transfer");
                       if (res.ok) setPayInvoiceId(null);
                     }}
                     className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold"
