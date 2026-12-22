@@ -136,6 +136,66 @@ export const AccessScopeService = {
   },
 
   /**
+   * V2.1 — Resolves the strictly authorized ServiceProviderProfile for an account.
+   * NEVER falls back to providers[0] or "prv-1"!
+   */
+  resolveAuthorizedProvider(
+    account: DemoAccount | undefined,
+    providers: import("@/src/types/domain").ServiceProviderProfile[],
+    explicitAdminProviderId?: string
+  ): { provider?: import("@/src/types/domain").ServiceProviderProfile; check: ScopeCheckResult } {
+    if (!account) {
+      return { check: { allowed: false, code: "UNAUTHENTICATED", reason: "Chưa đăng nhập tài khoản hợp lệ." } };
+    }
+
+    if (GLOBAL_ADMIN_ROLES.includes(account.role)) {
+      if (!explicitAdminProviderId) {
+        return {
+          check: {
+            allowed: false,
+            code: "PERMISSION_DENIED",
+            reason: "Quản trị viên cần chọn rõ một nhà cung cấp cụ thể để xem cổng đối tác dịch vụ.",
+          },
+        };
+      }
+      const found = providers.find((p) => p.id === explicitAdminProviderId);
+      if (!found) {
+        return {
+          check: { allowed: false, code: "PERMISSION_DENIED", reason: "Không tìm thấy hồ sơ nhà cung cấp đã chọn." },
+        };
+      }
+      return { provider: found, check: { allowed: true } };
+    }
+
+    const byProviderId = account.providerId ? providers.find((p) => p.id === account.providerId) : undefined;
+    const byLinkedAccount = providers.find((p) => p.linkedAccountId && p.linkedAccountId === account.id);
+    const resolved = byProviderId || byLinkedAccount;
+
+    if (!resolved) {
+      return {
+        check: {
+          allowed: false,
+          code: "PERMISSION_DENIED",
+          reason:
+            "Tài khoản chưa được liên kết với hồ sơ Nhà cung cấp dịch vụ. Hệ thống không tự động hiển thị đơn của nhà cung cấp khác.",
+        },
+      };
+    }
+
+    if (account.organizationId && resolved.organizationId !== account.organizationId) {
+      return {
+        check: {
+          allowed: false,
+          code: "ORG_FORBIDDEN",
+          reason: "Nhà cung cấp không thuộc tổ chức được cấp quyền của tài khoản này.",
+        },
+      };
+    }
+
+    return { provider: resolved, check: { allowed: true } };
+  },
+
+  /**
    * Comprehensive scope check across Account -> Organization -> Branch -> Property -> Permission.
    */
   checkFullScope(input: {

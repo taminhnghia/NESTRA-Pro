@@ -1,5 +1,7 @@
 import type { V2AppStateExtensions } from "./v2";
+import type { V28AppStateExtensions } from "./v28";
 export * from "./v2";
+export * from "./v28";
 
 export type Language = "vi" | "en";
 
@@ -553,7 +555,12 @@ export interface Contract {
   actualEndDate?: string;
   settledAt?: string;
   paymentDay: number;
-  billingCycle?: "monthly" | "quarterly";
+  billingCycle?: "monthly" | "quarterly" | "daily" | "weekly" | "semi_annual" | "annual" | "custom";
+  contractType?: import("./v28").AdvancedContractType;
+  discountAmount?: number;
+  rentFreeDays?: number;
+  debtLimitAmount?: number;
+  allowRetailCredit?: boolean;
   status: ContractStatus;
   version: number;
   signatureType: "demo_simulated" | "esign_provider";
@@ -921,6 +928,7 @@ export interface DemoAccount {
   ownerId?: string;
   brokerId?: string;
   agencyId?: string;
+  providerId?: string;
   branchId?: string;
   assignedPropertyIds?: string[];
   defaultPath: string;
@@ -1179,7 +1187,7 @@ export interface QRCodeRecord {
   createdAt: string;
 }
 
-export interface AppStateData extends V2AppStateExtensions {
+export interface AppStateData extends V2AppStateExtensions, V28AppStateExtensions {
   schemaVersion?: string;
   dataVersion?: number;
   revision?: number;

@@ -372,8 +372,8 @@ export function PricingPage() {
   const { state, language, changeSubscriptionPlan, currentAccount } = useApp();
   const isEn = language === "en";
   const [audience, setAudience] = useState<"host" | "tenant">("host");
-  const orgId = currentAccount.organizationId || "org-1";
-  const activePlan = state.activePlanByOrg[orgId] || "host-pro";
+  const orgId = currentAccount.organizationId || "";
+  const activePlan = (orgId && state.activePlanByOrg[orgId]) || "host-pro";
 
   const plans = SUBSCRIPTION_PLANS.filter((p) => p.audience === audience).map((p) =>
     localizePlan(p, language)

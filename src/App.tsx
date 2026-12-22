@@ -24,6 +24,7 @@ const HostMiniSitePage = lazy(() => import("@/src/pages/public/CommunityPages").
 const CreateListingPage = lazy(() => import("@/src/pages/public/CommunityPages").then((m) => ({ default: m.CreateListingPage })));
 const QRResolverPage = lazy(() => import("@/src/pages/public/QRResolverPage").then((m) => ({ default: m.QRResolverPage })));
 const RentalSimulatorPage = lazy(() => import("@/src/pages/public/RentalSimulatorPage").then((m) => ({ default: m.RentalSimulatorPage })));
+const DemoCenterPage = lazy(() => import("@/src/pages/public/DemoCenterPage").then((m) => ({ default: m.DemoCenterPage })));
 
 // Lazy-loaded portals (splits heavy charts, ExcelJS & enterprise modules per role)
 const HostPortal = lazy(() => import("@/src/pages/host/HostPortal").then((m) => ({ default: m.HostPortal })));
@@ -98,6 +99,7 @@ export default function App() {
               {/* V1.3.0 Public Resolver & Simulator */}
               <Route path="/qr/:token" element={<QRResolverPage />} />
               <Route path="/tools/rental-business-simulator" element={<RentalSimulatorPage />} />
+              <Route path="/demo" element={<DemoCenterPage />} />
 
               {/* Owner Portal (Strict Owner Isolation) */}
               <Route path="/owner" element={<Navigate to="/owner/dashboard" replace />} />

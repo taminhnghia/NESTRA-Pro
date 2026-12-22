@@ -10,12 +10,14 @@ import {
   Zap,
   Link2,
   Bell,
+  ShoppingBag,
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from "recharts";
 import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayout";
 import { useApp } from "@/src/contexts/AppContext";
 import { TenantService } from "@/src/services/TenantService";
 import { DepositService } from "@/src/services/DepositService";
+import { TenantStoreSection } from "@/src/features/tenant/TenantStoreSection";
 import {
   formatArea,
   formatDateVN,
@@ -30,6 +32,7 @@ const TENANT_NAV: PortalNavItem[] = [
   { to: "/tenant/dashboard", label: "Tổng quan", icon: Home },
   { to: "/tenant/contracts", label: "Hợp đồng & Cọc", icon: FileText },
   { to: "/tenant/invoices", label: "Hóa đơn & Thanh toán", icon: Receipt },
+  { to: "/tenant/store", label: "Cửa hàng Mini Mart", icon: ShoppingBag },
   { to: "/tenant/utilities", label: "Điện nước", icon: Zap },
   { to: "/tenant/maintenance", label: "Báo sự cố", icon: Wrench },
   { to: "/tenant/expenses", label: "Chi phí chung", icon: Users },
@@ -707,11 +710,16 @@ export function TenantPortal() {
               <button
                 type="button"
                 onClick={() => {
+                  const visOrgId = activeContract?.organizationId || activeRoom?.organizationId || currentAccount.organizationId;
+                  if (!visOrgId || !activeRoom) {
+                    notify(isEn ? "No active room assigned." : "Chưa có phòng thuê đang hoạt động.", "warning");
+                    return;
+                  }
                   const rec = {
                     id: `vis-${Date.now()}`,
-                    organizationId: activeContract?.organizationId || "org-1",
-                    buildingId: activeRoom?.buildingId || "bld-1",
-                    roomId: activeRoom?.id || "rm-1",
+                    organizationId: visOrgId,
+                    buildingId: activeRoom.buildingId,
+                    roomId: activeRoom.id,
                     tenantId: tenantProfile?.id || currentAccount.id,
                     visitorName: isEn ? "Registered Guest (Demo)" : "Khách đến thăm (Demo)",
                     visitDate: new Date().toISOString().slice(0, 10),
@@ -745,6 +753,15 @@ export function TenantPortal() {
             </div>
           </div>
         </div>
+      )}
+
+      {(section === "store" || section === "cart" || section === "orders") && (
+        <TenantStoreSection
+          mode={section}
+          activeRoom={activeRoom || null}
+          activeContract={activeContract || null}
+          tenantId={tenantProfile?.id || currentAccount.id}
+        />
       )}
 
       {section === "notifications" && (

@@ -20,10 +20,11 @@ export function PartnerPortal() {
     ...item,
     label: t.partnerNav[item.to] || item.label,
   }));
-  const orgId = activeOrganization?.id || "org-1";
+  const orgId = activeOrganization?.id || "";
   const policies = state.commissionPolicies || [];
+  const scopedOrders = state.serviceOrders;
 
-  const totalOrdersValue = state.serviceOrders.reduce((s, o) => s + o.amount, 0);
+  const totalOrdersValue = scopedOrders.reduce((s, o) => s + o.amount, 0);
   // A05 FIX: Zero hardcoded 0.12! strictly driven by SERVICE_COMMISSION policy.
   const serviceCommissionResult = CommissionService.calculateServiceOrderCommission(
     policies,
@@ -51,7 +52,7 @@ export function PartnerPortal() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
             <p className="text-xs text-[#64748B]">{t.partner.kpiOrders}</p>
-            <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white mt-1 tabular-nums">{state.serviceOrders.length}</p>
+            <p className="font-mono text-2xl font-bold text-[#102A43] dark:text-white mt-1 tabular-nums">{scopedOrders.length}</p>
           </div>
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
             <p className="text-xs text-[#64748B]">{t.partner.kpiValue}</p>
@@ -93,7 +94,7 @@ export function PartnerPortal() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
-              {state.serviceOrders.map((o) => (
+              {scopedOrders.map((o) => (
                 <tr key={o.id}>
                   <td className="p-4 font-mono text-xs">{o.id}</td>
                   <td className="p-4 font-medium">{localizeServiceOrderTitle(o.title, language)}</td>

@@ -190,8 +190,10 @@ export function BrokerPortal() {
   const handleRegisterLead = (e: React.FormEvent) => {
     e.preventDefault();
     if (!leadForm.customerName.trim() || !leadForm.phone.trim()) return;
+    const orgId = currentAccount.organizationId || "";
+    if (!orgId) return;
     const res = registerBrokerLead({
-      organizationId: currentAccount.organizationId || "org-1",
+      organizationId: orgId,
       brokerId: broker.id,
       agencyId: broker.agencyId,
       customerName: leadForm.customerName,
@@ -211,20 +213,22 @@ export function BrokerPortal() {
     }
   };
 
+  const simOrgId = currentAccount.organizationId || "";
+  const simBuildingId = state.buildings.find((b) => b.organizationId === simOrgId)?.id || "";
   const simPolicy = CommissionService.resolvePolicy(state.commissionPolicies || [], {
-    organizationId: currentAccount.organizationId || "org-1",
+    organizationId: simOrgId,
     commissionType: "RENTAL_COMMISSION",
     monthlyRent: calcRent,
     rentalTermMonths: calcTerm,
-    buildingId: "bld-1",
+    buildingId: simBuildingId,
   });
   const simCalc = simPolicy
     ? CommissionService.calculate(simPolicy, {
-        organizationId: currentAccount.organizationId || "org-1",
+        organizationId: simOrgId,
         commissionType: "RENTAL_COMMISSION",
         monthlyRent: calcRent,
         rentalTermMonths: calcTerm,
-        buildingId: "bld-1",
+        buildingId: simBuildingId,
       })
     : null;
 

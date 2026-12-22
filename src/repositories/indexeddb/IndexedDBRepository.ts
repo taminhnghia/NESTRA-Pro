@@ -3,6 +3,7 @@ import { DEFAULT_BRAND_CONFIG } from "@/src/config/brand";
 import { DEFAULT_AVAILABILITY_CONFIG } from "@/src/services/AvailabilityService";
 import { generateSeedV13 } from "@/src/data/seed/seedV13";
 import { generateDefaultV2Collections } from "@/src/data/seed/masterDemoV2";
+import { generateExtraAssetsV28, generateSeedV28 } from "@/src/data/seed/seedV28";
 
 export const SCHEMA_VERSION = "2.0.0";
 export const SEED_VERSION = "2.0.0";
@@ -307,6 +308,12 @@ export function migrateStateToV13(raw: AppStateData): { state: AppStateData; rep
 export function migrateStateToV20(raw: AppStateData): { state: AppStateData; report: MigrationReport } {
   const { state: v13, report } = migrateStateToV13(raw);
   const v2 = generateDefaultV2Collections();
+  const v28 = generateSeedV28();
+  const extra = generateExtraAssetsV28();
+  const mergeById = <T extends { id: string }>(base: T[], added: T[]): T[] => {
+    const seen = new Set(base.map((x) => x.id));
+    return [...base, ...added.filter((x) => !seen.has(x.id))];
+  };
   const upgraded: AppStateData = {
     ...v13,
     schemaVersion: SCHEMA_VERSION,
@@ -324,13 +331,28 @@ export function migrateStateToV20(raw: AppStateData): { state: AppStateData; rep
     managedDocuments: raw.managedDocuments ?? v2.managedDocuments,
     subscriptions: raw.subscriptions ?? v2.subscriptions,
     platformRevenues: raw.platformRevenues ?? v2.platformRevenues,
-    serviceBookings: raw.serviceBookings ?? v2.serviceBookings,
+    serviceBookings: raw.serviceBookings ?? mergeById(v2.serviceBookings || [], extra.serviceBookings),
     communityPosts: raw.communityPosts ?? v2.communityPosts,
     visitorRegistrations: raw.visitorRegistrations ?? v2.visitorRegistrations,
     referrals: raw.referrals ?? v2.referrals,
     webhookLogs: raw.webhookLogs ?? v2.webhookLogs,
     supportTickets: raw.supportTickets ?? v2.supportTickets,
     savedSimScenarios: raw.savedSimScenarios ?? v2.savedSimScenarios,
+    // V2.8 additive collections (strictly preserved if already present)
+    ownerPayments: raw.ownerPayments ?? v28.ownerPayments,
+    serviceProviders: raw.serviceProviders ?? v28.serviceProviders,
+    roomOccupants: raw.roomOccupants ?? v28.roomOccupants,
+    warehouses: raw.warehouses ?? v28.warehouses,
+    inventoryMovements: raw.inventoryMovements ?? v28.inventoryMovements,
+    retailOrders: raw.retailOrders ?? v28.retailOrders,
+    containerTransactions: raw.containerTransactions ?? v28.containerTransactions,
+    cameras: raw.cameras ?? v28.cameras,
+    parkingLogs: raw.parkingLogs ?? v28.parkingLogs,
+    emergencyIncidents: raw.emergencyIncidents ?? v28.emergencyIncidents,
+    procurementOrders: raw.procurementOrders ?? v28.procurementOrders,
+    cashTransfers: raw.cashTransfers ?? v28.cashTransfers,
+    monthEndClosings: raw.monthEndClosings ?? v28.monthEndClosings,
+    budgetLines: raw.budgetLines ?? v28.budgetLines,
   };
   return { state: upgraded, report };
 }

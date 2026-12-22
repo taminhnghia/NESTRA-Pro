@@ -39,6 +39,7 @@ import { PropertyService } from "@/src/services/PropertyService";
 import { OperationsService } from "@/src/services/OperationsService";
 import { QRService } from "@/src/services/QRService";
 import { CommissionCoordinator, buildCommissionRequestId } from "@/src/services/CommissionCoordinator";
+import { OwnerPayoutCoordinator, buildOwnerPayoutRequestId } from "@/src/services/OwnerPayoutCoordinator";
 import { buildMasterDemoV2State } from "@/src/data/seed/masterDemoV2";
 import { IndexedDBRepository } from "@/src/repositories/indexeddb/IndexedDBRepository";
 import { AuditService } from "@/src/services/AuditService";
@@ -260,6 +261,16 @@ interface AppContextValue {
   upsertCommissionPolicy: (policy: CommissionPolicy) => void;
   approveCommissionEntitlement: (entitlementId: string) => { ok: boolean; error?: string };
   payCommissionEntitlement: (entitlementId: string, amount: number, options?: { requestId?: string; method?: "bank_transfer" | "cash" | "offset_demo" | "qr_demo"; note?: string }) => { ok: boolean; duplicate?: boolean; error?: string };
+  payCommissionEntitlementAsync: (entitlementId: string, amount: number, options?: { requestId?: string; method?: "bank_transfer" | "cash" | "offset_demo" | "qr_demo"; note?: string }) => Promise<{ ok: boolean; duplicate?: boolean; error?: string }>;
+  executeOwnerPayoutAsync: (input: {
+    settlementId: string;
+    cashAccountId: string;
+    amount: number;
+    requestId?: string;
+    method?: "bank_transfer" | "cash" | "offset_demo";
+    referenceCode?: string;
+    adjustmentNote?: string;
+  }) => Promise<{ ok: boolean; duplicate?: boolean; error?: string }>;
   reverseCommissionEntitlement: (entitlementId: string, reason: string) => { ok: boolean; error?: string };
   recordCommissionClawbackRefund: (clawbackId: string, amount: number, requestId?: string, note?: string) => { ok: boolean; error?: string };
   createCommissionDispute: (entitlementId: string, reason: string) => { ok: boolean; error?: string };
@@ -269,6 +280,7 @@ interface AppContextValue {
   reverseFinancialPosting: (postingId: string, reason: string) => { ok: boolean; error?: string };
   toggleAutomationRule: (ruleId: string) => void;
   mutateState: (updater: (prev: AppStateData) => AppStateData) => void;
+  commitStateAsync: (updater: (latest: AppStateData) => { ok: boolean; nextState?: AppStateData; error?: string }) => Promise<{ ok: boolean; error?: string }>;
   loadMasterDemoV2: () => { ok: boolean; alreadyLoaded: boolean };
 }
 
@@ -2359,8 +2371,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createLeadDispute: AppContextValue["createLeadDispute"] = (leadRegistrationId, claimantBrokerId, respondentBrokerId, reason) => {
+    const reg = (state.leadRegistrations || []).find((r) => r.id === leadRegistrationId);
+    const resolvedOrgId = reg?.organizationId || activeOrganization?.id;
+    if (!resolvedOrgId) {
+      notify("Không xác định được tổ chức hợp lệ cho tranh chấp này.", "error");
+      return;
+    }
     const dispute = BrokerNetworkService.createLeadDispute({
-      organizationId: activeOrganization?.id || "org-1",
+      organizationId: resolvedOrgId,
       leadRegistrationId,
       claimantBrokerId,
       respondentBrokerId,
@@ -2410,6 +2428,197 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   };
 
+  const commitInFlightRef = React.useRef(false);
+
+  const commitStateAsync: AppContextValue["commitStateAsync"] = useCallback(
+    async (updater) => {
+      if (commitInFlightRef.current) {
+        return { ok: false, error: "Đang xử lý giao dịch khác — vui lòng chờ hoàn tất (chống double-click)." };
+      }
+      commitInFlightRef.current = true;
+      try {
+        // 1. Read authoritative latest state from IndexedDB when available
+        const authoritative = (await IndexedDBRepository.loadState()) ?? state;
+        const baseRevision = authoritative.revision ?? revisionRef.current;
+
+        // 2. Run pure validation & transition logic
+        const out = updater(authoritative);
+        if (!out.ok || !out.nextState) {
+          return { ok: false, error: out.error || "Giao dịch không hợp lệ." };
+        }
+
+        // 3. Persist FIRST and wait for IndexedDB tx.oncomplete (NEVER fake success!)
+        const saveRes = await IndexedDBRepository.saveStateWithRevision(
+          { ...out.nextState, updatedAt: new Date().toISOString() },
+          baseRevision
+        );
+        if (!saveRes.ok) {
+          if (saveRes.conflict) {
+            const reloaded = await IndexedDBRepository.loadState();
+            if (reloaded) {
+              skipNextPersistRef.current = true;
+              revisionRef.current = reloaded.revision ?? baseRevision;
+              setState(reloaded);
+            }
+          }
+          setStorageStatus((prev) => ({ ...prev, available: !saveRes.quotaExceeded, error: saveRes.error, revision: saveRes.revision }));
+          return { ok: false, error: saveRes.error || "Ghi dữ liệu vào IndexedDB thất bại — đã hủy để bảo toàn số dư." };
+        }
+
+        // 4. Only update UI AFTER IndexedDB transaction commits cleanly
+        const committedState: AppStateData = {
+          ...out.nextState,
+          revision: saveRes.revision,
+          lastPersistedAt: saveRes.persistedAt,
+        };
+        skipNextPersistRef.current = true;
+        revisionRef.current = saveRes.revision;
+        setState(committedState);
+        setStorageStatus({
+          available: true,
+          hydrated: true,
+          revision: saveRes.revision,
+          lastPersistedAt: saveRes.persistedAt,
+        });
+        eventBus.emit("STATE_SYNCED", { organizationId: activeOrganization?.id });
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : "Lỗi bất ngờ khi ghi IndexedDB.",
+        };
+      } finally {
+        commitInFlightRef.current = false;
+      }
+    },
+    [state, activeOrganization]
+  );
+
+  const payCommissionEntitlementAsync: AppContextValue["payCommissionEntitlementAsync"] = async (entitlementId, amount, options) => {
+    const reqId = options?.requestId || buildCommissionRequestId(entitlementId);
+    let wasDuplicate = false;
+    let finalStatus = "";
+    const commitRes = await commitStateAsync((latest) => {
+      const ent = (latest.commissionEntitlements || []).find((e) => e.id === entitlementId);
+      if (!ent) return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
+      const res = CommissionCoordinator.executeCommissionPayment({
+        entitlement: ent,
+        amount,
+        requestId: reqId,
+        method: options?.method,
+        note: options?.note,
+        actor: currentAccount.name,
+        existingPayments: latest.commissionPayments || [],
+        existingPostings: latest.financialPostings || [],
+        expectedRevision: latest.revision ?? revisionRef.current,
+        currentRevision: latest.revision ?? revisionRef.current,
+      });
+      if (!res.ok) return { ok: false, error: res.error || "Thanh toán hoa hồng thất bại." };
+      if (res.duplicate) {
+        wasDuplicate = true;
+        return { ok: true, nextState: latest };
+      }
+      finalStatus = res.updatedEntitlement?.status || "";
+      return {
+        ok: true,
+        nextState: {
+          ...latest,
+          commissionEntitlements: (latest.commissionEntitlements || []).map((e) =>
+            e.id === entitlementId ? res.updatedEntitlement! : e
+          ),
+          commissionPayments: res.paymentRecord
+            ? [res.paymentRecord, ...(latest.commissionPayments || [])]
+            : latest.commissionPayments,
+          financialPostings: res.posting
+            ? [res.posting, ...(latest.financialPostings || [])]
+            : latest.financialPostings,
+          commissionWorkflowEvents: res.workflowEvent
+            ? [res.workflowEvent, ...(latest.commissionWorkflowEvents || [])]
+            : latest.commissionWorkflowEvents,
+          auditLogs: res.auditLog ? [res.auditLog, ...latest.auditLogs] : latest.auditLogs,
+        },
+      };
+    });
+    if (!commitRes.ok) {
+      notify(commitRes.error || "Lưu giao dịch hoa hồng thất bại.", "error");
+      return { ok: false, error: commitRes.error };
+    }
+    if (wasDuplicate) {
+      notify("Yêu cầu trùng requestId đã được xử lý trước đó — không ghi nhận trùng.", "info");
+      return { ok: true, duplicate: true };
+    }
+    notify(
+      finalStatus === "PAID"
+        ? "Đã thanh toán đủ hoa hồng & lưu bền vững vào IndexedDB."
+        : "Đã thanh toán từng phần hoa hồng & lưu bền vững vào IndexedDB.",
+      "success"
+    );
+    return { ok: true };
+  };
+
+  const executeOwnerPayoutAsync: AppContextValue["executeOwnerPayoutAsync"] = async (input) => {
+    const reqId = input.requestId || buildOwnerPayoutRequestId(input.settlementId);
+    let wasDuplicate = false;
+    let remainingAfter = 0;
+    const commitRes = await commitStateAsync((latest) => {
+      const settlement = (latest.ownerSettlements || []).find((s) => s.id === input.settlementId);
+      if (!settlement) return { ok: false, error: "Không tìm thấy kỳ đối soát chủ nhà." };
+      const cashAccount = (latest.cashAccounts || []).find((a) => a.id === input.cashAccountId);
+      const res = OwnerPayoutCoordinator.executePayout({
+        settlement,
+        cashAccount,
+        amount: input.amount,
+        requestId: reqId,
+        method: input.method,
+        referenceCode: input.referenceCode,
+        adjustmentNote: input.adjustmentNote,
+        actor: currentAccount.name,
+        existingOwnerPayments: latest.ownerPayments || [],
+        existingCashTransactions: latest.cashTransactions || [],
+        existingPostings: latest.financialPostings || [],
+        depositsHeld: latest.deposits || [],
+      });
+      if (!res.ok) return { ok: false, error: res.error || "Chi trả chủ nhà thất bại." };
+      if (res.duplicate) {
+        wasDuplicate = true;
+        return { ok: true, nextState: latest };
+      }
+      remainingAfter = res.updatedSettlement?.remainingAmount ?? 0;
+      return {
+        ok: true,
+        nextState: {
+          ...latest,
+          ownerSettlements: (latest.ownerSettlements || []).map((s) =>
+            s.id === settlement.id ? res.updatedSettlement! : s
+          ),
+          ownerPayments: res.ownerPayment
+            ? [res.ownerPayment, ...(latest.ownerPayments || [])]
+            : latest.ownerPayments,
+          cashTransactions: res.cashTransaction
+            ? [res.cashTransaction, ...(latest.cashTransactions || [])]
+            : latest.cashTransactions,
+          financialPostings: res.posting
+            ? [res.posting, ...(latest.financialPostings || [])]
+            : latest.financialPostings,
+          auditLogs: res.auditLog ? [res.auditLog, ...latest.auditLogs] : latest.auditLogs,
+        },
+      };
+    });
+    if (!commitRes.ok) {
+      notify(commitRes.error || "Chi trả chủ nhà thất bại.", "error");
+      return { ok: false, error: commitRes.error };
+    }
+    if (wasDuplicate) {
+      notify("Yêu cầu trùng requestId đã được xử lý trước đó — không chi trùng.", "info");
+      return { ok: true, duplicate: true };
+    }
+    notify(
+      `Đã chi trả chủ nhà & cập nhật sổ quỹ, bút toán, Owner Portal nguyên tử (còn lại: ${remainingAfter.toLocaleString("vi-VN")} đ).`,
+      "success"
+    );
+    return { ok: true };
+  };
+
   const payCommissionEntitlement: AppContextValue["payCommissionEntitlement"] = (entitlementId, amount, options) => {
     const ent = (state.commissionEntitlements || []).find((e) => e.id === entitlementId);
     if (!ent) return { ok: false, error: "Không tìm thấy khoản hoa hồng." };
@@ -2452,9 +2661,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
     notify(
       res.updatedEntitlement?.status === "PAID"
-        ? "Đã thanh toán đủ hoa hồng & ghi bút toán nguyên tử."
-        : "Đã thanh toán từng phần hoa hồng & ghi bút toán nguyên tử.",
-      "success"
+        ? "Đã gửi lệnh thanh toán đủ hoa hồng (đang lưu IndexedDB...)."
+        : "Đã gửi lệnh thanh toán từng phần hoa hồng (đang lưu IndexedDB...).",
+      "info"
     );
     return { ok: true };
   };
@@ -2764,6 +2973,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         upsertCommissionPolicy,
         approveCommissionEntitlement,
         payCommissionEntitlement,
+        payCommissionEntitlementAsync,
+        executeOwnerPayoutAsync,
         reverseCommissionEntitlement,
         recordCommissionClawbackRefund,
         createCommissionDispute,
@@ -2773,6 +2984,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         reverseFinancialPosting,
         toggleAutomationRule,
         mutateState,
+        commitStateAsync,
         loadMasterDemoV2,
       }}
     >

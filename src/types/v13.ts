@@ -852,13 +852,23 @@ export interface VehicleRegistrationRecord {
 export interface StoreProductRecord {
   id: string;
   organizationId: string;
+  warehouseId?: string;
   sku: string;
+  barcode?: string;
   name: string;
   category: string;
   unit: string;
+  unitConversionNote?: string;
   costPrice: number;
   salePrice: number;
   stockQty: number;
+  minStockQty?: number;
+  supplierId?: string;
+  batchCode?: string;
+  expiryDate?: string;
+  locationNote?: string;
+  imageUrl?: string;
+  status?: "ACTIVE" | "INACTIVE";
   isReturnableContainer?: boolean;
   depositAmount?: number;
 }

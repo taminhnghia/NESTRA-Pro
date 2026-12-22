@@ -7,14 +7,16 @@ import {
   FileSpreadsheet,
   Lock,
   Plus,
+  ShieldAlert,
   TrendingUp,
   Wallet,
 } from "lucide-react";
 import { useApp } from "@/src/contexts/AppContext";
 import { CashFlowForecastService, type ForecastHorizon } from "@/src/services/CashFlowForecastService";
+import { buildOwnerPayoutRequestId, computeCashAccountBalance } from "@/src/services/OwnerPayoutCoordinator";
 import { OwnerSettlementService } from "@/src/services/OwnerSettlementService";
 import { ProfitabilityService, type CostAllocationMethod } from "@/src/services/ProfitabilityService";
-import type { OwnerSettlementFormula } from "@/src/types/domain";
+import type { OwnerSettlementFormula, ProfitabilityMode } from "@/src/types/domain";
 import { formatDateVN, formatVND } from "@/src/utils/format";
 
 const FORMULA_LABELS: Record<OwnerSettlementFormula, string> = {
@@ -28,15 +30,32 @@ const FORMULA_LABELS: Record<OwnerSettlementFormula, string> = {
 };
 
 export function OwnerSettlementsPage() {
-  const { state, activeOrganization, currentAccount, mutateState, language } = useApp();
-  const orgId = activeOrganization?.id || "org-1";
-  const settlements = (state.ownerSettlements || []).filter((s) => s.organizationId === orgId);
-  const owners = (state.propertyOwners || []).filter((o) => o.organizationId === orgId);
-  const properties = (state.properties || []).filter((p) => p.organizationId === orgId);
+  const { state, activeOrganization, currentAccount, mutateState, executeOwnerPayoutAsync, language } = useApp();
+  const orgId = activeOrganization?.id;
+  const settlements = useMemo(
+    () => (orgId ? (state.ownerSettlements || []).filter((s) => s.organizationId === orgId) : []),
+    [state.ownerSettlements, orgId]
+  );
+  const owners = useMemo(
+    () => (orgId ? (state.propertyOwners || []).filter((o) => o.organizationId === orgId) : []),
+    [state.propertyOwners, orgId]
+  );
+  const properties = useMemo(
+    () => (orgId ? (state.properties || []).filter((p) => p.organizationId === orgId) : []),
+    [state.properties, orgId]
+  );
+  const cashAccounts = useMemo(
+    () => (orgId ? (state.cashAccounts || []).filter((a) => a.organizationId === orgId) : []),
+    [state.cashAccounts, orgId]
+  );
+  const ownerPayments = useMemo(
+    () => (orgId ? (state.ownerPayments || []).filter((p) => p.organizationId === orgId) : []),
+    [state.ownerPayments, orgId]
+  );
 
   const [form, setForm] = useState({
-    ownerId: owners[0]?.id || "own-1",
-    propertyId: properties[0]?.id || "prop-bld-1",
+    ownerId: owners[0]?.id || "",
+    propertyId: properties[0]?.id || "",
     period: new Date().toISOString().slice(0, 7),
     formula: "PERCENT_PROFIT" as OwnerSettlementFormula,
     basisType: "COLLECTED" as "ACCRUED" | "COLLECTED",
@@ -51,6 +70,10 @@ export function OwnerSettlementsPage() {
   });
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [payoutDrafts, setPayoutDrafts] = useState<Record<string, string>>({});
+  const [payoutAccounts, setPayoutAccounts] = useState<Record<string, string>>({});
+  const [payoutRefs, setPayoutRefs] = useState<Record<string, string>>({});
+  const [payoutRequestIds, setPayoutRequestIds] = useState<Record<string, string>>({});
+  const [payoutBusyId, setPayoutBusyId] = useState<string | null>(null);
   const [editRevDrafts, setEditRevDrafts] = useState<Record<string, string>>({});
 
   const preview = useMemo(
@@ -62,10 +85,27 @@ export function OwnerSettlementsPage() {
     [form]
   );
 
+  if (!orgId) {
+    return (
+      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#FF6846]/30 flex items-center gap-3 text-sm">
+        <ShieldAlert className="w-5 h-5 text-[#FF6846]" />
+        <span>Vui lòng chọn tổ chức hợp lệ trước khi xem đối soát chủ nhà.</span>
+      </div>
+    );
+  }
+
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedOwnerId = form.ownerId || owners[0]?.id;
+    const resolvedPropId = form.propertyId || properties[0]?.id;
+    if (!resolvedOwnerId || !resolvedPropId) {
+      setFeedback({ type: "err", text: "Cần có ít nhất 1 chủ sở hữu và 1 bất động sản thuộc tổ chức này." });
+      return;
+    }
     const created = OwnerSettlementService.createSettlement({
       ...form,
+      ownerId: resolvedOwnerId,
+      propertyId: resolvedPropId,
       openingBalance: 0,
       organizationId: orgId,
       actor: currentAccount.name,
@@ -108,25 +148,55 @@ export function OwnerSettlementsPage() {
     setFeedback({ type: "ok", text: "Đã cập nhật nháp kỳ đối soát." });
   };
 
-  const handlePayout = (id: string, maxAmt: number) => {
+  const handlePayout = async (id: string, maxAmt: number) => {
+    if (payoutBusyId) return;
     const target = settlements.find((s) => s.id === id);
     if (!target) return;
+    const cashAccountId = payoutAccounts[id] || cashAccounts[0]?.id || "";
     const amt = Number(payoutDrafts[id] ?? maxAmt);
-    const res = OwnerSettlementService.recordPayout(target, amt, currentAccount.name);
-    if (!res.ok || !res.updated) {
-      setFeedback({ type: "err", text: res.error || "Không thể ghi nhận chi trả." });
-      return;
+    const stableReqId = payoutRequestIds[id] || buildOwnerPayoutRequestId(id);
+    if (!payoutRequestIds[id]) {
+      setPayoutRequestIds((p) => ({ ...p, [id]: stableReqId }));
     }
-    mutateState((prev) => ({
-      ...prev,
-      ownerSettlements: (prev.ownerSettlements || []).map((s) => (s.id === id ? res.updated! : s)),
-    }));
-    setPayoutDrafts((prev) => {
-      const n = { ...prev };
-      delete n[id];
-      return n;
-    });
-    setFeedback({ type: "ok", text: `Đã chi trả ${formatVND(amt, false, language)} cho chủ sở hữu.` });
+
+    setPayoutBusyId(id);
+    try {
+      const res = await executeOwnerPayoutAsync({
+        settlementId: id,
+        cashAccountId,
+        amount: amt,
+        requestId: stableReqId,
+        method: cashAccounts.find((a) => a.id === cashAccountId)?.type === "cash" ? "cash" : "bank_transfer",
+        referenceCode: payoutRefs[id] || undefined,
+      });
+      if (!res.ok) {
+        setFeedback({ type: "err", text: res.error || "Chi trả chủ nhà thất bại — không thay đổi số dư." });
+        return;
+      }
+      setPayoutDrafts((prev) => {
+        const n = { ...prev };
+        delete n[id];
+        return n;
+      });
+      setPayoutRequestIds((prev) => {
+        const n = { ...prev };
+        delete n[id];
+        return n;
+      });
+      setPayoutRefs((prev) => {
+        const n = { ...prev };
+        delete n[id];
+        return n;
+      });
+      setFeedback({
+        type: "ok",
+        text: res.duplicate
+          ? "Yêu cầu trùng requestId đã được xử lý trước đó — không chi trùng."
+          : `Đã chi trả ${formatVND(amt, false, language)} nguyên tử (Sổ quỹ + Bút toán + Owner Portal + Audit).`,
+      });
+    } finally {
+      setPayoutBusyId(null);
+    }
   };
 
   return (
@@ -134,12 +204,30 @@ export function OwnerSettlementsPage() {
       <div>
         <h1 className="text-xl font-bold text-[#102A43] dark:text-white flex items-center gap-2">
           <FileSpreadsheet className="w-5 h-5 text-[#00A982]" />
-          Trung tâm Đối soát Chủ nhà (7 công thức & Khóa Snapshot)
+          Trung tâm Đối soát Chủ nhà (7 công thức, Khóa Snapshot & Chi trả Nguyên tử)
         </h1>
         <p className="text-xs text-[#64748B]">
-          Không tính tiền cọc khách thuê vào doanh thu hợp lệ. Sau khi duyệt, snapshot bị khóa và chặn sửa trực tiếp.
+          Mỗi lần chi trả đồng bộ nguyên tử: Owner Settlement + OwnerPayment + FinancialPosting + CashTransaction + AuditLog + Owner Portal.
         </p>
       </div>
+
+      {/* Live Cash Accounts Strip */}
+      {cashAccounts.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {cashAccounts.map((acc) => {
+            const bal = computeCashAccountBalance(acc, state.cashTransactions || []);
+            return (
+              <div key={acc.id} className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs">
+                <div>
+                  <p className="font-semibold text-[#102A43] dark:text-white">{acc.name}</p>
+                  <p className="text-[#64748B]">{acc.type.toUpperCase()}</p>
+                </div>
+                <span className="font-mono font-bold text-[#007F64]">{formatVND(bal, false, language)}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {feedback && (
         <div className={`p-3 rounded-xl text-xs font-semibold ${feedback.type === "ok" ? "bg-[#E5F8F2] text-[#007F64]" : "bg-[#FFF1EE] text-[#FF6846]"}`}>
@@ -154,16 +242,14 @@ export function OwnerSettlementsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           <label className="space-y-1">
             <span className="text-xs text-[#64748B]">Chủ sở hữu</span>
-            <select value={form.ownerId} onChange={(e) => setForm({ ...form, ownerId: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent text-xs">
+            <select value={form.ownerId || owners[0]?.id || ""} onChange={(e) => setForm({ ...form, ownerId: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent text-xs">
               {owners.map((o) => <option key={o.id} value={o.id}>{o.ownerCode} · {o.name}</option>)}
-              {owners.length === 0 && <option value="own-1">own-1</option>}
             </select>
           </label>
           <label className="space-y-1">
             <span className="text-xs text-[#64748B]">Bất động sản</span>
-            <select value={form.propertyId} onChange={(e) => setForm({ ...form, propertyId: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent text-xs">
+            <select value={form.propertyId || properties[0]?.id || ""} onChange={(e) => setForm({ ...form, propertyId: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-transparent text-xs">
               {properties.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-              {properties.length === 0 && <option value="prop-bld-1">prop-bld-1</option>}
             </select>
           </label>
           <label className="space-y-1">
@@ -251,7 +337,18 @@ export function OwnerSettlementsPage() {
                 </>
               )}
               {["APPROVED", "PARTIALLY_PAID"].includes(s.status) && s.remainingAmount > 0 && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={payoutAccounts[s.id] || cashAccounts[0]?.id || ""}
+                    onChange={(e) => setPayoutAccounts((p) => ({ ...p, [s.id]: e.target.value }))}
+                    className="px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-transparent text-xs"
+                  >
+                    {cashAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} ({formatVND(computeCashAccountBalance(a, state.cashTransactions || []), true, language)})
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="number"
                     min={1}
@@ -259,10 +356,22 @@ export function OwnerSettlementsPage() {
                     placeholder={String(s.remainingAmount)}
                     value={payoutDrafts[s.id] ?? ""}
                     onChange={(e) => setPayoutDrafts((p) => ({ ...p, [s.id]: e.target.value }))}
-                    className="w-36 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono text-xs"
+                    className="w-32 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-transparent font-mono text-xs"
                   />
-                  <button type="button" onClick={() => handlePayout(s.id, s.remainingAmount)} className="px-3 py-1.5 rounded-lg bg-[#00A982] text-white text-xs font-semibold">
-                    Chi trả chủ nhà
+                  <input
+                    type="text"
+                    placeholder="Mã tham chiếu"
+                    value={payoutRefs[s.id] ?? ""}
+                    onChange={(e) => setPayoutRefs((p) => ({ ...p, [s.id]: e.target.value }))}
+                    className="w-28 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-transparent text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={payoutBusyId === s.id}
+                    onClick={() => handlePayout(s.id, s.remainingAmount)}
+                    className="px-3 py-1.5 rounded-lg bg-[#00A982] disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    {payoutBusyId === s.id ? "Đang lưu..." : "Chi trả chủ nhà"}
                   </button>
                 </div>
               )}
@@ -270,57 +379,120 @@ export function OwnerSettlementsPage() {
           </div>
         ))}
       </div>
+
+      {ownerPayments.length > 0 && (
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 overflow-x-auto">
+          <p className="px-4 py-3 font-bold text-xs text-[#102A43] dark:text-white border-b border-[#F1F5F9] dark:border-slate-800">
+            Lịch sử giao dịch chi trả chủ nhà (OwnerPaymentRecord)
+          </p>
+          <table className="w-full text-xs">
+            <thead className="text-[#64748B] border-b border-[#E2E8F0] dark:border-slate-800">
+              <tr>
+                <th className="text-left p-3">Mã tham chiếu</th>
+                <th className="text-left p-3">Kỳ</th>
+                <th className="text-left p-3">Request ID</th>
+                <th className="text-right p-3">Số tiền</th>
+                <th className="text-left p-3">Ngày chi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+              {ownerPayments.map((p) => (
+                <tr key={p.id}>
+                  <td className="p-3 font-mono font-semibold">{p.referenceCode || p.id}</td>
+                  <td className="p-3">{p.period}</td>
+                  <td className="p-3 font-mono text-[10px] text-[#64748B]">{p.requestId}</td>
+                  <td className="p-3 text-right font-mono font-bold text-[#007F64]">{formatVND(p.amount, false, language)}</td>
+                  <td className="p-3">{formatDateVN(p.paidAt.slice(0, 10))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
 
 export function ProfitabilityPage() {
   const { state, activeOrganization, language } = useApp();
-  const orgId = activeOrganization?.id || "org-1";
+  const orgId = activeOrganization?.id;
+  const [mode, setMode] = useState<ProfitabilityMode>("ACTUAL_OPERATION");
+  const [period, setPeriod] = useState<string>(() => new Date().toISOString().slice(0, 7));
   const [selectedBuildingId, setSelectedBuildingId] = useState<string>("ALL");
+  const [simOccPercent, setSimOccPercent] = useState<number>(85);
   const [allocPool, setAllocPool] = useState(10000000);
   const [allocMethod, setAllocMethod] = useState<CostAllocationMethod>("ROOMS");
 
-  const buildings = state.buildings.filter((b) => b.organizationId === orgId);
-  const scopedRooms = state.rooms.filter(
-    (r) => r.organizationId === orgId && (selectedBuildingId === "ALL" || r.buildingId === selectedBuildingId)
+  const buildings = useMemo(
+    () => (orgId ? state.buildings.filter((b) => b.organizationId === orgId) : []),
+    [state.buildings, orgId]
   );
-  const occupiedRooms = scopedRooms.filter((r) => r.status === "OCCUPIED").length;
-  const avgRent = scopedRooms.length > 0 ? scopedRooms.reduce((s, r) => s + r.baseRent, 0) / scopedRooms.length : 0;
-
-  const scopedExpenses = (state.expenses || []).filter(
-    (e) => e.organizationId === orgId && e.status !== "CANCELLED" && (selectedBuildingId === "ALL" || e.buildingId === selectedBuildingId)
+  const orgRooms = useMemo(
+    () => (orgId ? state.rooms.filter((r) => r.organizationId === orgId) : []),
+    [state.rooms, orgId]
   );
-  const masterLeaseCost = scopedExpenses.filter((e) => e.category === "master_lease").reduce((s, e) => s + e.amount, 0);
-  const maintenanceCosts = scopedExpenses.filter((e) => e.category === "maintenance").reduce((s, e) => s + e.amount, 0);
-  const operatingExpenses = scopedExpenses
-    .filter((e) => e.category !== "master_lease" && e.category !== "maintenance")
-    .reduce((s, e) => s + e.amount, 0);
-  const brokerCommission = (state.commissionEntitlements || [])
-    .filter((c) => c.organizationId === orgId && c.status !== "REVERSED" && c.status !== "CANCELLED")
-    .reduce((s, c) => s + c.grossAmount, 0);
-  const heldDeposits = (state.deposits || [])
-    .filter((d) => d.organizationId === orgId)
-    .reduce((s, d) => s + (d.currentBalance || 0), 0);
+  const orgContracts = useMemo(
+    () => (orgId ? state.contracts.filter((c) => c.organizationId === orgId) : []),
+    [state.contracts, orgId]
+  );
+  const orgInvoices = useMemo(
+    () => (orgId ? state.invoices.filter((i) => i.organizationId === orgId) : []),
+    [state.invoices, orgId]
+  );
+  const orgPayments = useMemo(
+    () => (orgId ? state.payments.filter((p) => p.organizationId === orgId) : []),
+    [state.payments, orgId]
+  );
+  const orgExpenses = useMemo(
+    () => (orgId ? (state.expenses || []).filter((e) => e.organizationId === orgId) : []),
+    [state.expenses, orgId]
+  );
+  const orgCommissions = useMemo(
+    () => (orgId ? (state.commissionEntitlements || []).filter((c) => c.organizationId === orgId) : []),
+    [state.commissionEntitlements, orgId]
+  );
+  const orgDeposits = useMemo(
+    () => (orgId ? (state.deposits || []).filter((d) => d.organizationId === orgId) : []),
+    [state.deposits, orgId]
+  );
 
-  const kpis = useMemo(
+  const actualKpis = useMemo(
     () =>
-      ProfitabilityService.calculateKPIs({
-        totalRooms: scopedRooms.length,
-        occupiedRooms,
-        avgRentPerRoom: avgRent,
-        masterLeaseCost,
-        operatingExpenses,
-        brokerCommission: selectedBuildingId === "ALL" ? brokerCommission : 0,
-        maintenanceCosts,
-        depositHeldExcluded: heldDeposits,
+      ProfitabilityService.calculateActualOperationKPIs({
+        period,
+        rooms: orgRooms,
+        contracts: orgContracts,
+        invoices: orgInvoices,
+        payments: orgPayments,
+        expenses: orgExpenses,
+        commissionEntitlements: orgCommissions,
+        deposits: orgDeposits,
+        buildingId: selectedBuildingId,
       }),
-    [scopedRooms.length, occupiedRooms, avgRent, masterLeaseCost, operatingExpenses, brokerCommission, maintenanceCosts, heldDeposits, selectedBuildingId]
+    [period, orgRooms, orgContracts, orgInvoices, orgPayments, orgExpenses, orgCommissions, orgDeposits, selectedBuildingId]
   );
+
+  const simKpis = useMemo(() => {
+    const scopedRooms = orgRooms.filter((r) => selectedBuildingId === "ALL" || r.buildingId === selectedBuildingId);
+    const avgRent = scopedRooms.length > 0 ? scopedRooms.reduce((s, r) => s + r.baseRent, 0) / scopedRooms.length : 0;
+    const occCount = Math.round((scopedRooms.length * simOccPercent) / 100);
+    return ProfitabilityService.calculateKPIs({
+      totalRooms: scopedRooms.length,
+      occupiedRooms: occCount,
+      avgRentPerRoom: avgRent,
+      masterLeaseCost: actualKpis.masterLeaseCost,
+      operatingExpenses: actualKpis.operatingExpenses,
+      brokerCommission: actualKpis.brokerCommission,
+      maintenanceCosts: actualKpis.maintenanceCosts,
+      depositHeldExcluded: actualKpis.depositExcludedNote,
+    });
+  }, [orgRooms, selectedBuildingId, simOccPercent, actualKpis]);
+
+  const kpis = mode === "ACTUAL_OPERATION" ? actualKpis : simKpis;
 
   const allocation = useMemo(() => {
     const targets = buildings.map((b) => {
-      const rms = state.rooms.filter((r) => r.buildingId === b.id);
+      const rms = orgRooms.filter((r) => r.buildingId === b.id);
       const area = rms.reduce((s, r) => s + r.area, 0);
       const rev = rms.reduce((s, r) => s + r.baseRent, 0);
       return {
@@ -331,38 +503,85 @@ export function ProfitabilityPage() {
     });
     const out = ProfitabilityService.allocateSharedCost(allocPool, allocMethod, targets);
     return out.map((o) => ({ ...o, name: targets.find((t) => t.id === o.id)?.name || o.id }));
-  }, [buildings, state.rooms, allocPool, allocMethod]);
+  }, [buildings, orgRooms, allocPool, allocMethod]);
+
+  if (!orgId) {
+    return (
+      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#FF6846]/30 flex items-center gap-3 text-sm">
+        <ShieldAlert className="w-5 h-5 text-[#FF6846]" />
+        <span>Vui lòng chọn tổ chức hợp lệ trước khi xem P&L.</span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#102A43] dark:text-white flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-[#00A982]" />
-            Phân tích Lợi nhuận BĐS (P&L & RevPAR)
+            Phân tích Lợi nhuận BĐS ({mode === "ACTUAL_OPERATION" ? "ACTUAL_OPERATION" : "SIMULATION"})
           </h1>
           <p className="text-xs text-[#64748B]">
-            Thất thoát do phòng trống chỉ mang tính tham khảo (không trừ kép). Tiền cọc đang giữ được loại trừ khỏi doanh thu.
+            Chế độ thực tế tính trực tiếp từng hợp đồng hiệu lực theo ngày/tháng (KHÔNG lấy số phòng × giá TB). Hoa hồng lọc theo phòng/tòa nhà/kỳ, không trừ kép chi phí.
           </p>
         </div>
-        <select
-          value={selectedBuildingId}
-          onChange={(e) => setSelectedBuildingId(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold"
-        >
-          <option value="ALL">Toàn tổ chức ({buildings.length} tòa nhà)</option>
-          {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-[#CBD5E1] dark:border-slate-700 overflow-hidden text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setMode("ACTUAL_OPERATION")}
+              className={`px-3 py-2 ${mode === "ACTUAL_OPERATION" ? "bg-[#102A43] text-white" : "bg-white dark:bg-slate-900 text-[#64748B]"}`}
+            >
+              Thực tế (Actual)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("SIMULATION")}
+              className={`px-3 py-2 ${mode === "SIMULATION" ? "bg-amber-600 text-white" : "bg-white dark:bg-slate-900 text-[#64748B]"}`}
+            >
+              Mô phỏng (Sim)
+            </button>
+          </div>
+          <input
+            type="month"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono"
+          />
+          <select
+            value={selectedBuildingId}
+            onChange={(e) => setSelectedBuildingId(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold"
+          >
+            <option value="ALL">Toàn tổ chức ({buildings.length} tòa nhà)</option>
+            {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </div>
       </div>
+
+      {mode === "SIMULATION" && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <span className="font-semibold text-amber-800 dark:text-amber-300">
+            Chế độ MÔ PHỎNG — sử dụng giá thuê trung bình giả định để lập kịch bản (không dùng cho báo cáo kế toán thực tế).
+          </span>
+          <label className="flex items-center gap-2">
+            <span>Lấp đầy giả định: {simOccPercent}%</span>
+            <input type="range" min={10} max={100} value={simOccPercent} onChange={(e) => setSimOccPercent(Number(e.target.value))} />
+          </label>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
           <p className="text-xs text-[#64748B]">Tỷ lệ lấp đầy</p>
           <p className="font-mono text-2xl font-bold text-[#007F64] mt-1">{kpis.occupancyRate}%</p>
-          <p className="text-[11px] text-[#64748B]">{occupiedRooms}/{scopedRooms.length} phòng</p>
+          <p className="text-[11px] text-[#64748B]">{actualKpis.occupiedRooms}/{actualKpis.totalRooms} phòng</p>
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-          <p className="text-xs text-[#64748B]">Doanh thu ròng (ước tính tháng)</p>
+          <p className="text-xs text-[#64748B]">
+            {mode === "ACTUAL_OPERATION" ? `DT ghi nhận kỳ ${period}` : "DT ước tính mô phỏng"}
+          </p>
           <p className="font-mono text-xl font-bold text-[#102A43] dark:text-white mt-1">{formatVND(kpis.netRevenue, false, language)}</p>
           <p className="text-[11px] text-[#64748B]">Tiềm năng: {formatVND(kpis.potentialRevenue, false, language)}</p>
         </div>
@@ -382,23 +601,63 @@ export function ProfitabilityPage() {
         </div>
       </div>
 
+      {/* Distinct Revenue Dimensions Strip (V2.1) */}
+      {mode === "ACTUAL_OPERATION" && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+            <span className="text-[#64748B] block">DT theo hợp đồng</span>
+            <span className="font-mono font-bold text-[#102A43] dark:text-white">{formatVND(actualKpis.contractedRevenue, true, language)}</span>
+          </div>
+          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+            <span className="text-[#64748B] block">DT ghi nhận</span>
+            <span className="font-mono font-bold text-[#007F64]">{formatVND(actualKpis.recognizedRevenue, true, language)}</span>
+          </div>
+          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+            <span className="text-[#64748B] block">Đã lập hóa đơn</span>
+            <span className="font-mono font-bold">{formatVND(actualKpis.invoicedRevenue, true, language)}</span>
+          </div>
+          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+            <span className="text-[#64748B] block">Tiền thực thu</span>
+            <span className="font-mono font-bold text-[#007F64]">{formatVND(actualKpis.cashCollected, true, language)}</span>
+          </div>
+          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+            <span className="text-[#64748B] block">Công nợ</span>
+            <span className="font-mono font-bold text-[#FF6846]">{formatVND(actualKpis.outstandingDebt, true, language)}</span>
+          </div>
+          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
+            <span className="text-[#64748B] block">DT dự kiến</span>
+            <span className="font-mono font-bold">{formatVND(actualKpis.projectedRevenue, true, language)}</span>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-2.5 text-sm">
-          <h2 className="font-bold text-[#102A43] dark:text-white mb-2">Cấu trúc P&L chuẩn hóa</h2>
+          <h2 className="font-bold text-[#102A43] dark:text-white mb-2">Cấu trúc P&L chuẩn hóa ({period})</h2>
           <div className="flex justify-between"><span>Doanh thu tiền phòng thực tế</span><span className="font-mono font-semibold">{formatVND(kpis.rentalIncome, false, language)}</span></div>
           <div className="flex justify-between text-[#64748B] text-xs"><span>↳ Thất thoát phòng trống (tham khảo, không trừ kép)</span><span className="font-mono">{formatVND(kpis.vacancyLoss, false, language)}</span></div>
           <div className="flex justify-between text-[#64748B] text-xs"><span>↳ Cọc khách thuê đang giữ (loại trừ khỏi DT)</span><span className="font-mono">{formatVND(kpis.depositExcludedNote, false, language)}</span></div>
           <div className="flex justify-between pt-2 border-t border-[#F1F5F9] dark:border-slate-800"><span>Chi phí thuê tổng</span><span className="font-mono text-[#FF6846]">−{formatVND(kpis.masterLeaseCost, false, language)}</span></div>
           <div className="flex justify-between"><span>Chi phí vận hành</span><span className="font-mono text-[#FF6846]">−{formatVND(kpis.operatingExpenses, false, language)}</span></div>
           <div className="flex justify-between"><span>Chi phí bảo trì</span><span className="font-mono text-[#FF6846]">−{formatVND(kpis.maintenanceCosts, false, language)}</span></div>
-          <div className="flex justify-between"><span>Hoa hồng môi giới</span><span className="font-mono text-[#FF6846]">−{formatVND(kpis.brokerCommission, false, language)}</span></div>
+          <div className="flex justify-between"><span>Hoa hồng môi giới (đã lọc theo tòa/kỳ)</span><span className="font-mono text-[#FF6846]">−{formatVND(kpis.brokerCommission, false, language)}</span></div>
+          {(actualKpis.unallocatedCommission > 0 || actualKpis.unallocatedExpenses > 0) && (
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+              {actualKpis.unallocatedCommission > 0 && (
+                <div className="flex justify-between"><span>Hoa hồng chưa phân bổ tòa nhà:</span><span className="font-mono">{formatVND(actualKpis.unallocatedCommission, false, language)}</span></div>
+              )}
+              {actualKpis.unallocatedExpenses > 0 && (
+                <div className="flex justify-between"><span>Chi phí chung chưa phân bổ:</span><span className="font-mono">{formatVND(actualKpis.unallocatedExpenses, false, language)}</span></div>
+              )}
+            </div>
+          )}
           <div className="flex justify-between pt-2 border-t border-[#E2E8F0] dark:border-slate-800 font-bold">
             <span>Lợi nhuận vận hành ròng</span>
             <span className={`font-mono ${kpis.operatingProfit >= 0 ? "text-[#007F64]" : "text-[#FF6846]"}`}>{formatVND(kpis.operatingProfit, false, language)}</span>
           </div>
           <div className="flex flex-wrap gap-3 pt-2 text-xs">
             <Link to="/host/invoices" className="text-[#007F64] font-semibold hover:underline">Xem hóa đơn →</Link>
-            <Link to="/host/brokers" className="text-[#007F64] font-semibold hover:underline">Xem hoa hồng →</Link>
+            <Link to="/host/brokers-commissions" className="text-[#007F64] font-semibold hover:underline">Xem hoa hồng →</Link>
             <Link to="/host/owner-settlements" className="text-[#007F64] font-semibold hover:underline">Đối soát chủ nhà →</Link>
           </div>
         </div>
@@ -429,17 +688,27 @@ export function ProfitabilityPage() {
 
 export function CashFlowPages({ mode }: { mode: "forecast" | "calendar" }) {
   const { state, activeOrganization, language } = useApp();
-  const orgId = activeOrganization?.id || "org-1";
+  const orgId = activeOrganization?.id;
   const [horizon, setHorizon] = useState<ForecastHorizon>("30D");
 
   const forecast = useMemo(
-    () => CashFlowForecastService.forecastByHorizon(state, horizon, orgId),
+    () => (orgId ? CashFlowForecastService.forecastByHorizon(state, horizon, orgId) : null),
     [state, horizon, orgId]
   );
   const allEvents = useMemo(
-    () => CashFlowForecastService.buildCalendarEvents(state, orgId),
+    () => (orgId ? CashFlowForecastService.buildCalendarEvents(state, orgId) : []),
     [state, orgId]
   );
+
+  if (!orgId || !forecast) {
+    return (
+      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#FF6846]/30 flex items-center gap-3 text-sm">
+        <ShieldAlert className="w-5 h-5 text-[#FF6846]" />
+        <span>Vui lòng chọn tổ chức hợp lệ trước khi xem dòng tiền.</span>
+      </div>
+    );
+  }
+
   const eventsToShow = mode === "calendar" ? allEvents : forecast.events;
 
   return (

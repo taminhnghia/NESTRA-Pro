@@ -14,7 +14,7 @@ export function RentalBusinessHubPage() {
     language,
   } = useApp();
   const [tab, setTab] = useState<"leases" | "subleases" | "deposits" | "owners" | "investments">("leases");
-  const orgId = activeOrganization?.id || "org-1";
+  const orgId = activeOrganization?.id || "";
 
   const owners = (state.propertyOwners || []).filter((o) => o.organizationId === orgId);
   const leases = (state.masterLeases || []).filter((m) => m.organizationId === orgId);

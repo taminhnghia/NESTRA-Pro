@@ -26,6 +26,8 @@ import { DEFAULT_FEATURE_FLAGS } from "@/src/config/featureFlags";
 import { DEFAULT_AVAILABILITY_CONFIG } from "@/src/services/AvailabilityService";
 import { PROPERTY_IMAGES } from "./masterData";
 import { generateSeedV13 } from "./seedV13";
+import { generateDefaultV2Collections } from "./masterDemoV2";
+import { generateExtraAssetsV28, generateSeedV28 } from "./seedV28";
 
 function daysFromNow(offsetDays: number): string {
   const d = new Date();
@@ -146,10 +148,22 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     name: "Saigon Move & Living (Demo)",
     email: "partner@nestra-demo.vn",
     role: "service_provider",
-    roleLabel: "Đối tác & Môi giới",
+    roleLabel: "Nhà cung cấp A (Saigon Move)",
     organizationId: "org-2",
-    defaultPath: "/partner/dashboard",
-    description: "Quản lý lead môi giới, đơn dịch vụ và hoa hồng",
+    providerId: "prv-1",
+    defaultPath: "/provider/dashboard",
+    description: "Quản lý đơn dịch vụ, lịch thi công và đối soát riêng của Saigon Move (prv-1)",
+  },
+  {
+    id: "acc-provider-2",
+    name: "An Tâm HomeCare (Demo)",
+    email: "homecare@nestra-demo.vn",
+    role: "service_provider",
+    roleLabel: "Nhà cung cấp B (An Tâm HomeCare)",
+    organizationId: "org-1",
+    providerId: "prv-2",
+    defaultPath: "/provider/dashboard",
+    description: "Kiểm thử cách ly dữ liệu giữa Nhà cung cấp A và Nhà cung cấp B (prv-2)",
   },
   {
     id: "acc-admin",
@@ -1233,6 +1247,25 @@ export function generateInitialDemoState(): AppStateData {
     abuseReports: [
       { id: "rp-1", listingId: "lst-14", reason: "Chưa xác nhận phòng trống", detail: "Tin đã quá 7 ngày chưa được chủ nhà xác nhận lại.", status: "OPEN", createdAt: daysFromNow(-1) },
     ],
-    ...generateSeedV13(),
+    ...(() => {
+      const s13 = generateSeedV13();
+      const v2 = generateDefaultV2Collections();
+      const v28 = generateSeedV28();
+      const extra = generateExtraAssetsV28();
+      const mergeById = <T extends { id: string }>(base: T[], added: T[]): T[] => {
+        const seen = new Set(base.map((x) => x.id));
+        return [...base, ...added.filter((x) => !seen.has(x.id))];
+      };
+      return {
+        ...s13,
+        ...v2,
+        ...v28,
+        suppliers: mergeById(s13.suppliers || [], extra.suppliers),
+        vehicleRegistrations: mergeById(s13.vehicleRegistrations || [], extra.vehicles),
+        iotDevices: mergeById(s13.iotDevices || [], extra.locks),
+        serviceBookings: mergeById(v2.serviceBookings || [], extra.serviceBookings),
+        storeProducts: mergeById(s13.storeProducts || [], extra.storeProducts),
+      };
+    })(),
   };
 }

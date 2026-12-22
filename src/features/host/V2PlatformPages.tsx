@@ -39,7 +39,7 @@ import { formatDateVN, formatVND } from "@/src/utils/format";
 // ======================================================
 export function CopilotAndAlertsPage() {
   const { state, activeOrganization, language } = useApp();
-  const orgId = activeOrganization?.id || "org-1";
+  const orgId = activeOrganization?.id || "";
   const [question, setQuestion] = useState("Tháng này lời bao nhiêu?");
   const [answers, setAnswers] = useState(() => [
     BusinessCopilotService.answer("Tháng này lời bao nhiêu?", state, orgId),
@@ -238,7 +238,7 @@ export function CopilotAndAlertsPage() {
 // ======================================================
 export function SmartReportCenterPage() {
   const { state, activeOrganization, language } = useApp();
-  const orgId = activeOrganization?.id || "org-1";
+  const orgId = activeOrganization?.id || "";
 
   const reports = [
     { id: "rooms", title: "Danh sách phòng & Trạng thái lấp đầy", count: state.rooms.filter((r) => r.organizationId === orgId).length },
@@ -314,7 +314,7 @@ export function SmartReportCenterPage() {
 // ======================================================
 export function SaaSBillingPages({ tab }: { tab: "subscription" | "billing" | "usage" | "upgrade" }) {
   const { state, activeOrganization, mutateState, language } = useApp();
-  const orgId = activeOrganization?.id || "org-1";
+  const orgId = activeOrganization?.id || "";
   const sub = (state.subscriptions || []).find((s) => s.organizationId === orgId);
   const currentPlan = FeatureEntitlementService.getPlan(sub?.planId || "FREE");
   const platformRevs = (state.platformRevenues || []).filter((r) => r.organizationId === orgId);
@@ -497,7 +497,7 @@ export function EnterpriseHubPage() {
   const { state, activeOrganization, currentAccount, mutateState, language } = useApp();
   const [tab, setTab] = useState<"consolidation" | "approvals" | "hr" | "tasks" | "vault">("consolidation");
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-  const orgId = activeOrganization?.id || "org-1";
+  const orgId = activeOrganization?.id || "";
 
   const companies = state.companies || [];
   const interTxs = state.interCompanyTransactions || [];
@@ -704,7 +704,7 @@ export function BackupAndMasterDemoPage() {
 
   const handleTestWebhook = () => {
     const log = recordWebhookDryRun({
-      organizationId: activeOrganization?.id || "org-1",
+      organizationId: activeOrganization?.id || "",
       eventType: "invoice.paid",
       targetUrl: "https://example.invalid/webhook",
       idempotencyKey: `wh-${Date.now()}`,

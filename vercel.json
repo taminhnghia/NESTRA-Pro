@@ -1,7 +1,7 @@
 {
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
-    { "source": "/((?!assets/|manifest\\.webmanifest|nestra-icon\\.svg|favicon\\.ico).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/|manifest\\.webmanifest|nestra-icon\\.svg|nestra-icon-512\\.png|apple-touch-icon\\.png|nestra-avatar\\.[^/]+|nestra-thumbnail\\.[^/]+|favicon\\.ico|favicon\\.svg).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

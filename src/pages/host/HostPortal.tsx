@@ -89,6 +89,9 @@ const SmartReportCenterPage = lazy(() => import("@/src/features/host/V2PlatformP
 const SaaSBillingPages = lazy(() => import("@/src/features/host/V2PlatformPages").then((m) => ({ default: m.SaaSBillingPages })));
 const EnterpriseHubPage = lazy(() => import("@/src/features/host/V2PlatformPages").then((m) => ({ default: m.EnterpriseHubPage })));
 const BackupAndMasterDemoPage = lazy(() => import("@/src/features/host/V2PlatformPages").then((m) => ({ default: m.BackupAndMasterDemoPage })));
+const MiniMartHubPage = lazy(() => import("@/src/features/host/MiniMartPages").then((m) => ({ default: m.MiniMartHubPage })));
+const SmartAccessHubPage = lazy(() => import("@/src/features/host/SmartAccessPages").then((m) => ({ default: m.SmartAccessHubPage })));
+const EnterpriseOpsHubPage = lazy(() => import("@/src/features/host/EnterpriseOpsPages").then((m) => ({ default: m.EnterpriseOpsHubPage })));
 
 const HOST_NAV: PortalNavItem[] = [
   { group: "Tổng quan", to: "/host/dashboard", label: "Tổng quan", icon: LayoutDashboard },
@@ -124,11 +127,14 @@ const HOST_NAV: PortalNavItem[] = [
   { group: "Bảo trì & Tài sản", to: "/host/maintenance", label: "Bảo trì", icon: Wrench },
   { group: "Bảo trì & Tài sản", to: "/host/maintenance/calendar", label: "Lịch bảo trì", icon: Calendar },
   { group: "Bảo trì & Tài sản", to: "/host/assets", label: "Tài sản & Nội thất", icon: Package },
+  { group: "Dịch vụ & Hệ sinh thái", to: "/host/mini-mart", label: "NESTRA Mini Mart & Kho", icon: Package },
+  { group: "Dịch vụ & Hệ sinh thái", to: "/host/smart-access", label: "Khóa thông minh & Bãi xe", icon: Shield },
   { group: "Dịch vụ & Hệ sinh thái", to: "/provider/dashboard", label: "Cổng NCC dịch vụ", icon: Wrench },
   { group: "Báo cáo & AI", to: "/host/copilot", label: "Business Copilot", icon: Sparkles },
   { group: "Báo cáo & AI", to: "/host/ai", label: "Trợ lý Host AI", icon: Sparkles },
   { group: "Báo cáo & AI", to: "/host/reports", label: "Trung tâm báo cáo", icon: FileSpreadsheet },
   { group: "Doanh nghiệp", to: "/host/enterprise", label: "Hợp nhất & Phê duyệt", icon: Layers },
+  { group: "Doanh nghiệp", to: "/host/enterprise-ops", label: "Mua sắm, Quỹ & Khóa sổ", icon: Wallet },
   { group: "Doanh nghiệp", to: "/host/staff", label: "Nhân sự & Quyền", icon: Users },
   { group: "Gói SaaS", to: "/host/subscription", label: "Gói thuê bao SaaS", icon: Tag },
   { group: "Gói SaaS", to: "/host/billing", label: "Hóa đơn nền tảng", icon: Receipt },
@@ -1478,6 +1484,9 @@ export function HostPortal() {
         {cleanRoute === "usage" && <SaaSBillingPages tab="usage" />}
         {cleanRoute === "upgrade" && <SaaSBillingPages tab="upgrade" />}
         {cleanRoute === "enterprise" && <EnterpriseHubPage />}
+        {cleanRoute === "enterprise-ops" && <EnterpriseOpsHubPage />}
+        {cleanRoute === "mini-mart" && <MiniMartHubPage />}
+        {cleanRoute === "smart-access" && <SmartAccessHubPage />}
         {cleanRoute === "backup" && <BackupAndMasterDemoPage />}
       </Suspense>
     </PortalLayout>

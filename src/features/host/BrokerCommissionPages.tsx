@@ -9,7 +9,7 @@ export function BrokerCommissionHubPage() {
   const {
     state,
     approveCommissionEntitlement,
-    payCommissionEntitlement,
+    payCommissionEntitlementAsync,
     reverseCommissionEntitlement,
     recordCommissionClawbackRefund,
     createCommissionDispute,
@@ -18,6 +18,7 @@ export function BrokerCommissionHubPage() {
 
   const [tab, setTab] = useState<"entitlements" | "clawbacks" | "policies" | "brokers" | "disputes">("entitlements");
   const [feedback, setFeedback] = useState<{ type: "ok" | "err" | "warn"; text: string } | null>(null);
+  const [busyPayId, setBusyPayId] = useState<string | null>(null);
 
   // Per-entitlement interactive draft states (no hardcoded reasons, stable requestId per payment intent!)
   const [payAmounts, setPayAmounts] = useState<Record<string, string>>({});
@@ -47,45 +48,50 @@ export function BrokerCommissionHubPage() {
     return generated;
   };
 
-  const handlePay = (id: string, remaining: number, retryIntent?: { requestId: string; amount: number }) => {
+  const handlePay = async (id: string, remaining: number, retryIntent?: { requestId: string; amount: number }) => {
+    if (busyPayId) return;
     const rawAmt = retryIntent ? retryIntent.amount : Number(payAmounts[id] ?? remaining);
     if (!Number.isFinite(rawAmt) || rawAmt <= 0) {
       setFeedback({ type: "err", text: "Vui lòng nhập số tiền chi trả lớn hơn 0." });
       return;
     }
     const requestId = retryIntent ? retryIntent.requestId : getStableRequestId(id, rawAmt);
-    const res = payCommissionEntitlement(id, rawAmt, { requestId, method: "bank_transfer" });
+    setBusyPayId(id);
+    try {
+      const res = await payCommissionEntitlementAsync(id, rawAmt, { requestId, method: "bank_transfer" });
 
-    if (res.ok && res.duplicate) {
+      if (res.ok && res.duplicate) {
+        setFeedback({
+          type: "warn",
+          text: `Yêu cầu trùng (${requestId}) đã được chặn an toàn — không phát sinh chi trả kép.`,
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({ type: "err", text: res.error || "Không thể ghi nhận chi trả hoa hồng vào IndexedDB." });
+        return;
+      }
+
+      setLastSubmittedIntent((prev) => ({ ...prev, [id]: { requestId, amount: rawAmt } }));
+      if (!retryIntent) {
+        setPayRequestIds((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+        setPayAmounts((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      }
       setFeedback({
-        type: "warn",
-        text: `Yêu cầu trùng (${requestId}) đã được chặn an toàn — không phát sinh chi trả kép.`,
+        type: "ok",
+        text: `Đã chi trả & lưu IndexedDB thành công ${formatVND(rawAmt, false, language)} (mã yêu cầu: ${requestId}).`,
       });
-      return;
+    } finally {
+      setBusyPayId(null);
     }
-    if (!res.ok) {
-      setFeedback({ type: "err", text: res.error || "Không thể thực hiện chi trả hoa hồng." });
-      return;
-    }
-
-    setLastSubmittedIntent((prev) => ({ ...prev, [id]: { requestId, amount: rawAmt } }));
-    // Clear draft requestId so next NEW payment gets a fresh id (while Retry button preserves lastSubmittedIntent!)
-    if (!retryIntent) {
-      setPayRequestIds((prev) => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
-      setPayAmounts((prev) => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
-    }
-    setFeedback({
-      type: "ok",
-      text: `Đã chi trả ${formatVND(rawAmt, false, language)} (mã yêu cầu: ${requestId}).`,
-    });
   };
 
   const handleApprove = (id: string) => {
@@ -270,10 +276,13 @@ export function BrokerCommissionHubPage() {
                       />
                       <button
                         type="button"
+                        disabled={busyPayId === e.id}
                         onClick={() => handlePay(e.id, e.remainingAmount)}
-                        className="px-3 py-1.5 rounded-lg bg-[#00A982] hover:bg-[#007F64] text-white text-xs font-semibold"
+                        className="px-3 py-1.5 rounded-lg bg-[#00A982] hover:bg-[#007F64] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold"
                       >
-                        Chi trả (tối đa {formatVND(e.remainingAmount, false, language)})
+                        {busyPayId === e.id
+                          ? "Đang lưu IndexedDB..."
+                          : `Chi trả (tối đa ${formatVND(e.remainingAmount, false, language)})`}
                       </button>
                     </div>
                   )}
