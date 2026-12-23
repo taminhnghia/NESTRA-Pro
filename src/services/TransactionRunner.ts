@@ -115,8 +115,10 @@ function resolveEffectiveAllowedRoles(
 }
 
 /**
- * TX06: Unknown Actor Deny-By-Default.
- * NEVER falls back to caller-supplied role/organization when account is absent from registry.
+ * V3.4 Client-Side Demo Authorization (NOT commercial production security):
+ * - TX06: Unknown actor deny-by-default.
+ * - V3.4: Requires explicit `status === "ACTIVE"` (never auto-defaults missing status to ACTIVE).
+ * - DEMO_ACCOUNTS serves ONLY as bootstrap demo registry when no authoritative override is passed.
  */
 function resolveAuthoritativeActor(
   callerAccount: DemoAccount,
@@ -142,10 +144,10 @@ function resolveAuthoritativeActor(
       error: `Từ chối giao dịch: tài khoản "${callerAccount.id}" không tồn tại trong registry xác thực (TX06 deny-by-default).`,
     };
   }
-  if (match.status === "DISABLED" || match.status === "SUSPENDED") {
+  if (!match.status || match.status !== "ACTIVE") {
     return {
       ok: false,
-      error: `Tài khoản "${callerAccount.id}" đã bị vô hiệu hóa (${match.status}) — từ chối giao dịch.`,
+      error: `Tài khoản "${callerAccount.id}" không ở trạng thái hoạt động (${match.status ?? "MISSING"}) — đã bị vô hiệu hóa hoặc thiếu trạng thái bắt buộc (V3.4).`,
     };
   }
   if (callerAccount.role !== match.role) {
@@ -163,9 +165,12 @@ function resolveAuthoritativeActor(
 }
 
 /**
- * TX07: Authoritative Membership Check.
- * Explicitly respects REVOKED / SUSPENDED memberships in authoritative state —
- * a stale seed `organizationId` can NEVER bypass a revoked membership!
+ * V3.4 Authoritative Membership Check (TX07 + conflict & role enforcement):
+ * - Rejects missing organizationId or nonexistent target organization.
+ * - Any authoritative membership row for `(actor, org)` strictly overrides seed `organizationId`.
+ * - Rejects missing status (must be explicitly `"ACTIVE"`).
+ * - Rejects conflicting membership rows where ANY row is non-`ACTIVE`.
+ * - Rejects membership role mismatch when a role is explicitly recorded on the membership row.
  */
 function checkAuthoritativeMembership(
   actor: { id: string; role: UserRole; organizationId?: string; branchId?: string },
@@ -176,6 +181,22 @@ function checkAuthoritativeMembership(
   if (!organizationId) {
     return { ok: false, error: "Thiếu organizationId để kiểm tra membership." };
   }
+
+  const targetOrg = (state.organizations || []).find((o) => o.id === organizationId);
+  if (!targetOrg) {
+    return {
+      ok: false,
+      error: `Tổ chức "${organizationId}" không tồn tại trong dữ liệu hiện hành (V3.4).`,
+    };
+  }
+  const orgStatus = (targetOrg as { status?: string }).status;
+  if (orgStatus && orgStatus !== "ACTIVE") {
+    return {
+      ok: false,
+      error: `Tổ chức "${organizationId}" không ở trạng thái hoạt động (${orgStatus}) (V3.4).`,
+    };
+  }
+
   if (ADMIN_GLOBAL_ROLES.has(actor.role)) {
     return { ok: true };
   }
@@ -187,11 +208,28 @@ function checkAuthoritativeMembership(
 
   // If ANY authoritative membership record exists for this (account, org), it overrides seed defaults!
   if (matchingEntries.length > 0) {
-    const active = matchingEntries.find((m) => !m.status || m.status === "ACTIVE");
-    if (!active) {
+    const hasNonActive = matchingEntries.some((m) => m.status !== "ACTIVE");
+    if (hasNonActive) {
       return {
         ok: false,
-        error: `Tư cách thành viên của "${actor.id}" tại tổ chức "${organizationId}" đã bị thu hồi hoặc tạm ngưng (TX07).`,
+        error: `Tư cách thành viên của "${actor.id}" tại tổ chức "${organizationId}" bị thu hồi, tạm ngưng, thiếu trạng thái hoặc xung đột (V3.4).`,
+      };
+    }
+    const roleCompatible = (memRole: UserRole | undefined, sessionRole: UserRole): boolean => {
+      if (!memRole || memRole === sessionRole) return true;
+      if (
+        (memRole === "org_owner" && sessionRole === "landlord") ||
+        (memRole === "landlord" && sessionRole === "org_owner")
+      ) {
+        return true;
+      }
+      return false;
+    };
+    const roleMismatch = matchingEntries.find((m) => !roleCompatible(m.role, actor.role));
+    if (roleMismatch) {
+      return {
+        ok: false,
+        error: `Vai trò membership ("${roleMismatch.role}") không khớp vai trò phiên đăng nhập ("${actor.role}") (V3.4).`,
       };
     }
     if (requestedBranchId && actor.branchId && actor.branchId !== requestedBranchId) {

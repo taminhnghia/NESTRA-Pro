@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, Layers, Navigation, ShieldCheck } from "lucide-react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { MapPin, Layers, ShieldCheck, ArrowUpRight, LocateFixed } from "lucide-react";
 import { useApp } from "@/src/contexts/AppContext";
 import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { formatVND, haversineKm } from "@/src/utils/format";
@@ -16,8 +18,23 @@ const LANDMARKS = [
   { id: "lm-vlu", name: "ĐH Văn Lang CS3", nameEn: "Van Lang Univ. C3", type: "uni", lat: 10.8275, lng: 106.6997 },
 ];
 
+const CITY_CENTERS: Record<string, { lat: number; lng: number; zoom: number }> = {
+  "TP.HCM": { lat: 10.79, lng: 106.705, zoom: 13 },
+  "Hà Nội": { lat: 21.0285, lng: 105.8542, zoom: 13 },
+  "Đà Nẵng": { lat: 16.0544, lng: 108.2022, zoom: 13 },
+};
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function MapPage() {
-  const { state, language } = useApp();
+  const { state, language, darkMode } = useApp();
   const isEn = language === "en";
   const [city, setCity] = useState("TP.HCM");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -25,6 +42,14 @@ export function MapPage() {
   const [anchorLandmarkId, setAnchorLandmarkId] = useState("lm-ueh");
   const [maxRadiusKm, setMaxRadiusKm] = useState(10);
   const [showLandmarks, setShowLandmarks] = useState(true);
+  const [tileError, setTileError] = useState(false);
+
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const radiusLayerRef = useRef<L.Circle | null>(null);
+  const lastCityRef = useRef<string>("");
 
   const anchor = LANDMARKS.find((l) => l.id === anchorLandmarkId) || LANDMARKS[0];
 
@@ -38,31 +63,181 @@ export function MapPage() {
       .filter((l) => (l.distanceKm === null ? true : l.distanceKm <= maxRadiusKm));
   }, [state, city, anchor, maxRadiusKm]);
 
-  const bounds = useMemo(() => {
-    const pts = cityListings.map((l) => ({ lat: l.lat, lng: l.lng }));
-    if (city === "TP.HCM") {
-      LANDMARKS.forEach((lm) => pts.push({ lat: lm.lat, lng: lm.lng }));
-    }
-    if (pts.length === 0) return { minLat: 10.75, maxLat: 10.85, minLng: 106.66, maxLng: 106.76 };
-    const lats = pts.map((p) => p.lat);
-    const lngs = pts.map((p) => p.lng);
-    const padLat = Math.max(0.015, (Math.max(...lats) - Math.min(...lats)) * 0.2);
-    const padLng = Math.max(0.015, (Math.max(...lngs) - Math.min(...lngs)) * 0.2);
-    return {
-      minLat: Math.min(...lats) - padLat,
-      maxLat: Math.max(...lats) + padLat,
-      minLng: Math.min(...lngs) - padLng,
-      maxLng: Math.max(...lngs) + padLng,
-    };
-  }, [cityListings, city]);
+  const selected = useMemo(
+    () => cityListings.find((l) => l.id === selectedId) || cityListings[0] || null,
+    [cityListings, selectedId]
+  );
 
-  const project = (lat: number, lng: number) => {
-    const x = ((lng - bounds.minLng) / (bounds.maxLng - bounds.minLng)) * 100;
-    const y = ((bounds.maxLat - lat) / (bounds.maxLat - bounds.minLat)) * 100;
-    return { x: Math.max(6, Math.min(94, x)), y: Math.max(8, Math.min(92, y)) };
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+    const center = CITY_CENTERS[city] || CITY_CENTERS["TP.HCM"];
+    const map = L.map(mapContainerRef.current, {
+      center: [center.lat, center.lng],
+      zoom: center.zoom,
+      zoomControl: false,
+      attributionControl: true,
+    });
+    L.control.zoom({ position: "topright" }).addTo(map);
+    markersLayerRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      tileLayerRef.current = null;
+      markersLayerRef.current = null;
+      radiusLayerRef.current = null;
+    };
+  }, []);
+
+  // Use 100% free OpenStreetMap street tiles (zero API key required, no watermark)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+      tileLayerRef.current = null;
+    }
+    setTileError(false);
+
+    let errCount = 0;
+    const layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+      className: darkMode
+        ? "brightness-90 invert contrast-95 hue-rotate-180 saturate-50"
+        : "saturate-[0.88] brightness-[1.02]",
+    });
+    layer.on("tileerror", () => {
+      errCount += 1;
+      if (errCount >= 4) setTileError(true);
+    });
+    layer.addTo(map);
+    tileLayerRef.current = layer;
+  }, [darkMode]);
+
+  // Fit bounds when city changes or listings first load
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (lastCityRef.current === city) return;
+    lastCityRef.current = city;
+
+    const pts: Array<[number, number]> = cityListings.map((l) => [l.lat, l.lng]);
+    if (city === "TP.HCM" && showLandmarks) {
+      LANDMARKS.forEach((lm) => pts.push([lm.lat, lm.lng]));
+    }
+    if (pts.length > 0) {
+      map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 14 });
+    } else {
+      const fallback = CITY_CENTERS[city] || CITY_CENTERS["TP.HCM"];
+      map.setView([fallback.lat, fallback.lng], fallback.zoom);
+    }
+  }, [city, cityListings, showLandmarks]);
+
+  // Render search radius ring around anchor landmark (TP.HCM)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (radiusLayerRef.current) {
+      map.removeLayer(radiusLayerRef.current);
+      radiusLayerRef.current = null;
+    }
+    if (city === "TP.HCM") {
+      radiusLayerRef.current = L.circle([anchor.lat, anchor.lng], {
+        radius: maxRadiusKm * 1000,
+        color: "#00A982",
+        weight: 1.5,
+        opacity: 0.45,
+        fillColor: "#00A982",
+        fillOpacity: 0.05,
+        dashArray: "5 5",
+        interactive: false,
+      }).addTo(map);
+    }
+  }, [city, anchor, maxRadiusKm]);
+
+  // Render price markers & landmark markers
+  useEffect(() => {
+    const group = markersLayerRef.current;
+    const map = mapRef.current;
+    if (!group || !map) return;
+    group.clearLayers();
+
+    if (city === "TP.HCM" && showLandmarks) {
+      for (const lm of LANDMARKS) {
+        const isAnchor = lm.id === anchorLandmarkId;
+        const label = escapeHtml(isEn ? lm.nameEn : lm.name);
+        const bg = isAnchor ? "#FF6846" : "#102A43";
+        const ring = isAnchor ? "box-shadow:0 4px 12px rgba(255,104,70,0.45);" : "box-shadow:0 2px 8px rgba(16,42,67,0.28);";
+        const icon = L.divIcon({
+          className: "nestra-landmark-icon",
+          html: `<div style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap;padding:3px 7px;border-radius:6px;background:${bg};color:#fff;font-size:10px;font-weight:600;border:1.5px solid rgba(255,255,255,0.92);transform:translate(-50%,14px);cursor:pointer;${ring}"><span>${isAnchor ? "★" : "●"}</span><span>${label}</span></div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        });
+        const marker = L.marker([lm.lat, lm.lng], {
+          icon,
+          zIndexOffset: isAnchor ? 300 : 100,
+        });
+        marker.on("click", () => {
+          setAnchorLandmarkId(lm.id);
+          map.flyTo([lm.lat, lm.lng], Math.max(map.getZoom(), 13), { duration: 0.45 });
+        });
+        marker.addTo(group);
+      }
+    }
+
+    for (const l of cityListings) {
+      const active = selected?.id === l.id || hoveredId === l.id;
+      const priceText = escapeHtml(formatVND(l.baseRent, true, language));
+      const bg = active ? "#00A982" : "#FFFFFF";
+      const fg = active ? "#FFFFFF" : "#102A43";
+      const border = active ? "#FFFFFF" : "#CBD5E1";
+      const scale = active ? "scale(1.12)" : "scale(1)";
+      const shadow = active
+        ? "0 6px 18px rgba(0,169,130,0.42)"
+        : "0 2px 10px rgba(16,42,67,0.16)";
+      const icon = L.divIcon({
+        className: "nestra-price-icon",
+        html: `<div style="display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:4px 10px;border-radius:9999px;background:${bg};color:${fg};border:1.5px solid ${border};font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;transform:translate(-50%,-50%) ${scale};transition:transform 120ms ease;box-shadow:${shadow};cursor:pointer;">${priceText}</div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      });
+      const marker = L.marker([l.lat, l.lng], {
+        icon,
+        zIndexOffset: active ? 900 : 500,
+      });
+      marker.on("click", () => {
+        setSelectedId(l.id);
+        map.panTo([l.lat, l.lng], { animate: true, duration: 0.35 });
+      });
+      marker.on("mouseover", () => setHoveredId(l.id));
+      marker.on("mouseout", () => setHoveredId((prev) => (prev === l.id ? null : prev)));
+      marker.addTo(group);
+    }
+  }, [city, cityListings, selected, hoveredId, showLandmarks, anchorLandmarkId, isEn, language]);
+
+  const handleSelectCard = (id: string, lat: number, lng: number) => {
+    setSelectedId(id);
+    const map = mapRef.current;
+    if (map) {
+      map.flyTo([lat, lng], Math.max(map.getZoom(), 14), { duration: 0.4 });
+    }
   };
 
-  const selected = cityListings.find((l) => l.id === selectedId) || cityListings[0];
+  const handleResetView = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pts: Array<[number, number]> = cityListings.map((l) => [l.lat, l.lng]);
+    if (city === "TP.HCM" && showLandmarks) {
+      LANDMARKS.forEach((lm) => pts.push([lm.lat, lm.lng]));
+    }
+    if (pts.length > 0) {
+      map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 14 });
+    }
+  };
 
   return (
     <PublicLayout>
@@ -74,15 +249,18 @@ export function MapPage() {
             </h1>
             <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
               {isEn
-                ? "Offline coordinate map · Distances shown as straight-line estimates (Haversine)"
-                : "Chế độ bản đồ ngoại tuyến · Khoảng cách hiển thị theo đường chim bay (Haversine)"}
+                ? `${cityListings.length} rooms available · OpenStreetMap live layer · Straight-line distance (Haversine)`
+                : `${cityListings.length} phòng phù hợp · Bản đồ OpenStreetMap miễn phí · Khoảng cách đường chim bay (Haversine)`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <select
               value={city}
-              onChange={(e) => setCity(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 font-medium"
+              onChange={(e) => {
+                setCity(e.target.value);
+                setSelectedId(null);
+              }}
+              className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-[#0F172A] dark:text-white"
             >
               <option value="TP.HCM">{localizeCity("TP.HCM", language)}</option>
               <option value="Hà Nội">{localizeCity("Hà Nội", language)}</option>
@@ -93,7 +271,7 @@ export function MapPage() {
                 <select
                   value={anchorLandmarkId}
                   onChange={(e) => setAnchorLandmarkId(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900"
+                  className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0F172A] dark:text-white"
                 >
                   {LANDMARKS.map((lm) => (
                     <option key={lm.id} value={lm.id}>
@@ -104,18 +282,19 @@ export function MapPage() {
                 <select
                   value={maxRadiusKm}
                   onChange={(e) => setMaxRadiusKm(Number(e.target.value))}
-                  className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900"
+                  className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0F172A] dark:text-white"
                 >
                   <option value={3}>{isEn ? "3 km radius" : "Bán kính 3 km"}</option>
                   <option value={5}>{isEn ? "5 km radius" : "Bán kính 5 km"}</option>
                   <option value={10}>{isEn ? "10 km radius" : "Bán kính 10 km"}</option>
                 </select>
                 <button
+                  type="button"
                   onClick={() => setShowLandmarks((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-medium transition-colors ${
                     showLandmarks
-                      ? "border-[#00A982] text-[#007F64] bg-[#E5F8F2]"
-                      : "border-[#E2E8F0] dark:border-slate-700"
+                      ? "border-[#00A982] text-[#007F64] bg-[#E5F8F2] dark:bg-emerald-950/40 dark:text-emerald-300"
+                      : "border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#475569] dark:text-slate-300"
                   }`}
                 >
                   <Layers className="w-3.5 h-3.5" />
@@ -126,124 +305,122 @@ export function MapPage() {
           </div>
         </div>
 
-        {/* Split List + Interactive Coordinate Map */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <div className="lg:col-span-5 space-y-3 max-h-[620px] overflow-y-auto pr-1">
-            {cityListings.map((l) => {
-              const active = selected?.id === l.id || hoveredId === l.id;
-              const title = localizeListingTitle(l, language);
-              return (
-                <button
-                  key={l.id}
-                  onClick={() => setSelectedId(l.id)}
-                  onMouseEnter={() => setHoveredId(l.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  className={`w-full text-left flex gap-3 p-3 rounded-2xl border transition-colors ${
-                    active
-                      ? "border-[#00A982] bg-[#E5F8F2]/40 dark:bg-emerald-950/20"
-                      : "border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300"
-                  }`}
-                >
-                  <SafeImage src={l.images[0]} alt={title} className="w-24 h-20 rounded-xl object-cover shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs text-[#64748B] dark:text-slate-400 flex items-center gap-1.5">
-                      <span>{localizeAddress(l.legacyArea, language)}</span>
-                      {l.distanceKm !== null && (
-                        <>
-                          <span>·</span>
-                          <span className="font-mono text-[#007F64] dark:text-emerald-400">{l.distanceKm} km</span>
-                        </>
-                      )}
-                      {l.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-[#00A982]" />}
-                    </p>
-                    <p className="text-sm font-semibold text-[#0F172A] dark:text-white line-clamp-1 mt-0.5">{title}</p>
-                    <p className="font-mono text-sm font-bold text-[#102A43] dark:text-white mt-2 tabular-nums">
-                      {formatVND(l.baseRent, false, language)}/{isEn ? "mo" : "tháng"}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Interactive SVG Architectural Map Surface */}
-          <div className="lg:col-span-7 relative min-h-[460px] lg:min-h-[620px] rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-slate-800 bg-[#EEF3F7] dark:bg-[#0F1D2B]">
-            <svg className="absolute inset-0 w-full h-full opacity-60 dark:opacity-25 pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <defs>
-                <pattern id="mapgrid" width="10" height="10" patternUnits="userSpaceOnUse">
-                  <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#CBD5E1" strokeWidth="0.25" />
-                </pattern>
-              </defs>
-              <rect width="100" height="100" fill="url(#mapgrid)" />
-              <path d="M 0 68 Q 30 58 55 40 T 100 22" fill="none" stroke="#93C5FD" strokeWidth="3.2" opacity="0.55" />
-              <path d="M 12 0 L 42 100" fill="none" stroke="#FFFFFF" strokeWidth="1.2" />
-              <path d="M 0 38 L 100 52" fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
-              <path d="M 62 0 L 78 100" fill="none" stroke="#FFFFFF" strokeWidth="0.9" />
-            </svg>
-
-            {city === "TP.HCM" &&
-              showLandmarks &&
-              LANDMARKS.map((lm) => {
-                const pos = project(lm.lat, lm.lng);
-                const isAnchor = lm.id === anchorLandmarkId;
+        {/* Split List + Real Interactive Leaflet Map */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-5 space-y-3 max-h-[640px] overflow-y-auto overflow-x-hidden pr-1">
+            {cityListings.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center">
+                <MapPin className="w-7 h-7 mx-auto text-[#94A3B8] mb-2" />
+                <p className="text-sm font-semibold text-[#102A43] dark:text-white">
+                  {isEn ? "No rooms within this radius" : "Không có phòng trong bán kính đã chọn"}
+                </p>
+                <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
+                  {isEn ? "Try increasing the radius or switching landmark." : "Hãy thử mở rộng bán kính hoặc chọn mốc khác."}
+                </p>
+              </div>
+            ) : (
+              cityListings.map((l) => {
+                const active = selected?.id === l.id || hoveredId === l.id;
+                const title = localizeListingTitle(l, language);
                 return (
                   <button
-                    key={lm.id}
-                    onClick={() => setAnchorLandmarkId(lm.id)}
-                    style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-semibold shadow-sm transition-transform ${
-                      isAnchor
-                        ? "bg-[#FF6846] text-white scale-110"
-                        : "bg-[#102A43]/85 text-white hover:scale-105"
+                    type="button"
+                    key={l.id}
+                    onClick={() => handleSelectCard(l.id, l.lat, l.lng)}
+                    onMouseEnter={() => setHoveredId(l.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    className={`w-full max-w-full text-left flex items-center gap-3 p-3 rounded-2xl border overflow-hidden transition-colors ${
+                      active
+                        ? "border-[#00A982] bg-[#E5F8F2]/50 dark:bg-emerald-950/25 shadow-sm"
+                        : "border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#94A3B8]"
                     }`}
                   >
-                    <Navigation className="w-2.5 h-2.5" />
-                    <span className="whitespace-nowrap">{isEn ? lm.nameEn : lm.name}</span>
+                    <div className="w-24 h-20 rounded-xl overflow-hidden shrink-0 bg-[#F1F5F9] dark:bg-slate-800">
+                      <SafeImage src={l.images[0]} alt={title} className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[11px] text-[#64748B] dark:text-slate-400 flex items-center gap-1 min-w-0">
+                        <span className="truncate">{localizeAddress(l.legacyArea, language)}</span>
+                        {l.distanceKm !== null && (
+                          <>
+                            <span className="shrink-0">·</span>
+                            <span className="font-mono text-[#007F64] dark:text-emerald-400 shrink-0 tabular-nums">
+                              {l.distanceKm} km
+                            </span>
+                          </>
+                        )}
+                        {l.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-[#00A982] shrink-0" />}
+                      </div>
+                      <p className="text-sm font-semibold text-[#0F172A] dark:text-white line-clamp-1 mt-0.5">
+                        {title}
+                      </p>
+                      <p className="font-mono text-sm font-bold text-[#102A43] dark:text-white mt-2 tabular-nums">
+                        {formatVND(l.baseRent, false, language)}
+                        <span className="font-sans text-[11px] font-normal text-[#64748B] dark:text-slate-400">
+                          /{isEn ? "mo" : "tháng"}
+                        </span>
+                      </p>
+                    </div>
                   </button>
                 );
-              })}
+              })
+            )}
+          </div>
 
-            {cityListings.map((l) => {
-              const pos = project(l.lat, l.lng);
-              const active = selected?.id === l.id || hoveredId === l.id;
-              return (
-                <button
-                  key={l.id}
-                  onClick={() => setSelectedId(l.id)}
-                  onMouseEnter={() => setHoveredId(l.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 font-mono text-xs font-bold px-2.5 py-1 rounded-full shadow-md border transition-transform tabular-nums ${
-                    active
-                      ? "bg-[#00A982] text-white border-white scale-110 z-20"
-                      : "bg-white text-[#102A43] border-[#CBD5E1] hover:bg-[#102A43] hover:text-white z-10"
-                  }`}
-                >
-                  {formatVND(l.baseRent, true, language)}
-                </button>
-              );
-            })}
+          {/* Interactive Leaflet Map Surface */}
+          <div className="lg:col-span-7 relative h-[480px] lg:h-[640px] rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-slate-800 bg-[#EEF3F7] dark:bg-[#0F1D2B]">
+            <div ref={mapContainerRef} className="w-full h-full z-0" />
 
+            {/* Reset Fit Bounds button */}
+            <button
+              type="button"
+              onClick={handleResetView}
+              title={isEn ? "Fit all listings" : "Xem toàn bộ phòng"}
+              className="absolute top-3 left-3 z-[400] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 border border-[#E2E8F0] dark:border-slate-700 text-xs font-medium text-[#102A43] dark:text-white shadow-sm hover:border-[#00A982] transition-colors"
+            >
+              <LocateFixed className="w-3.5 h-3.5 text-[#00A982]" />
+              {isEn ? "Fit view" : "Toàn cảnh"}
+            </button>
+
+            {tileError && (
+              <div className="absolute top-12 left-3 z-[400] px-2.5 py-1.5 rounded-lg bg-amber-50/95 border border-amber-200 text-[11px] text-amber-800 shadow-sm">
+                {isEn
+                  ? "Map tiles unavailable offline — coordinates remain active."
+                  : "Không tải được nền bản đồ trực tuyến — tọa độ vẫn hoạt động."}
+              </div>
+            )}
+
+            {/* Floating Selected Preview Card — guaranteed non-overflowing flex layout */}
             {selected && (
-              <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:w-80 bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-3 shadow-lg z-30 flex gap-3">
-                <SafeImage
-                  src={selected.images[0]}
-                  alt={localizeListingTitle(selected, language)}
-                  className="w-20 h-20 rounded-xl object-cover shrink-0"
-                />
+              <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[360px] bg-white/95 dark:bg-slate-900/95 backdrop-blur rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-3 shadow-xl z-[400] flex items-center gap-3 overflow-hidden">
+                <div className="w-20 h-20 rounded-xl overflow-hidden shrink-0 bg-[#F1F5F9] dark:bg-slate-800">
+                  <SafeImage
+                    src={selected.images[0]}
+                    alt={localizeListingTitle(selected, language)}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-[#007F64] font-semibold inline-flex items-center gap-1">
-                    <MapPin className="w-3 h-3" /> {localizeAddress(selected.legacyArea, language)}
+                  <p className="text-[11px] text-[#007F64] dark:text-emerald-400 font-semibold flex items-center gap-1 min-w-0">
+                    <MapPin className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{localizeAddress(selected.legacyArea, language)}</span>
                   </p>
-                  <p className="text-xs font-semibold text-[#0F172A] dark:text-white line-clamp-2 mt-0.5">
+                  <p className="text-xs font-semibold text-[#0F172A] dark:text-white line-clamp-2 mt-0.5 leading-snug">
                     {localizeListingTitle(selected, language)}
                   </p>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-[#102A43] dark:text-white tabular-nums">
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-[#102A43] dark:text-white tabular-nums truncate">
                       {formatVND(selected.baseRent, false, language)}
+                      <span className="font-sans text-[10px] font-normal text-[#64748B]">
+                        /{isEn ? "mo" : "tháng"}
+                      </span>
                     </span>
-                    <Link to={`/phong/${selected.slug}`} className="text-xs font-semibold text-[#007F64] hover:underline">
+                    <Link
+                      to={`/phong/${selected.slug}`}
+                      className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#007F64] dark:text-emerald-400 hover:underline shrink-0"
+                    >
                       {isEn ? "View" : "Xem"}
+                      <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
                 </div>

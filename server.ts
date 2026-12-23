@@ -3,11 +3,17 @@ import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
+import {
+  applyHealthHeaders,
+  buildApiNotFoundPayload,
+  buildHealthPayload,
+} from "./shared/health.ts";
 
 dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || "0.0.0.0";
 const isProd = process.env.NODE_ENV === "production";
 
 app.use(express.json({ limit: "2mb" }));
@@ -26,27 +32,10 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
-// Health & integration status endpoint (never returns secrets)
+// Health & integration status endpoint (shared contract, never returns secrets)
 app.get("/api/health", (_req, res) => {
-  res.json({
-    success: true,
-    data: {
-      status: "ok",
-      mode: process.env.SUPABASE_URL ? "production_ready" : "demo",
-      services: {
-        geminiAI: hasGeminiKey ? "connected" : "demo_fallback",
-        supabase: process.env.SUPABASE_URL ? "configured" : "demo_local",
-        maps: process.env.MAP_TILE_URL ? "configured" : "demo_map",
-        payments: process.env.PAYMENT_GATEWAY_WEBHOOK_SECRET ? "configured" : "demo_simulated",
-        email: process.env.EMAIL_PROVIDER_API_KEY ? "configured" : "not_configured",
-        sms: process.env.SMS_PROVIDER_API_KEY ? "configured" : "not_configured",
-        n8n: process.env.N8N_WEBHOOK_URL ? "configured" : "demo_local",
-        nexoErp: process.env.NEXO_ERP_BASE_URL ? "configured" : "demo_adapter",
-      },
-      timestamp: new Date().toISOString(),
-    },
-    error: null,
-  });
+  applyHealthHeaders(res);
+  res.status(200).json(buildHealthPayload({ hasGeminiKey }));
 });
 
 // Deterministic rule-based Vietnamese search parser fallback
@@ -330,6 +319,18 @@ app.post("/api/ai/host-assistant", async (req, res) => {
   }
 });
 
+// Unknown API routes must always return JSON 404 (never fall through to SPA HTML)
+app.all("/api/*", (req, res) => {
+  applyHealthHeaders(res);
+  res.status(404).json(buildApiNotFoundPayload(req.path));
+});
+
+function isLikelyStaticAssetRequest(reqPath: string): boolean {
+  if (reqPath.startsWith("/assets/")) return true;
+  const ext = path.extname(reqPath);
+  return Boolean(ext && ext.length <= 12);
+}
+
 async function startServer() {
   if (!isProd) {
     const { createServer: createViteServer } = await import("vite");
@@ -340,16 +341,23 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(process.cwd(), "dist");
-    if (fs.existsSync(distPath)) {
-      app.use(express.static(distPath));
-      app.get("*", (_req, res) => {
-        res.sendFile(path.join(distPath, "index.html"));
-      });
+    if (!fs.existsSync(distPath)) {
+      throw new Error(`Production dist directory not found at ${distPath}. Run "npm run build" first.`);
     }
+    app.use(express.static(distPath, { index: false }));
+    app.get("*", (req, res) => {
+      if (isLikelyStaticAssetRequest(req.path)) {
+        res.status(404).type("text/plain; charset=utf-8").send("Static asset not found");
+        return;
+      }
+      res.status(200).sendFile(path.join(distPath, "index.html"));
+    });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`NESTRA server listening on http://localhost:${PORT} (AI: ${hasGeminiKey ? "Gemini" : "Fallback"})`);
+  app.listen(PORT, HOST, () => {
+    console.log(
+      `NESTRA server listening on http://${HOST}:${PORT} (mode: ${isProd ? "production" : "development"}, AI: ${hasGeminiKey ? "Gemini" : "Fallback"})`
+    );
   });
 }
 

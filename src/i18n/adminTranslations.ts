@@ -396,6 +396,7 @@ export const HEALTH_SERVICE_LABELS: Record<string, BilingualText> = {
 
 export const HEALTH_KEY_LABELS: Record<string, BilingualText> = {
   gemini: { vi: "Dịch vụ trí tuệ nhân tạo", en: "Gemini AI Service" },
+  geminiAI: { vi: "Dịch vụ trí tuệ nhân tạo", en: "Gemini AI Service" },
   ai: { vi: "Trợ lý trí tuệ nhân tạo", en: "AI Assistant" },
   database: { vi: "Cơ sở dữ liệu", en: "Database" },
   storage: { vi: "Lưu trữ cục bộ", en: "Local Storage" },
@@ -403,6 +404,8 @@ export const HEALTH_KEY_LABELS: Record<string, BilingualText> = {
   payments: { vi: "Cổng thanh toán", en: "Payments" },
   sms: { vi: "Tin nhắn xác thực", en: "SMS Gateway" },
   email: { vi: "Thư điện tử", en: "Email Service" },
+  automation: { vi: "Tự động hóa quy trình", en: "Automation" },
+  erp: { vi: "Kết nối ERP", en: "ERP Adapter" },
   realtime: { vi: "Đồng bộ thời gian thực", en: "Realtime" },
 };
 

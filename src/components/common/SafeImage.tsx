@@ -40,8 +40,22 @@ export function SafeImage({ src, alt, className = "", priority = false }: SafeIm
     );
   }
 
+  const hasFixedWidth = /(^|\s)(?:sm:|md:|lg:|xl:)?w-(?!full\b|auto\b)[^\s]+/.test(className);
+  const wrapperClass = hasFixedWidth
+    ? `relative block overflow-hidden shrink-0 ${className
+        .split(/\s+/)
+        .filter((c) => /^(?:(?:sm:|md:|lg:|xl:)?(?:w|h)-|rounded|shrink|flex-none|aspect-)/.test(c))
+        .join(" ")}`
+    : "relative block w-full h-full overflow-hidden";
+  const imgClass = hasFixedWidth
+    ? `${className
+        .split(/\s+/)
+        .filter((c) => !/^(?:(?:sm:|md:|lg:|xl:)?(?:w|h)-|rounded|shrink|flex-none|aspect-)/.test(c))
+        .join(" ")} w-full h-full`
+    : className;
+
   return (
-    <span className="relative block w-full h-full overflow-hidden">
+    <span className={wrapperClass}>
       {!loaded && (
         <span
           aria-hidden="true"
@@ -58,7 +72,7 @@ export function SafeImage({ src, alt, className = "", priority = false }: SafeIm
         referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
-        className={`${className} transition-opacity duration-300 ease-out ${
+        className={`${imgClass} transition-opacity duration-300 ease-out ${
           loaded ? "opacity-100" : "opacity-0"
         }`}
       />

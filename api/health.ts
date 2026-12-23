@@ -1,6 +1,8 @@
+import { applyHealthHeaders, buildHealthPayload } from "../shared/health.ts";
+
 /**
  * Vercel Serverless Function for GET /api/health.
- * Matches server.ts JSON contract so Vercel returns clean JSON instead of 404/HTML fallback.
+ * Shares exact response contract and headers with server.ts.
  */
 export default function handler(
   _req: unknown,
@@ -9,18 +11,6 @@ export default function handler(
     status: (code: number) => { json: (body: Record<string, unknown>) => void };
   }
 ) {
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
-  res.status(200).json({
-    success: true,
-    data: {
-      status: "ok",
-      mode: "demo",
-      service: "NESTRA Pro",
-      version: "2.0.0",
-      schemaVersion: "3.0.0",
-      dbVersion: 4,
-      timestamp: new Date().toISOString(),
-    },
-  });
+  applyHealthHeaders(res);
+  res.status(200).json(buildHealthPayload({ hasGeminiKey: false }) as unknown as Record<string, unknown>);
 }

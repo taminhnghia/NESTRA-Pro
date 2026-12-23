@@ -193,7 +193,7 @@ export function ExecutiveCommandCenterPage() {
             Executive Command Center — {activeOrganization?.name}
           </h1>
           <p className="text-xs text-[#64748B] mt-0.5">
-            Số liệu thời gian thực tính trực tiếp từ IndexedDB tổ chức hiện tại — bảo vệ chia cho 0 (không phát sinh NaN / Infinity).
+            Số liệu thời gian thực tính trực tiếp từ IndexedDB tổ chức hiện tại — bảo vệ chia cho 0, luôn hiển thị số hợp lệ.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

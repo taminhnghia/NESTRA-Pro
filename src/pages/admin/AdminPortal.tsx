@@ -885,7 +885,7 @@ export function AdminPortal() {
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
             <h2 className="text-base font-semibold mb-4">{ui.healthIntegrationTitle}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              {health ? (
+              {health?.services ? (
                 Object.entries(health.services).map(([k, v]) => (
                   <div key={k} className="p-3.5 rounded-xl border bg-[#F5F7FA] dark:bg-slate-800">
                     <p className="font-semibold">{localizeHealthKey(k)}</p>

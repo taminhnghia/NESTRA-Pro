@@ -4,14 +4,21 @@ import { DEFAULT_AVAILABILITY_CONFIG } from "@/src/services/AvailabilityService"
 import { generateSeedV13 } from "@/src/data/seed/seedV13";
 import { generateDefaultV2Collections } from "@/src/data/seed/masterDemoV2";
 import { generateExtraAssetsV28, generateSeedV28 } from "@/src/data/seed/seedV28";
+import {
+  APP_DATA_VERSION,
+  APP_DB_VERSION,
+  APP_MIGRATION_VERSION,
+  APP_SCHEMA_VERSION,
+  APP_SEED_VERSION,
+} from "@/shared/appMeta";
 
-export const SCHEMA_VERSION = "3.0.0";
-export const SEED_VERSION = "2.0.0";
-export const DATA_VERSION = 4;
-export const MIGRATION_VERSION = "3.0.0";
+export const SCHEMA_VERSION = APP_SCHEMA_VERSION;
+export const SEED_VERSION = APP_SEED_VERSION;
+export const DATA_VERSION = APP_DATA_VERSION;
+export const MIGRATION_VERSION = APP_MIGRATION_VERSION;
 
 const DB_NAME = "nestra_pro_db";
-const DB_VERSION = 4;
+const DB_VERSION = APP_DB_VERSION;
 const STORE_NAME = "app_state";
 const STATE_RECORD_KEY = "primary_state";
 

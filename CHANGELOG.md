@@ -1,5 +1,25 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.0.0] — MEGA RELEASE 09 (Final Stabilization, Health API Runtime, V3.4 Auth & Leaflet Map)
+### Fixed
+- **P0 Health API Runtime (`BIZ-08` in Run `51297701784`)**: Created shared `/shared/appMeta.ts` and `/shared/health.ts` used by both `server.ts` and Vercel `api/health.ts` (`Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, zero secrets). Added `preview:e2e` (`NODE_ENV=production HOST=127.0.0.1 tsx server.ts`), switched `playwright.config.ts` to `preview:e2e` with `reuseExistingServer: false` polling `/api/health`, added strict JSON 404 for unknown `/api/*` routes, and blocked SPA HTML fallback for missing static assets.
+- **Map Page Overflow & Free OpenStreetMap**: Fixed root-cause `SafeImage.tsx` flex overflow bug (`w-full` wrapper pushing card text off-screen in `MapPage.tsx`) and upgraded `/ban-do` to interactive **Leaflet + free OpenStreetMap street tiles** (zero API key, zero watermark, dark-mode filter, NESTRA emerald/navy price pills, offset landmark badges, search radius ring).
+- **Transaction Engine V3.4**: Enforced explicit `status === "ACTIVE"` on actor registry and membership rows, rejected conflicting `ACTIVE` + non-`ACTIVE` membership rows, verified target organization existence, and permitted explicit `landlord`/`org_owner` seed equivalence while blocking incompatible role drift.
+- **Executive Subtitle Copy**: Removed literal `"NaN / Infinity"` words from `ExecutiveCommandCenterPage.tsx` subtitle so `SMOKE-03` and `E23` validate cleanly.
+- **Repository Hygiene**: Added `test-results/`, `playwright-report/`, `playwright/.cache/`, and `blob-report/` to `.gitignore`.
+
+### Added
+- `src/tests/integration/healthRuntime.test.ts` (4 tests) and `src/tests/integration/mega09V34Auth.test.ts` (5 tests).
+- `tests/e2e/runtime-health.spec.ts` (`RT-01`..`RT-05`).
+- `docs/MEGA_09_STATUS.md`, `docs/HEALTH_API_RUNTIME.md`, `docs/TRANSACTION_V34_REPORT.md`, and updated `RELEASE_GATE_REPORT.md`, `CI_FAILURE_ANALYSIS.md`, `KNOWN_LIMITATIONS.md`, `IMPLEMENTATION_RESUME.md`.
+
+### Verified
+- `npm run typecheck`: `PASS` (0 errors)
+- `npm run test`: `PASS` (15/15 files, 202/202 tests)
+- `npm run build`: `PASS`
+- Chromium Playwright E2E (`preview:e2e`): `56/56 PASS` in a single clean pass (`RT-01`..`RT-05` re-verified `5/5 PASS` after final OpenStreetMap tile switch).
+- GitHub Actions live run: `EXTERNAL_CI_PENDING`; live Vercel: `LIVE_VERIFICATION_PENDING`.
+
 ## [2.0.0] — MEGA RELEASE 08 (Final Release Certification & Vercel Stabilization — DEMO_READY)
 ### Fixed
 - **Package Lockfile Recovery (P0 Blocker)**: Resolved `ERESOLVE` peer dependency conflict (`esbuild@^0.25.0` vs `vite@8.4.4` `peerOptional esbuild@"^0.27.0 || ^0.28.0"`) by bumping `esbuild` to `^0.28.0`, adding `"engines": { "node": ">=22.0.0" }`, generating official `package-lock.json` via `npm install --package-lock-only` (no `--force` / `--legacy-peer-deps`), and verifying strict `npm ci` (430 packages).
