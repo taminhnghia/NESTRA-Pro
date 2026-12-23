@@ -1,5 +1,18 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.0.0] — MEGA RELEASE 07 (Final Stabilization, CI Recovery & V3.2 Engine — DEMO_READY)
+### Fixed
+- **CI & Vercel Parity**: Installed `@playwright/test` (`1.66.1`) in `devDependencies`, added `.nvmrc` (`22`), switched `vite.config.ts` to `import.meta.dirname`, added Vercel serverless `api/health.ts` matching `server.ts` JSON contract, and updated `.github/workflows/ci.yml` to use `.nvmrc` and upload `test-results/`.
+- **Transaction Engine V3.2 (TX01–TX05)**: Enforced mandatory resource ownership resolution (single/multi-resource/`isCreation`), authoritative actor registry check (blocking disabled accounts and spoofed roles), real post-commit UI recovery (`onSyncRecovery` + 5-value `commitStatus`), VN timezone period consistency (`accountingPeriod` vs `effectiveDate`), and role/org/audit guards on 5 legacy helpers.
+- **UI Caller Hardening**: Added pending submit locks, inline Vietnamese errors, and stable `requestId` retries to `HostPortal.tsx` and `FinanceOpsPages.tsx`.
+- **Real Chromium E2E**: Added `tests/e2e/helpers/auth.ts` (`switchDemoAccount`) and `tests/e2e/business-e2e.spec.ts` (**11/11 PASS** in real Chromium including F5 reload persistence & `/api/health` JSON contract).
+
+### Verified
+- `npm run typecheck`: `PASS` (0 errors)
+- `npm run test`: `PASS` (12/12 files, 178/178 tests: 89 unit + 89 integration)
+- Chromium Playwright (`nestra-smoke.spec.ts` + `business-e2e.spec.ts`): `11/11 PASS` (46.8s)
+- Package version kept at `"2.0.0"` pending `package-lock.json` commit, GitHub Actions CI run, and live Vercel verification.
+
 ## [2.0.0] — MEGA RELEASE 06 (Feature Freeze & Release Certification — DEMO_READY)
 ### Fixed
 - **TransactionRunner V3.1 Post-Commit Isolation**: Moved `onCommitted` strictly outside the `persist` callback; UI exceptions after IndexedDB commit keep `ok: true` with `syncError`, never retry persistence, and trigger authoritative state reload.

@@ -21,23 +21,29 @@ export function CashbookPage() {
   const [amount, setAmount] = useState(500000);
   const [category, setCategory] = useState("Thu dịch vụ phát sinh");
   const [desc, setDesc] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accountId || amount <= 0) return;
-    const res = await addCashTransaction({
-      organizationId: orgId,
-      accountId,
-      type,
-      amount,
-      category,
-      counterparty: "Khách / Nhà cung cấp Demo",
-      paymentMethod: "cash",
-      status: "CONFIRMED",
-      description: desc.trim() || category,
-      date: new Date().toISOString().slice(0, 10),
-    });
-    if (res.ok) setDesc("");
+    if (!accountId || amount <= 0 || submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await addCashTransaction({
+        organizationId: orgId,
+        accountId,
+        type,
+        amount,
+        category,
+        counterparty: "Khách / Nhà cung cấp Demo",
+        paymentMethod: "cash",
+        status: "CONFIRMED",
+        description: desc.trim() || category,
+        date: new Date().toISOString().slice(0, 10),
+      });
+      if (res.ok) setDesc("");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -79,8 +85,8 @@ export function CashbookPage() {
         <input type="number" step={50000} value={amount} onChange={(e) => setAmount(Number(e.target.value) || 0)} className="px-2.5 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 font-mono" />
         <input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Hạng mục" className="px-2.5 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800" />
         <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Diễn giải" className="px-2.5 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800" />
-        <button type="submit" className="px-3 py-2 rounded-xl bg-[#00A982] text-white font-semibold inline-flex items-center justify-center gap-1">
-          <Plus className="w-3.5 h-3.5" /> Ghi sổ
+        <button type="submit" disabled={submitting} className="px-3 py-2 rounded-xl bg-[#00A982] disabled:opacity-50 text-white font-semibold inline-flex items-center justify-center gap-1">
+          <Plus className="w-3.5 h-3.5" /> {submitting ? "Đang lưu..." : "Ghi sổ"}
         </button>
       </form>
 
@@ -126,22 +132,28 @@ export function ExpensesPage() {
   const [amount, setAmount] = useState(450000);
   const [description, setDescription] = useState("");
   const [vendorName, setVendorName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (amount <= 0) return;
-    const res = await addExpense({
-      organizationId: orgId,
-      category,
-      amount,
-      date: new Date().toISOString().slice(0, 10),
-      description: description.trim() || category,
-      vendorName: vendorName.trim() || undefined,
-      expenseClass: "OPEX",
-    });
-    if (res.ok) {
-      setDescription("");
-      setVendorName("");
+    if (amount <= 0 || submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await addExpense({
+        organizationId: orgId,
+        category,
+        amount,
+        date: new Date().toISOString().slice(0, 10),
+        description: description.trim() || category,
+        vendorName: vendorName.trim() || undefined,
+        expenseClass: "OPEX",
+      });
+      if (res.ok) {
+        setDescription("");
+        setVendorName("");
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 

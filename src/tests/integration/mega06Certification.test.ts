@@ -108,6 +108,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       account,
       organizationId: orgId,
       effectiveDate: "2026-12-15",
+      isCreation: true,
       fallbackState: state,
       execute,
       onCommitted: () => {
@@ -138,6 +139,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       account,
       organizationId: orgId,
       effectiveDate: "2026-12-15",
+      isCreation: true,
       fallbackState: state,
       execute: (auth) => ({ ok: true, nextState: { ...auth } }),
       onCommitted,
@@ -164,6 +166,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       organizationId: orgId,
       allowedRoles: ["tenant"], // Attempting to escalate privileges
       effectiveDate: "2026-12-15",
+      isCreation: true,
       fallbackState: state,
       execute: (auth) => ({ ok: true, nextState: { ...auth } }),
       _deps: {
@@ -217,6 +220,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       account: outsider,
       organizationId: orgId,
       effectiveDate: "2026-12-15",
+      isCreation: true,
       fallbackState: { ...state, organizationMemberships: [] },
       execute: (auth) => ({ ok: true, nextState: { ...auth } }),
       _deps: {
@@ -250,6 +254,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       account,
       organizationId: orgId,
       effectiveDate: "2026-11-20",
+      isCreation: true,
       // Caller passes stale empty closings
       fallbackState: { ...state, monthEndClosings: [] },
       execute: (auth) => ({ ok: true, nextState: { ...auth } }),
@@ -275,6 +280,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       account,
       organizationId: orgId,
       effectiveDate: "2026-02-30",
+      isCreation: true,
       fallbackState: state,
       execute: (auth) => ({ ok: true, nextState: { ...auth } }),
       _deps: {
@@ -614,6 +620,7 @@ describe("MEGA 06 Financial Certification Scenarios (F01–F08)", () => {
       account,
       organizationId: orgId,
       effectiveDate: "2026-12-20",
+      isCreation: true,
       payload: { amount: 1_000_000, note: "Test dup" },
       fallbackState: dbState,
       execute: (auth) => ({ ok: true, resultRef: "cash-1", nextState: { ...auth } }),
@@ -629,6 +636,7 @@ describe("MEGA 06 Financial Certification Scenarios (F01–F08)", () => {
       account,
       organizationId: orgId,
       effectiveDate: "2026-12-20",
+      isCreation: true,
       payload: { amount: 1_000_000, note: "Test dup" },
       fallbackState: dbState,
       execute: (auth) => ({ ok: true, resultRef: "cash-1", nextState: { ...auth } }),

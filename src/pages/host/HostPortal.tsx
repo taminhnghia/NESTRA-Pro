@@ -251,6 +251,9 @@ export function HostPortal() {
 
   const [payInvoiceId, setPayInvoiceId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState(0);
+  const [payRequestId, setPayRequestId] = useState<string>("");
+  const [txPending, setTxPending] = useState(false);
+  const [txModalError, setTxModalError] = useState<string | null>(null);
 
   const [leadName, setLeadName] = useState("");
   const [leadArea, setLeadArea] = useState("Quận 3");
@@ -1038,6 +1041,7 @@ export function HostPortal() {
                             setDepTxType(ledger.outstandingAmount > 0 ? "RECEIPT" : "REFUND");
                             setDepTxAmount(ledger.outstandingAmount > 0 ? ledger.outstandingAmount : ledger.currentBalance);
                             setDepTxReason("");
+                            setTxModalError(null);
                           }}
                           className="text-xs font-semibold text-[#007F64] hover:underline"
                         >
@@ -1062,16 +1066,29 @@ export function HostPortal() {
                 </select>
                 <input type="number" value={depTxAmount} onChange={(e) => setDepTxAmount(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border font-mono text-sm bg-white dark:bg-slate-800" />
                 <input value={depTxReason} onChange={(e) => setDepTxReason(e.target.value)} placeholder="Lý do / chứng từ..." className="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-slate-800" />
+                {txModalError && <p className="text-xs text-rose-600">{txModalError}</p>}
                 <div className="flex justify-end gap-2 pt-2">
-                  <button onClick={() => setDepModalId(null)} className="px-4 py-2 rounded-xl border text-xs">Hủy</button>
+                  <button disabled={txPending} onClick={() => { setDepModalId(null); setTxModalError(null); }} className="px-4 py-2 rounded-xl border text-xs disabled:opacity-50">Hủy</button>
                   <button
+                    disabled={txPending}
                     onClick={async () => {
-                      const res = await recordDepositTransaction(depModalId, { type: depTxType, amount: depTxAmount, reason: depTxReason || "Giao dịch cọc Demo" });
-                      if (res.ok) setDepModalId(null);
+                      if (txPending) return;
+                      setTxPending(true);
+                      setTxModalError(null);
+                      try {
+                        const res = await recordDepositTransaction(depModalId, { type: depTxType, amount: depTxAmount, reason: depTxReason || "Giao dịch cọc Demo" });
+                        if (res.ok) {
+                          setDepModalId(null);
+                        } else {
+                          setTxModalError(res.error || "Không thể ghi nhận giao dịch cọc.");
+                        }
+                      } finally {
+                        setTxPending(false);
+                      }
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold disabled:opacity-50"
                   >
-                    Xác nhận
+                    {txPending ? "Đang lưu..." : "Xác nhận"}
                   </button>
                 </div>
               </div>
@@ -1263,7 +1280,7 @@ export function HostPortal() {
                           </>
                         )}
                         {remain > 0 && !["CANCELLED", "DRAFT", "PENDING_DATA"].includes(inv.status) && (
-                          <button onClick={() => { setPayInvoiceId(inv.id); setPayAmount(remain); }} className="text-xs font-semibold text-[#007F64] hover:underline">Thu tiền</button>
+                          <button onClick={() => { setPayInvoiceId(inv.id); setPayAmount(remain); setPayRequestId(`pay-${inv.id}-${Date.now()}`); setTxModalError(null); }} className="text-xs font-semibold text-[#007F64] hover:underline">Thu tiền</button>
                         )}
                         {inv.paidAmount === 0 && inv.status !== "CANCELLED" && (
                           <button onClick={() => cancelInvoice(inv.id, "Hủy điều chỉnh từ cổng Chủ nhà")} className="text-xs text-rose-600 hover:underline">Hủy</button>
@@ -1300,16 +1317,32 @@ export function HostPortal() {
               <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border space-y-4">
                 <h3 className="font-bold text-base">Ghi nhận thanh toán (Demo)</h3>
                 <input type="number" value={payAmount} onChange={(e) => setPayAmount(Number(e.target.value))} className="w-full px-3 py-2.5 rounded-xl border font-mono text-sm bg-white dark:bg-slate-800" />
+                {txModalError && <p className="text-xs text-rose-600">{txModalError}</p>}
                 <div className="flex justify-end gap-2">
-                  <button onClick={() => setPayInvoiceId(null)} className="px-4 py-2 rounded-xl border text-xs">Hủy</button>
+                  <button disabled={txPending} onClick={() => { setPayInvoiceId(null); setTxModalError(null); }} className="px-4 py-2 rounded-xl border text-xs disabled:opacity-50">Hủy</button>
                   <button
+                    disabled={txPending}
                     onClick={async () => {
-                      const res = await recordInvoicePayment(payInvoiceId, payAmount, "bank_transfer");
-                      if (res.ok) setPayInvoiceId(null);
+                      if (txPending) return;
+                      setTxPending(true);
+                      setTxModalError(null);
+                      try {
+                        const res = await recordInvoicePayment(payInvoiceId, payAmount, "bank_transfer", {
+                          requestId: payRequestId || undefined,
+                        });
+                        if (res.ok) {
+                          setPayInvoiceId(null);
+                          setPayRequestId("");
+                        } else {
+                          setTxModalError(res.error || "Không thể ghi nhận thanh toán.");
+                        }
+                      } finally {
+                        setTxPending(false);
+                      }
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl bg-[#00A982] text-white text-xs font-semibold disabled:opacity-50"
                   >
-                    Xác nhận thu
+                    {txPending ? "Đang lưu..." : "Xác nhận thu"}
                   </button>
                 </div>
               </div>

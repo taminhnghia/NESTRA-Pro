@@ -1510,6 +1510,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const recalculateInvoice = (invoiceId: string) => {
     const inv = state.invoices.find((i) => i.id === invoiceId);
     if (!inv) return { ok: false, error: "Không tìm thấy hóa đơn." };
+    const allowed: UserRole[] = ["landlord", "org_owner", "property_manager", "accountant", "admin", "super_admin"];
+    if (!allowed.includes(currentAccount.role)) {
+      notify("Bạn không có quyền tính lại hóa đơn.", "error");
+      return { ok: false, error: "Không có quyền tính lại hóa đơn." };
+    }
+    if (activeOrganization && inv.organizationId !== activeOrganization.id) {
+      notify("Từ chối tính lại hóa đơn của tổ chức khác.", "error");
+      return { ok: false, error: "Hóa đơn không thuộc tổ chức hiện tại." };
+    }
     const res = BillingService.recalculateInvoice(
       inv,
       {
@@ -1767,7 +1776,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       account: currentAccount,
       organizationId: orgId,
       effectiveDate: input.date || new Date(),
-      resolveResourceOrgId: () => input.organizationId,
+      isCreation: true,
+      resolveResourceOrgIds: input.buildingId
+        ? (auth) => [
+            auth.organizations.find((o) => o.id === orgId)?.id,
+            auth.buildings.find((b) => b.id === input.buildingId)?.organizationId,
+          ]
+        : undefined,
       payload: input,
       fallbackState: state,
       validate: () =>
@@ -2111,7 +2126,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       account: currentAccount,
       organizationId: orgId,
       effectiveDate: input.date || new Date(),
-      resolveResourceOrgId: () => input.organizationId,
+      resolveResourceOrgId: (auth) =>
+        (auth.cashAccounts || []).find((a) => a.id === input.accountId)?.organizationId,
       payload: input,
       fallbackState: state,
       validate: () =>
@@ -2150,6 +2166,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addDebtPromise = (input: Omit<DebtPromise, "id" | "createdAt" | "createdBy" | "status">) => {
+    const allowed: UserRole[] = ["landlord", "org_owner", "property_manager", "accountant", "admin", "super_admin"];
+    if (!allowed.includes(currentAccount.role)) {
+      notify("Bạn không có quyền ghi cam kết thanh toán.", "error");
+      return;
+    }
+    if (!Number.isFinite(input.promisedAmount) || input.promisedAmount <= 0) {
+      notify("Số tiền cam kết phải lớn hơn 0.", "error");
+      return;
+    }
+    if (activeOrganization && input.organizationId !== activeOrganization.id) {
+      notify("Từ chối ghi cam kết cho tổ chức khác.", "error");
+      return;
+    }
     const dp: DebtPromise = {
       ...input,
       id: `dpr-${Date.now()}`,
@@ -2176,7 +2205,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       account: currentAccount,
       organizationId: orgId,
       effectiveDate: input.transferDate,
-      resolveResourceOrgId: (auth) => auth.contracts.find((c) => c.id === input.contractId)?.organizationId,
+      resolveResourceOrgIds: (auth) => {
+        const ctr = auth.contracts.find((c) => c.id === input.contractId);
+        const fromRoom = ctr ? auth.rooms.find((r) => r.id === ctr.roomId) : undefined;
+        const toRoom = auth.rooms.find((r) => r.id === input.toRoomId);
+        return [ctr?.organizationId, fromRoom?.organizationId, toRoom?.organizationId];
+      },
       payload: input,
       fallbackState: state,
       execute: (auth) => {
@@ -2289,8 +2323,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     contractId: string,
     input: { title: string; effectiveDate: string; changesSummary: string; monthlyRentOverride?: number }
   ) => {
+    const allowed: UserRole[] = ["landlord", "org_owner", "property_manager", "building_manager", "accountant", "admin", "super_admin"];
+    if (!allowed.includes(currentAccount.role)) {
+      notify("Bạn không có quyền thêm phụ lục hợp đồng.", "error");
+      return;
+    }
     const ctr = state.contracts.find((c) => c.id === contractId);
     if (!ctr) return;
+    if (activeOrganization && ctr.organizationId !== activeOrganization.id) {
+      notify("Từ chối thêm phụ lục cho hợp đồng tổ chức khác.", "error");
+      return;
+    }
+    if (!input.title.trim() || !input.changesSummary.trim()) {
+      notify("Vui lòng nhập đầy đủ tiêu đề và nội dung phụ lục.", "error");
+      return;
+    }
     const res = OperationsService.addAppendix(ctr, { ...input, createdBy: currentAccount.name });
     setState((prev) => ({
       ...prev,
@@ -2414,18 +2461,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const approveRoomTransferOrder = (orderId: string) => {
+    const allowed: UserRole[] = ["landlord", "org_owner", "property_manager", "building_manager", "admin", "super_admin"];
+    if (!allowed.includes(currentAccount.role)) {
+      notify("Bạn không có quyền phê duyệt lệnh chuyển phòng.", "error");
+      return;
+    }
+    const order = (state.roomTransferOrders || []).find((o) => o.id === orderId);
+    if (!order) {
+      notify("Không tìm thấy lệnh chuyển phòng.", "error");
+      return;
+    }
+    if (activeOrganization && order.organizationId !== activeOrganization.id) {
+      notify("Từ chối phê duyệt lệnh chuyển phòng của tổ chức khác.", "error");
+      return;
+    }
     setState((prev) => ({
       ...prev,
       roomTransferOrders: (prev.roomTransferOrders || []).map((o) =>
         o.id === orderId ? OperationsService.approveTransferOrder(o, currentAccount.name) : o
       ),
+      ...withAudit(prev, "Duyệt lệnh chuyển phòng", order.transferCode, { organizationId: order.organizationId, entityId: order.id }),
     }));
     notify("Đã phê duyệt lệnh chuyển phòng.", "success");
   };
 
   const cancelRoomTransferOrder: AppContextValue["cancelRoomTransferOrder"] = (orderId) => {
+    const allowed: UserRole[] = ["landlord", "org_owner", "property_manager", "building_manager", "admin", "super_admin"];
+    if (!allowed.includes(currentAccount.role)) {
+      notify("Bạn không có quyền hủy lệnh chuyển phòng.", "error");
+      return { ok: false, error: "Không có quyền hủy lệnh chuyển phòng." };
+    }
     const order = (state.roomTransferOrders || []).find((o) => o.id === orderId);
     if (!order) return { ok: false, error: "Không tìm thấy lệnh." };
+    if (activeOrganization && order.organizationId !== activeOrganization.id) {
+      return { ok: false, error: "Lệnh chuyển phòng không thuộc tổ chức hiện tại." };
+    }
     const toRoom = state.rooms.find((r) => r.id === order.destinationRoomId);
     if (!toRoom) return { ok: false, error: "Không tìm thấy phòng đích." };
     const res = OperationsService.cancelTransferOrder(order, toRoom, currentAccount.name);
@@ -2434,6 +2504,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       roomTransferOrders: (prev.roomTransferOrders || []).map((o) => (o.id === orderId ? res.order! : o)),
       rooms: prev.rooms.map((r) => (r.id === res.releasedToRoom!.id ? res.releasedToRoom! : r)),
+      ...withAudit(prev, "Hủy lệnh chuyển phòng", order.transferCode, { organizationId: order.organizationId, entityId: order.id }),
     }));
     notify("Đã hủy lệnh chuyển phòng và mở lại phòng đích.", "info");
     return { ok: true };
