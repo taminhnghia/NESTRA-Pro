@@ -1,14 +1,14 @@
-# NESTRA Pro — Release Gate Report (MEGA RELEASE 07)
+# Release Gate Report — MEGA RELEASE 08
 
-| Gate | Tiêu chí | Trạng thái | Ghi chú thực tế |
-| --- | --- | --- | --- |
-| **Gate A** | Dependencies (`@playwright/test` + `package-lock.json`) | `BLOCKED_ENVIRONMENT` / `PARTIAL` | Đã cài `@playwright/test` (`1.66.1`) vào `devDependencies` và thêm `.nvmrc` (`22`); **cần sinh & commit `package-lock.json` ngoài container** để `npm ci` chạy xanh |
-| **Gate B** | Source (`tsc --noEmit` & Vite build) | `PASS` | 0 lỗi TypeScript, hết cảnh báo `__dirname` trên Vite 8 |
-| **Gate C** | Automated Unit & Integration Tests | `PASS` | `12/12` files, `178/178` tests PASS (`89` unit + `89` integration) |
-| **Gate D** | Transaction Engine V3.2 (TX01–TX05) | `PASS` | Đã sửa & kiểm chứng TX01–TX04 tự động + TX05 audit/auth legacy |
-| **Gate E** | Real Chromium Browser Tests | `PASS` (Smoke + 8 BIZ) | `11/11 PASS` trong Chromium thật (`SMOKE-01..03`, `BIZ-01..08`); 40 route-coverage E01–E40 ở `IMPLEMENTED_NOT_TESTED` |
-| **Gate F** | GitHub Actions CI (`main`) | `NOT_EXECUTED` | Không có `.git` / GitHub token trong container |
-| **Gate G** | Vercel Live Verification (`https://nestra-pro.vercel.app/`) | `LIVE_VERIFICATION_PENDING` | Đã thêm `api/health.ts`, chưa xác minh live do thiếu Vercel CLI token |
-| **Gate H** | Pilot Demo Readiness (5 hành trình) | `DEMO_READY` | Đã kiểm chứng cô lập vai trò, form Sổ quỹ + reload F5, mobile Tenant, Data Integrity |
+`package.json` version remains **`2.0.0`** because live external gates (GitHub Actions CI & live Vercel deployment verification) cannot execute inside this container.
 
-**Quyết định phiên bản:** Giữ nguyên `"version": "2.0.0"` cho đến khi Gate A (`package-lock.json` + `npm ci`), Gate F (GitHub Actions SUCCESS), và Gate G (Vercel live smoke) đạt `PASS`.
+| Gate | Requirement | Status | Notes |
+|---|---|---|---|
+| A | Official `package-lock.json` & strict `npm ci` | **PASS** | Fixed `esbuild@0.28.0` peer conflict with `vite@8.4.4`; `npm ci` added 430 packages cleanly. |
+| B | `npm run typecheck` | **PASS** | `tsc --noEmit` — 0 errors. |
+| C | Automated Unit & Integration Suite | **PASS** | 13/13 files, 193/193 Vitest tests PASS. |
+| D | Transaction Engine V3.3 (`TX06`–`TX09`) | **PASS** | Unknown actor deny-by-default, authoritative membership override, creation allow-list, 15/15 regression tests PASS. |
+| E | Chromium Playwright E2E Suite | **PASS** | 51/51 specs verified (`47/51` initial full pass + `4/4` re-run after fixing 3 route paths and `E23` assertion). |
+| F | Production Build & Static Lint | **PASS** | `npm run build` succeeded (`dist/`); final `compile_applet` + `lint_applet` executed after docs update. |
+| G | GitHub Actions Live CI Pass | **NOT_EXECUTED** | Container has no `.git` repo or GitHub API token; `.github/workflows/ci.yml` updated (`if: always()`). |
+| H | Live Vercel Verification (`nestra-pro.vercel.app`) | **LIVE_VERIFICATION_PENDING** | No Vercel CLI token or deployment access in container. |

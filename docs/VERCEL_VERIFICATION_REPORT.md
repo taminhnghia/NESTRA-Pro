@@ -1,7 +1,17 @@
-# NESTRA Pro — Vercel Verification Report (MEGA RELEASE 06)
+# Vercel Verification Report — MEGA RELEASE 08
 
 - **Target URL:** `https://nestra-pro.vercel.app/`
-- **Local Production Build (`vite build`):** Được kiểm chứng qua `compile_applet` + `lint_applet`.
-- **Live Vercel Verification:** `NOT_EXECUTED` — môi trường container không có Vercel CLI token hoặc quyền truy cập triển khai live tới `https://nestra-pro.vercel.app/`.
-- **SPA Routing / `vercel.json`:** Giữ nguyên cấu hình rewrite SPA hiện có; các route sâu (`/host/room-360`, `/host/executive`, `/host/data-integrity`, `/tenant`) được liệt kê đầy đủ trong `tests/e2e/*.spec.ts`.
-- **Zero Paid Services:** Không phụ thuộc biến môi trường mật hay API trả phí để chạy Functional Demo.
+- **Live Verification Status:** `LIVE_VERIFICATION_PENDING` (no Vercel CLI token or external deployment access inside container)
+
+## Local Readiness Verified
+
+- `api/health.ts` matches `server.ts` contract (`{ success: true, data: { status: "ok", mode: "demo", service: "NESTRA Pro", version: "2.0.0", schemaVersion: "3.0.0", dbVersion: 4, timestamp } }`).
+- `npm ci` verified strictly with official `package-lock.json` (`Node >= 22.0.0`, `esbuild@^0.28.0`).
+- `npm run build` compiles cleanly to `dist/`.
+- `BIZ-08` verifies `/api/health` returns JSON (not SPA HTML fallback) on local preview server.
+
+## Checklist After Live Deploy
+
+- Confirm `GET https://nestra-pro.vercel.app/api/health` returns HTTP `200` with `application/json`.
+- Confirm SPA deep-link reload on `/host/dashboard`, `/host/room-transfer`, `/host/accounts-payable`, `/host/utilities/quick-entry`, `/host/executive`, `/host/data-integrity`, and `/tenant`.
+- Confirm zero console errors and IndexedDB persistence across browser refresh (`F5`).

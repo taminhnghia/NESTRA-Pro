@@ -114,7 +114,11 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       onCommitted: () => {
         throw new Error("Simulated React state update crash");
       },
-      _deps: { loadState, saveAtomically },
+      _deps: {
+        loadState,
+        saveAtomically,
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
+      },
     });
 
     expect(res.ok).toBe(true);
@@ -146,6 +150,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       _deps: {
         loadState: async () => state,
         saveAtomically: async () => ({ ok: false, revision: 1, error: "QuotaExceededError" }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
 
@@ -166,12 +171,13 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       organizationId: orgId,
       allowedRoles: ["tenant"], // Attempting to escalate privileges
       effectiveDate: "2026-12-15",
-      isCreation: true,
+      resolveResourceOrgId: () => orgId,
       fallbackState: state,
       execute: (auth) => ({ ok: true, nextState: { ...auth } }),
       _deps: {
         loadState: async () => state,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: tenantAccount.id, role: tenantAccount.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
 
@@ -198,6 +204,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       _deps: {
         loadState: async () => state,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
 
@@ -226,6 +233,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       _deps: {
         loadState: async () => ({ ...state, organizationMemberships: [] }),
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: outsider.id, role: outsider.role, organizationId: "org-unrelated", status: "ACTIVE" }],
       },
     });
 
@@ -262,6 +270,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
         // Authoritative DB has 2026-11 LOCKED!
         loadState: async () => ({ ...state, monthEndClosings: [lockedClosing] }),
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
 
@@ -286,6 +295,7 @@ describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", (
       _deps: {
         loadState: async () => state,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
 
@@ -624,7 +634,11 @@ describe("MEGA 06 Financial Certification Scenarios (F01–F08)", () => {
       payload: { amount: 1_000_000, note: "Test dup" },
       fallbackState: dbState,
       execute: (auth) => ({ ok: true, resultRef: "cash-1", nextState: { ...auth } }),
-      _deps: { loadState: async () => dbState, saveAtomically },
+      _deps: {
+        loadState: async () => dbState,
+        saveAtomically,
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
+      },
     });
     expect(first.ok).toBe(true);
     expect(first.duplicate).toBeFalsy();
@@ -640,7 +654,11 @@ describe("MEGA 06 Financial Certification Scenarios (F01–F08)", () => {
       payload: { amount: 1_000_000, note: "Test dup" },
       fallbackState: dbState,
       execute: (auth) => ({ ok: true, resultRef: "cash-1", nextState: { ...auth } }),
-      _deps: { loadState: async () => dbState, saveAtomically },
+      _deps: {
+        loadState: async () => dbState,
+        saveAtomically,
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
+      },
     });
     expect(replay.ok).toBe(true);
     expect(replay.duplicate).toBe(true);

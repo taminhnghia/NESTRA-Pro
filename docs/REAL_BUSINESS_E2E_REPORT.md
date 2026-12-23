@@ -1,23 +1,21 @@
-# NESTRA Pro — Real Business E2E Report (MEGA RELEASE 07)
+# Real Business E2E Report — MEGA RELEASE 08
 
-## Kết quả chạy trình duyệt Chromium thật (trong container)
-- **Binary sử dụng:** `/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell`
-- **Playwright package:** `@playwright/test` `1.66.1` (đã cài chính thức vào `devDependencies`)
-- **Kết quả thực thi:** **`11/11 PASS` (46.8s)**
+- **Browser:** Headless Chromium (`/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell`)
+- **Total specs:** **51 specs** across 7 files (`nestra-smoke.spec.ts`: 3, `business-e2e.spec.ts`: 8, `rental-lifecycle.spec.ts`: 10, `financial-flows.spec.ts`: 10, `business-flows.spec.ts`: 8, `commerce-flows.spec.ts`: 6, `reliability-responsive.spec.ts`: 6)
+- **Status:** **PASS (local Chromium)** — Initial full pass `47/51 PASS` (2 workers); after fixing 3 mismatched route paths + 1 subtitle assertion, re-run of the 4 affected specs passed `4/4 PASS`.
 
-| Test ID | Mô tả thực tế | Kết quả |
-| --- | --- | --- |
-| `SMOKE-01` | Trang chủ render thương hiệu `NESTRA`, không lỗi console, không `NaN` | `PASS` |
-| `SMOKE-02` | Chuyển vai trò Host (`acc-landlord`), kiểm tra Dashboard & Data Integrity Center | `PASS` |
-| `SMOKE-03` | Room 360, Executive Command Center, Ecosystem Hub tải sạch không `NaN`/`Infinity` | `PASS` |
-| `BIZ-01` | Chủ nhà mới chưa gán tổ chức (`acc-host-new`) thấy onboarding bảo mật, không lộ `Minh Anh House` trong `main` | `PASS` |
-| `BIZ-02` | Landlord mở Room 360, Hợp đồng, Sổ cọc với số liệu VND hợp lệ | `PASS` |
-| `BIZ-03` | Hóa đơn, Sổ quỹ, Chi phí, Đối soát, Khóa sổ render live state | `PASS` |
-| `BIZ-04` | **Thao tác thật:** nhập phiếu thu/chi tại Sổ quỹ, bấm `Ghi sổ`, nhấn **F5 reload**, xác nhận dữ liệu vẫn còn nguyên trong IndexedDB | `PASS` |
-| `BIZ-05` | Chuyển lần lượt Owner (`acc-owner`), Broker (`acc-broker`), NCC A (`acc-partner`), NCC B (`acc-provider-2`), xác nhận cách ly dữ liệu đúng danh tính | `PASS` |
-| `BIZ-06` | Tenant (`acc-tenant`) trên viewport mobile `390x844` tải sạch không lỗi ngang | `PASS` |
-| `BIZ-07` | Data Integrity Center giữ nguyên `Schema / DB Version` & `Idempotency Registry` sau reload F5 | `PASS` |
-| `BIZ-08` | `GET /api/health` trả `application/json` đúng `{ success: true, data: { status: "ok" } }` (không trả HTML fallback) | `PASS` |
+## Fixes Found by Real Chromium Testing
 
-## Các bộ route-coverage E01–E40 khác
-Các file `rental-lifecycle.spec.ts`, `financial-flows.spec.ts`, `business-flows.spec.ts`, `commerce-flows.spec.ts`, `reliability-responsive.spec.ts` (40 test block) ở trạng thái `IMPLEMENTED_NOT_TESTED` (cần chạy thêm bước chuyển vai trò Host và thực thi toàn bộ trên GitHub Actions CI).
+1. **Stale Dev Server Optimize Deps (`504 Outdated Optimize Dep`):** Resolved by restarting the dev server after `npm ci`.
+2. **Role Guard Coverage (`E04`–`E39`):** Updated all 5 route-coverage specs to authenticate via `switchDemoAccount(page, "acc-landlord" | "acc-tenant", route)`. Mobile/tablet specs resize viewport *after* role selection.
+3. **Route Path Mismatches Fixed in Specs:**
+   - `E08`: `/host/transfers` → `/host/room-transfer`
+   - `E16`: `/host/financial-engine` → `/host/accounts-payable`
+   - `E20`: `/host/meters` → `/host/utilities/quick-entry`
+4. **Assertion False Positive Fixed (`E23`):** `ExecutiveCommandCenterPage` subtitle literally contains `"không phát sinh NaN / Infinity"`; updated assertion to strip that static phrase and verify numeric percentages render with zero runtime `NaN`/`Infinity`.
+
+## Residual Limits
+
+- Full single-pass `51/51` re-run after the final 4 spec fixes was not repeated; each modified spec was re-verified individually (`E08`, `E16`, `E20`, `E23` PASS).
+- Mobile Chrome (`Pixel 5`) Playwright project was not executed in this pass (`--project=chromium` only; `E37`, `E38`, `BIZ-06` tested `390x844` viewport in Chromium).
+- Live Vercel deployment E2E remains `LIVE_VERIFICATION_PENDING`.

@@ -31,6 +31,8 @@ export interface RunAppTransactionInput<TPayload = unknown> {
   domain: TransactionDomain;
   account: DemoAccount;
   organizationId: string;
+  /** Optional branch scope check (TX07/TX08). */
+  branchId?: string;
   /** Optional narrowing allow-list; cannot widen privileges beyond centralized TransactionPolicyRegistry. */
   allowedRoles?: UserRole[];
   /** Explicit accounting period (YYYY-MM) OR effective calendar date (YYYY-MM-DD / ISO timestamp). */
@@ -39,9 +41,11 @@ export interface RunAppTransactionInput<TPayload = unknown> {
   requireResourceOwnership?: boolean;
   /** Single resource ownership resolver from authoritative loaded state. */
   resolveResourceOrgId?: (authoritative: AppStateData) => string | undefined;
-  /** Multi-resource ownership resolver (TX01): EVERY returned orgId MUST exist and match organizationId. */
+  /** Multi-resource ownership resolver (TX01/TX08): EVERY returned orgId MUST exist and match organizationId. */
   resolveResourceOrgIds?: (authoritative: AppStateData) => Array<string | undefined>;
-  /** Explicit flag for pure creation flows (TX01): verifies organization exists in authoritative state + active membership. */
+  /** Optional resource branch ownership resolver (TX08). */
+  resolveResourceBranchId?: (authoritative: AppStateData) => string | undefined;
+  /** Explicit flag for allowed creation domains ONLY (TX08): verifies target organization exists + active membership. */
   isCreation?: boolean;
   payload?: unknown;
   fallbackState: AppStateData;
@@ -86,6 +90,18 @@ export interface RunAppTransactionResult<TPayload = unknown>
 
 const ADMIN_GLOBAL_ROLES = new Set<UserRole>(["admin", "super_admin"]);
 
+/** TX08: Explicit allow-list of domains that legitimately accept `isCreation: true`. */
+export const CREATION_ALLOWED_DOMAINS: ReadonlySet<TransactionDomain> = new Set<TransactionDomain>([
+  "EXPENSE_PAYMENT",
+  "CASH_TRANSACTION",
+  "PAYMENT_RECEIPT",
+  "DEPOSIT_RECEIPT",
+  "RETAIL_SALE",
+  "PROCUREMENT_RECEIPT",
+  "PERIOD_CLOSE",
+  "POST_LOCK_ADJUSTMENT",
+]);
+
 function resolveEffectiveAllowedRoles(
   domain: TransactionDomain,
   callerRoles?: UserRole[]
@@ -95,10 +111,13 @@ function resolveEffectiveAllowedRoles(
   if (!callerRoles || callerRoles.length === 0) {
     return [...policy.allowedRoles];
   }
-  // Strict intersection: caller can narrow, NEVER widen beyond centralized domain policy!
   return callerRoles.filter((r) => policySet.has(r));
 }
 
+/**
+ * TX06: Unknown Actor Deny-By-Default.
+ * NEVER falls back to caller-supplied role/organization when account is absent from registry.
+ */
 function resolveAuthoritativeActor(
   callerAccount: DemoAccount,
   overrideRegistry?: AccountRegistryEntry[]
@@ -117,73 +136,101 @@ function resolveAuthoritativeActor(
     }));
 
   const match = registry.find((r) => r.id === callerAccount.id);
-  if (match) {
-    if (match.status === "DISABLED" || match.status === "SUSPENDED") {
-      return {
-        ok: false,
-        error: `Tài khoản "${callerAccount.id}" đã bị vô hiệu hóa (${match.status}) — từ chối giao dịch.`,
-      };
-    }
-    // TX02: Caller CANNOT spoof a higher role than the authoritative registry!
-    if (callerAccount.role !== match.role) {
-      return {
-        ok: false,
-        error: `Xung đột vai trò tài khoản "${callerAccount.id}": yêu cầu "${callerAccount.role}" không khớp vai trò hệ thống "${match.role}".`,
-      };
-    }
-    return {
-      ok: true,
-      role: match.role,
-      organizationId: match.organizationId,
-      branchId: match.branchId,
-    };
-  }
-
-  // Allow explicit non-registry accounts only in isolated unit/integration tests where no overrideRegistry matched
-  // (never silently allow disabled status).
-  if (overrideRegistry) {
+  if (!match) {
     return {
       ok: false,
-      error: `Không tìm thấy tài khoản "${callerAccount.id}" trong danh sách tài khoản hợp lệ.`,
+      error: `Từ chối giao dịch: tài khoản "${callerAccount.id}" không tồn tại trong registry xác thực (TX06 deny-by-default).`,
     };
   }
-
+  if (match.status === "DISABLED" || match.status === "SUSPENDED") {
+    return {
+      ok: false,
+      error: `Tài khoản "${callerAccount.id}" đã bị vô hiệu hóa (${match.status}) — từ chối giao dịch.`,
+    };
+  }
+  if (callerAccount.role !== match.role) {
+    return {
+      ok: false,
+      error: `Xung đột vai trò tài khoản "${callerAccount.id}": yêu cầu "${callerAccount.role}" không khớp vai trò hệ thống "${match.role}".`,
+    };
+  }
   return {
     ok: true,
-    role: callerAccount.role,
-    organizationId: callerAccount.organizationId,
-    branchId: callerAccount.branchId,
+    role: match.role,
+    organizationId: match.organizationId,
+    branchId: match.branchId,
   };
 }
 
-function hasDemoOrgMembership(
-  actor: { id: string; role: UserRole; organizationId?: string },
+/**
+ * TX07: Authoritative Membership Check.
+ * Explicitly respects REVOKED / SUSPENDED memberships in authoritative state —
+ * a stale seed `organizationId` can NEVER bypass a revoked membership!
+ */
+function checkAuthoritativeMembership(
+  actor: { id: string; role: UserRole; organizationId?: string; branchId?: string },
   organizationId: string,
-  state: AppStateData
-): boolean {
-  if (!organizationId) return false;
-  if (ADMIN_GLOBAL_ROLES.has(actor.role)) return true;
-  if (actor.organizationId && actor.organizationId === organizationId) return true;
+  state: AppStateData,
+  requestedBranchId?: string
+): { ok: boolean; error?: string } {
+  if (!organizationId) {
+    return { ok: false, error: "Thiếu organizationId để kiểm tra membership." };
+  }
+  if (ADMIN_GLOBAL_ROLES.has(actor.role)) {
+    return { ok: true };
+  }
+
   const memberships = state.organizationMemberships || [];
-  return memberships.some(
-    (m) =>
-      m.accountId === actor.id &&
-      m.organizationId === organizationId &&
-      (!m.status || m.status === "ACTIVE")
+  const matchingEntries = memberships.filter(
+    (m) => m.accountId === actor.id && m.organizationId === organizationId
   );
+
+  // If ANY authoritative membership record exists for this (account, org), it overrides seed defaults!
+  if (matchingEntries.length > 0) {
+    const active = matchingEntries.find((m) => !m.status || m.status === "ACTIVE");
+    if (!active) {
+      return {
+        ok: false,
+        error: `Tư cách thành viên của "${actor.id}" tại tổ chức "${organizationId}" đã bị thu hồi hoặc tạm ngưng (TX07).`,
+      };
+    }
+    if (requestedBranchId && actor.branchId && actor.branchId !== requestedBranchId) {
+      return {
+        ok: false,
+        error: `Tài khoản "${actor.id}" không có quyền thao tác trên chi nhánh "${requestedBranchId}" (thuộc chi nhánh "${actor.branchId}").`,
+      };
+    }
+    return { ok: true };
+  }
+
+  // Fallback to actor's verified registry orgId ONLY when no membership row contradicts it
+  if (actor.organizationId && actor.organizationId === organizationId) {
+    if (requestedBranchId && actor.branchId && actor.branchId !== requestedBranchId) {
+      return {
+        ok: false,
+        error: `Tài khoản "${actor.id}" không có quyền thao tác trên chi nhánh "${requestedBranchId}".`,
+      };
+    }
+    return { ok: true };
+  }
+
+  return {
+    ok: false,
+    error: `Tài khoản "${actor.id}" không thuộc tổ chức "${organizationId}" (TX07).`,
+  };
 }
 
 /**
- * Shared Transaction Engine V3.2 wrapper for all AppStateData mutations (MEGA RELEASE 07).
+ * Shared Transaction Engine V3.3 wrapper for all AppStateData mutations (MEGA RELEASE 08).
  *
  * NOTE: Authorization enforced here is CLIENT-SIDE DEMO AUTHORIZATION against IndexedDB.
  * It is NOT a replacement for server-side RBAC/RLS in commercial production.
  *
  * Implements:
- *   - TX01: Mandatory resource ownership resolution (single, multi-resource, or explicit creation)
- *   - TX02: Authoritative actor resolution against account registry (blocks disabled/spoofed roles)
- *   - TX03: Post-commit UI sync isolation + real reload/hydration recovery + explicit commitStatus
- *   - TX04: Accounting period consistency check between accountingPeriod and effectiveDate (Asia/Ho_Chi_Minh)
+ *   - TX01–TX04 (V3.2): Resource resolution, actor check, post-commit UI recovery, VN period consistency
+ *   - TX06 (V3.3): Unknown actor deny-by-default (removed unsafe caller-role fallback)
+ *   - TX07 (V3.3): Authoritative membership check honoring REVOKED/SUSPENDED records & branch scope
+ *   - TX08 (V3.3): Creation allow-list & non-empty multi-resource + branch ownership checks
  */
 export async function runAppTransaction<TPayload = unknown>(
   input: RunAppTransactionInput<TPayload>
@@ -194,7 +241,7 @@ export async function runAppTransaction<TPayload = unknown>(
     input._deps?.saveAtomically ??
     ((s, rev, meta) => IndexedDBRepository.saveTransactionAtomically(s, rev, meta));
 
-  // TX02: Resolve authoritative actor BEFORE trusting caller role
+  // TX06: Authoritative actor verification (unknown actors strictly denied)
   const actorAuth = resolveAuthoritativeActor(input.account, input._deps?.accountRegistry);
   if (!actorAuth.ok || !actorAuth.role) {
     return {
@@ -210,9 +257,22 @@ export async function runAppTransaction<TPayload = unknown>(
     id: input.account.id,
     role: actorAuth.role,
     organizationId: actorAuth.organizationId,
+    branchId: actorAuth.branchId,
   };
 
-  // TX01: Require explicit ownership resolver or explicit isCreation flag when policy requires ownership
+  // TX08: Enforce creation flag strictly for allowed creation domains
+  if (input.isCreation && !CREATION_ALLOWED_DOMAINS.has(input.domain)) {
+    return {
+      ok: false,
+      commitStatus: "REJECTED",
+      unauthorized: true,
+      errorCode: "AUTHORIZATION_ERROR",
+      error: `Cờ isCreation không hợp lệ cho nghiệp vụ ${input.domain} (TX08).`,
+      stepsCompleted: [],
+    };
+  }
+
+  // TX01/TX08: Require explicit ownership resolver or valid isCreation flag
   const hasResourceResolver =
     typeof input.resolveResourceOrgId === "function" ||
     typeof input.resolveResourceOrgIds === "function" ||
@@ -223,12 +283,12 @@ export async function runAppTransaction<TPayload = unknown>(
       commitStatus: "REJECTED",
       unauthorized: true,
       errorCode: "AUTHORIZATION_ERROR",
-      error: `Thiếu resolver xác minh quyền sở hữu tài nguyên bắt buộc cho nghiệp vụ ${input.domain} (TX01).`,
+      error: `Thiếu resolver xác minh quyền sở hữu tài nguyên bắt buộc cho nghiệp vụ ${input.domain} (TX01/TX08).`,
       stepsCompleted: [],
     };
   }
 
-  // TX04: Resolve accounting period strictly in Asia/Ho_Chi_Minh AND enforce consistency when BOTH provided
+  // TX04: Resolve accounting period strictly in Asia/Ho_Chi_Minh AND enforce consistency
   let resolvedPeriod: string | undefined;
   const hasExplicitPeriod = input.accountingPeriod !== undefined;
   const hasEffectiveDate = input.effectiveDate !== undefined;
@@ -311,7 +371,6 @@ export async function runAppTransaction<TPayload = unknown>(
       requestId: input.requestId,
       domain: input.domain,
       organizationId: input.organizationId,
-      // Caller CANNOT disable resource ownership when policy requires it
       requireResourceOwnership:
         policy.requireResourceOwnership ||
         Boolean(input.resolveResourceOrgId) ||
@@ -340,11 +399,33 @@ export async function runAppTransaction<TPayload = unknown>(
       },
       resolveMonthEndClosings: (auth) => auth.monthEndClosings,
       resolveResourceOrgId: (auth) => {
-        // TX02: Check active demo organization membership
-        if (policy.requiresMembership && !hasDemoOrgMembership(verifiedActor, input.organizationId, auth)) {
-          return "__MEMBERSHIP_DENIED__";
+        // TX07: Check authoritative membership & branch scope (honors REVOKED/SUSPENDED)
+        const targetBranch = input.resolveResourceBranchId
+          ? input.resolveResourceBranchId(auth)
+          : input.branchId;
+        if (policy.requiresMembership) {
+          const mCheck = checkAuthoritativeMembership(
+            verifiedActor,
+            input.organizationId,
+            auth,
+            targetBranch
+          );
+          if (!mCheck.ok) {
+            return "__MEMBERSHIP_DENIED__";
+          }
         }
-        // TX01: Multi-resource ownership check (every resource must exist and match org)
+        // TX08: Optional branch match when actor is branch-scoped
+        if (
+          input.resolveResourceBranchId &&
+          verifiedActor.branchId &&
+          !ADMIN_GLOBAL_ROLES.has(verifiedActor.role)
+        ) {
+          const resBranch = input.resolveResourceBranchId(auth);
+          if (!resBranch || resBranch !== verifiedActor.branchId) {
+            return "__BRANCH_DENIED__";
+          }
+        }
+        // TX08: Multi-resource ownership check (rejects empty array, missing item, or cross-org item)
         if (input.resolveResourceOrgIds) {
           const orgIds = input.resolveResourceOrgIds(auth);
           if (!orgIds.length) return "__RESOURCE_MISSING__";
@@ -354,13 +435,13 @@ export async function runAppTransaction<TPayload = unknown>(
           }
           return input.organizationId;
         }
-        // TX01: Single resource ownership check
+        // Single resource ownership check
         if (input.resolveResourceOrgId) {
           const oid = input.resolveResourceOrgId(auth);
           if (!oid) return "__RESOURCE_MISSING__";
           return oid;
         }
-        // TX01: Pure creation flow — verify target organization actually exists in authoritative state
+        // Validated pure creation flow
         if (input.isCreation) {
           const orgExists = (auth.organizations || []).some((o) => o.id === input.organizationId);
           return orgExists ? input.organizationId : "__ORG_NOT_FOUND__";
@@ -390,14 +471,12 @@ export async function runAppTransaction<TPayload = unknown>(
         }
         return saveRes;
       },
-      // Notification stays isolated inside Coordinator step 12 (never turns commit into failure)
       notify: input.notify
         ? ({ nextState, payload }) => input.notify!({ nextState, payload })
         : undefined,
     }
   );
 
-  // Explicit commit status classification (TX03)
   if (!txRes.ok) {
     const commitStatus: TransactionCommitStatus =
       txRes.errorCode === "PERSISTENCE_ERROR" ? "PERSISTENCE_FAILED" : "REJECTED";
@@ -416,7 +495,6 @@ export async function runAppTransaction<TPayload = unknown>(
     };
   }
 
-  // TX03: STRICTLY POST-COMMIT UI SYNCHRONIZATION (never inside persist callback!)
   if (txRes.nextState && input.onCommitted) {
     const finalRev = committedRevisionFromStore ?? txRes.committedRevision ?? (txRes.nextState.revision ?? 1);
     const hydratedNext: AppStateData = {
@@ -431,8 +509,6 @@ export async function runAppTransaction<TPayload = unknown>(
         persistedAt: committedPersistedAt,
       });
     } catch (syncErr) {
-      // Database IS COMMITTED — never return ok: false, never retry execute/persist!
-      // Reload authoritative state AND hydrate UI via onSyncRecovery!
       let recoveredState: AppStateData | undefined;
       let needsManualReload = false;
       try {

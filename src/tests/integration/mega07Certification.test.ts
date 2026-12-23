@@ -39,6 +39,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       _deps: {
         loadState: async () => state,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
 
@@ -64,6 +65,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       _deps: {
         loadState: async () => state,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
     expect(crossOrgRes.ok).toBe(false);
@@ -81,6 +83,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       _deps: {
         loadState: async () => state,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
     expect(missingRes.ok).toBe(false);
@@ -103,6 +106,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       _deps: {
         loadState: async () => state,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: "org-does-not-exist", status: "ACTIVE" }],
       },
     });
     expect(res.ok).toBe(false);
@@ -145,7 +149,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       account: spoofed,
       organizationId: orgId,
       effectiveDate: "2026-12-20",
-      isCreation: true,
+      resolveResourceOrgId: () => orgId,
       fallbackState: state,
       execute: (auth) => ({ ok: true, nextState: { ...auth } }),
       _deps: {
@@ -185,6 +189,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       _deps: {
         loadState: async () => storedState,
         saveAtomically,
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
 
@@ -217,6 +222,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       _deps: {
         loadState: async () => state,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
     expect(mismatch.ok).toBe(false);
@@ -237,6 +243,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       _deps: {
         loadState: async () => state,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
     expect(allowedAdj.ok).toBe(true);
@@ -260,6 +267,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       _deps: {
         loadState: async () => storedState,
         saveAtomically: async () => ({ ok: false, revision: 1, error: "IndexedDB aborted" }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
     expect(failRes.ok).toBe(false);
@@ -282,6 +290,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
           storedState = { ...next, revision: nextRev };
           return { ok: true, revision: nextRev };
         },
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
     expect(okFirst.commitStatus).toBe("COMMITTED");
@@ -299,6 +308,7 @@ describe("MEGA 07 Certification — Transaction Engine V3.2 (TX01–TX04)", () =
       _deps: {
         loadState: async () => storedState,
         saveAtomically: async (_s, r) => ({ ok: true, revision: (r ?? 1) + 1 }),
+        accountRegistry: [{ id: account.id, role: account.role, organizationId: orgId, status: "ACTIVE" }],
       },
     });
     expect(okReplay.commitStatus).toBe("DUPLICATE");

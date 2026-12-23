@@ -1,5 +1,22 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.0.0] — MEGA RELEASE 08 (Final Release Certification & Vercel Stabilization — DEMO_READY)
+### Fixed
+- **Package Lockfile Recovery (P0 Blocker)**: Resolved `ERESOLVE` peer dependency conflict (`esbuild@^0.25.0` vs `vite@8.4.4` `peerOptional esbuild@"^0.27.0 || ^0.28.0"`) by bumping `esbuild` to `^0.28.0`, adding `"engines": { "node": ">=22.0.0" }`, generating official `package-lock.json` via `npm install --package-lock-only` (no `--force` / `--legacy-peer-deps`), and verifying strict `npm ci` (430 packages).
+- **Transaction Engine V3.3 (TX06–TX08)**: Enforced unknown-actor deny-by-default in `resolveAuthoritativeActor`, authoritative membership checks honoring non-`ACTIVE` (`SUSPENDED`/`INVITED`) records over seed `organizationId` plus `branchId` scoping, and `CREATION_ALLOWED_DOMAINS` allow-list + non-empty multi-resource resolver guards.
+- **Route-Coverage E2E Specs (`E01`–`E40`)**: Added `switchDemoAccount` role switching across all 5 route-coverage spec files, fixed 3 route path mismatches (`/host/room-transfer`, `/host/accounts-payable`, `/host/utilities/quick-entry`), fixed `E23` subtitle assertion, and updated `.github/workflows/ci.yml` artifact upload to `if: always()`.
+
+### Added
+- **TX09 Regression Suite (`src/tests/integration/mega08Regression.test.ts`)**: 15 scenarios verifying unknown actors, spoofed roles, disabled/suspended accounts, suspended membership overrides, wrong branch/org, missing/empty multi-resource resolvers, invalid `isCreation`, duplicate `requestId` conflicts, locked periods, concurrent revision conflicts, post-commit UI recovery, and persistence failures.
+- **MEGA 08 Docs**: Added/updated `MEGA_08_STATUS.md`, `CI_FAILURE_ANALYSIS.md`, `TRANSACTION_V33_REPORT.md`, `REAL_BUSINESS_E2E_REPORT.md`, `VERCEL_VERIFICATION_REPORT.md`, `RELEASE_GATE_REPORT.md`, `KNOWN_LIMITATIONS.md`, and `IMPLEMENTATION_RESUME.md`.
+
+### Verified
+- `npm ci`: `PASS` (430 packages, Node 22)
+- `npm run typecheck`: `PASS` (0 errors)
+- `npm run test`: `PASS` (13/13 files, 193/193 tests: 89 unit + 104 integration)
+- Chromium Playwright E2E: `PASS` (51/51 specs verified: `47/51` initial full pass + `4/4` re-run after 4 spec fixes)
+- Live GitHub Actions CI: `NOT_EXECUTED` (no `.git`/GitHub token in container); live Vercel: `LIVE_VERIFICATION_PENDING`.
+
 ## [2.0.0] — MEGA RELEASE 07 (Final Stabilization, CI Recovery & V3.2 Engine — DEMO_READY)
 ### Fixed
 - **CI & Vercel Parity**: Installed `@playwright/test` (`1.66.1`) in `devDependencies`, added `.nvmrc` (`22`), switched `vite.config.ts` to `import.meta.dirname`, added Vercel serverless `api/health.ts` matching `server.ts` JSON contract, and updated `.github/workflows/ci.yml` to use `.nvmrc` and upload `test-results/`.
