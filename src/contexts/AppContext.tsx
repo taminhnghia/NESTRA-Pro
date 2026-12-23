@@ -221,6 +221,12 @@ interface AppContextValue {
   // V1.2 Advanced Property & Operational Actions
   storageStatus: { available: boolean; hydrated: boolean; revision: number; lastPersistedAt?: string; error?: string };
   createProperty: (input: Omit<PropertyRecord, "id" | "createdAt">) => void;
+  updateBuildingLocation: (
+    buildingId: string,
+    lat: number,
+    lng: number,
+    options?: { syncListings?: boolean; confirmed?: boolean }
+  ) => { ok: boolean; updatedListings?: number; error?: string };
   createFloor: (input: Omit<FloorRecord, "id">) => void;
   copyFloorStructure: (sourceFloorId: string, targetFloorNumber: number, targetFloorName: string) => { ok: boolean; createdCount?: number; error?: string };
   bulkCreateRooms: (rooms: Room[]) => number;
@@ -2010,6 +2016,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     notify(`Đã thêm bất động sản ${prop.name}.`);
   };
 
+  const updateBuildingLocation = (
+    buildingId: string,
+    lat: number,
+    lng: number,
+    options?: { syncListings?: boolean; confirmed?: boolean }
+  ): { ok: boolean; updatedListings?: number; error?: string } => {
+    if (
+      typeof lat !== "number" ||
+      typeof lng !== "number" ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      return { ok: false, error: "Tọa độ không hợp lệ (lat: -90..90, lng: -180..180)." };
+    }
+    const existing = state.buildings.find((b) => b.id === buildingId);
+    if (!existing) {
+      return { ok: false, error: "Không tìm thấy tòa nhà." };
+    }
+    const roundedLat = Number(lat.toFixed(6));
+    const roundedLng = Number(lng.toFixed(6));
+    const shouldSync = Boolean(options?.syncListings);
+    const affectedCount = shouldSync
+      ? state.listings.filter((l) => l.buildingId === buildingId).length
+      : 0;
+    setState((prev) => ({
+      ...prev,
+      buildings: prev.buildings.map((b) =>
+        b.id === buildingId
+          ? {
+              ...b,
+              lat: roundedLat,
+              lng: roundedLng,
+              locationConfirmed: options?.confirmed ?? true,
+              locationUpdatedAt: new Date().toISOString(),
+            }
+          : b
+      ),
+      listings: shouldSync
+        ? prev.listings.map((l) =>
+            l.buildingId === buildingId ? { ...l, lat: roundedLat, lng: roundedLng } : l
+          )
+        : prev.listings,
+      ...withAudit(
+        prev,
+        "Cập nhật vị trí tòa nhà",
+        `${existing.name} (${roundedLat}, ${roundedLng})${shouldSync ? ` · đồng bộ ${affectedCount} tin` : ""}`,
+        { organizationId: existing.organizationId, entityType: "building", entityId: existing.id }
+      ),
+    }));
+    notify(
+      `Đã lưu tọa độ tòa nhà ${existing.name}${shouldSync ? ` và đồng bộ ${affectedCount} tin đăng.` : "."}`
+    );
+    return { ok: true, updatedListings: affectedCount };
+  };
+
   const createFloor = (input: Omit<FloorRecord, "id">) => {
     const floor: FloorRecord = { ...input, id: `flr-${input.buildingId}-${input.sortOrder}-${Date.now().toString().slice(-3)}` };
     setState((prev) => ({
@@ -3479,6 +3544,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         changeSubscriptionPlan,
         storageStatus,
         createProperty,
+        updateBuildingLocation,
         createFloor,
         copyFloorStructure,
         bulkCreateRooms,

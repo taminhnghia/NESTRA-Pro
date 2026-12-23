@@ -1,19 +1,24 @@
 import React, { useMemo, useState } from "react";
-import { Building2, Layers, BedDouble, Copy, Plus, CalendarRange, Boxes } from "lucide-react";
+import { Building2, Layers, BedDouble, Copy, Plus, CalendarRange, Boxes, MapPin, CheckCircle2, AlertCircle } from "lucide-react";
 import { useApp } from "@/src/contexts/AppContext";
 import { PropertyService } from "@/src/services/PropertyService";
+import { MapProviderService } from "@/src/services/MapProviderService";
+import { LocationPickerModal } from "@/src/components/map/LocationPickerModal";
+import type { Building } from "@/src/types/domain";
 import { formatVND } from "@/src/utils/format";
 
 export function PropertiesPage() {
-  const { state, activeOrganization, createProperty } = useApp();
+  const { state, activeOrganization, createProperty, updateBuildingLocation } = useApp();
   const orgId = activeOrganization?.id || state.organizations[0]?.id || "";
   const properties = (state.properties || []).filter((p) => p.organizationId === orgId);
+  const buildings = (state.buildings || []).filter((b) => b.organizationId === orgId);
 
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [province, setProvince] = useState("TP.HCM");
   const [ward, setWard] = useState("");
   const [addressDisplay, setAddressDisplay] = useState("");
+  const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,6 +71,76 @@ export function PropertiesPage() {
           </div>
         ))}
       </div>
+
+      <section className="space-y-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+        <div>
+          <h3 className="text-base font-bold text-[#102A43] dark:text-white flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-[#00A982]" /> Vị trí tòa nhà trên bản đồ
+          </h3>
+          <p className="text-xs text-[#64748B]">
+            Xác nhận tọa độ chính xác cho từng tòa nhà để hiển thị đúng trên Bản đồ thông minh. Mặc định không tự ghi đè tin đăng liên quan.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {buildings.map((b) => {
+            const hasValidCoord = MapProviderService.isValidCoordinate(b.lat, b.lng);
+            const relatedListingsCount = (state.listings || []).filter((l) => l.buildingId === b.id).length;
+            return (
+              <div
+                key={b.id}
+                data-testid={`building-location-card-${b.id}`}
+                className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="font-bold text-sm text-[#102A43] dark:text-white truncate">{b.name}</h4>
+                    {b.locationConfirmed ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#007F64] bg-[#E6F7F2] px-2 py-0.5 rounded-full">
+                        <CheckCircle2 className="w-3 h-3" /> Đã xác nhận
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                        <AlertCircle className="w-3 h-3" /> Demo / chưa xác nhận
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#64748B] truncate">{b.streetAddress} · {b.legacyArea}</p>
+                  <p className="text-[11px] font-mono text-[#475569] dark:text-slate-300" data-testid={`building-coords-${b.id}`}>
+                    {hasValidCoord ? `${b.lat.toFixed(6)}, ${b.lng.toFixed(6)}` : "Chưa có tọa độ hợp lệ"}
+                    {" · "}
+                    <span className="font-sans text-[#64748B]">{relatedListingsCount} tin đăng liên quan</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid={`pick-location-${b.id}`}
+                  onClick={() => setEditingBuilding(b)}
+                  className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#00A982] text-[#007F64] hover:bg-[#E6F7F2] dark:text-emerald-300 dark:hover:bg-emerald-950/40 text-xs font-semibold transition-colors"
+                >
+                  <MapPin className="w-3.5 h-3.5" /> Chọn vị trí trên bản đồ
+                </button>
+              </div>
+            );
+          })}
+          {buildings.length === 0 && (
+            <p className="text-xs text-[#64748B] col-span-full">Chưa có tòa nhà nào trong tổ chức đang chọn.</p>
+          )}
+        </div>
+      </section>
+
+      {editingBuilding && (
+        <LocationPickerModal
+          title={editingBuilding.name}
+          initialLat={editingBuilding.lat}
+          initialLng={editingBuilding.lng}
+          relatedListingCount={(state.listings || []).filter((l) => l.buildingId === editingBuilding.id).length}
+          onClose={() => setEditingBuilding(null)}
+          onSave={(lat, lng, syncListings) =>
+            updateBuildingLocation(editingBuilding.id, lat, lng, { syncListings, confirmed: true })
+          }
+        />
+      )}
     </div>
   );
 }

@@ -342,6 +342,8 @@ export interface Building {
   streetAddress: string;
   lat: number;
   lng: number;
+  locationConfirmed?: boolean;
+  locationUpdatedAt?: string;
   floors: number;
   image: string;
   nearbyLandmarks: Array<{ name: string; type: string; straightKm: number; estMinutesDemo?: number }>;

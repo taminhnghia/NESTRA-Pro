@@ -17,7 +17,7 @@ export function LanguageToggle({ compact = false, className = "" }: LanguageTogg
     <div
       role="group"
       aria-label={t.nav.switchLangAria}
-      className={`inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 p-0.5 shrink-0 ${className}`}
+      className={`${/\bhidden\b/.test(className) ? "" : "inline-flex"} items-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 p-0.5 shrink-0 ${className}`}
     >
       {options.map((code) => {
         const active = language === code;

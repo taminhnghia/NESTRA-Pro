@@ -281,5 +281,99 @@
   animation: nestra-route-progress 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* ============================================================
+ * Leaflet Map Engine V2.0 — Scoped CSS Safeguards
+ * Prevents global image/button resets from hiding or distorting map tiles.
+ * ============================================================ */
+.nestra-leaflet-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  isolation: isolate;
+}
 
+.nestra-leaflet-host .leaflet-container {
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-sans);
+  background: #e9eef3;
+  z-index: 0;
+}
 
+.dark .nestra-leaflet-host .leaflet-container {
+  background: #0f1d2b;
+}
+
+.nestra-leaflet-host .leaflet-tile,
+.nestra-leaflet-host .leaflet-marker-icon,
+.nestra-leaflet-host .leaflet-marker-shadow {
+  max-width: none !important;
+  max-height: none !important;
+}
+
+.nestra-leaflet-host .leaflet-tile-pane img.leaflet-tile {
+  display: block;
+}
+
+.nestra-leaflet-host .nestra-tiles-dark {
+  filter: brightness(0.88) invert(1) contrast(0.95) hue-rotate(190deg) saturate(0.45);
+}
+
+.nestra-leaflet-host .nestra-tiles-light {
+  filter: saturate(0.9) brightness(1.01);
+}
+
+.nestra-leaflet-host .leaflet-pane {
+  z-index: 1;
+}
+
+.nestra-leaflet-host .leaflet-tile-pane {
+  z-index: 200;
+}
+
+.nestra-leaflet-host .leaflet-overlay-pane {
+  z-index: 400;
+}
+
+.nestra-leaflet-host .leaflet-marker-pane {
+  z-index: 600;
+}
+
+.nestra-leaflet-host .leaflet-control-container .leaflet-top,
+.nestra-leaflet-host .leaflet-control-container .leaflet-bottom {
+  z-index: 700;
+}
+
+.nestra-leaflet-host .leaflet-control-zoom a {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: #102a43;
+  border-color: #e2e8f0;
+  font-weight: 700;
+}
+
+.dark .nestra-leaflet-host .leaflet-control-zoom a {
+  background-color: rgba(15, 23, 42, 0.94);
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+.nestra-leaflet-host .leaflet-control-attribution {
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #475569;
+  padding: 2px 6px;
+}
+
+.dark .nestra-leaflet-host .leaflet-control-attribution {
+  background: rgba(15, 23, 42, 0.82);
+  color: #cbd5e1;
+}
+
+.nestra-leaflet-host .leaflet-control-attribution a {
+  color: #007f64;
+}
+
+.dark .nestra-leaflet-host .leaflet-control-attribution a {
+  color: #34d399;
+}

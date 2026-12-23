@@ -1,5 +1,23 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.0.0] — HOTFIX 09.1 (Smart Map Engine V2.0)
+### Fixed
+- **CARTO Watermark Removal & Free Tile Failover**: Disabled CARTO light/dark providers (returned 2 KB `"API KEY REQUIRED"` watermark) and implemented `/src/services/MapProviderService.ts` with verified free OpenStreetMap Standard (primary), OSM HOT (backup #1), and Esri World Street Map (backup #2), complete with watchdog and zero-loop auto-failover.
+- **Map Lifecycle & UX Reliability**: Upgraded `MapPage.tsx` with StrictMode-safe Leaflet lifecycle, `ResizeObserver` + debounced `invalidateSize()`, stable `syncDiagnosticsRef`, in-place dark/light tile class toggle (no tile reload flicker), deterministic proximity clustering, coordinate validation isolating bad listings, Mobile List/Map switcher, `"Trong vùng này"`, fullscreen, filter drawer, demo POIs, and admin/`?mapDebug=1` diagnostics overlay.
+- **360px Header Overflow**: Fixed `LanguageToggle.tsx` unconditionally forcing `inline-flex` over `hidden sm:inline-flex`, eliminating the 26px horizontal overflow at `360x740`.
+
+### Added
+- `LocationPickerModal.tsx`, `updateBuildingLocation`, and `"Vị trí tòa nhà trên bản đồ"` section in `/host/properties` (`PropertyOpsPages.tsx`) with default-off listing sync and `locationConfirmed` audit status.
+- `src/tests/unit/mapProviderService.test.ts` (5 unit tests) and `tests/e2e/map-rendering.spec.ts` (`MAP-01`..`MAP-18`).
+- `docs/MAP_ENGINE_V2_REPORT.md`.
+
+### Verified
+- `npm run typecheck`: `PASS` (0 errors)
+- `npm run test`: `PASS` (16/16 files, 207/207 tests)
+- `npm run build`: `PASS`
+- Chromium Playwright E2E (`preview:e2e`): `70/70 PASS` (includes live OSM tile smoke `MAP-04`, mocked failover `MAP-12`, mocked offline `MAP-18`, 6-breakpoint resize `MAP-09`, and Host picker persistence `MAP-17`).
+- Live Vercel: `LIVE_VERIFICATION_PENDING`; GitHub Actions live CI: `EXTERNAL_CI_PENDING`.
+
 ## [2.0.0] — MEGA RELEASE 09 (Final Stabilization, Health API Runtime, V3.4 Auth & Leaflet Map)
 ### Fixed
 - **P0 Health API Runtime (`BIZ-08` in Run `51297701784`)**: Created shared `/shared/appMeta.ts` and `/shared/health.ts` used by both `server.ts` and Vercel `api/health.ts` (`Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, zero secrets). Added `preview:e2e` (`NODE_ENV=production HOST=127.0.0.1 tsx server.ts`), switched `playwright.config.ts` to `preview:e2e` with `reuseExistingServer: false` polling `/api/health`, added strict JSON 404 for unknown `/api/*` routes, and blocked SPA HTML fallback for missing static assets.
