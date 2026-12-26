@@ -158,6 +158,29 @@ export class ProductionApiClient {
     return this.requestJson<T>(this.resolveUrl("/api/v1/auth"), { method: "GET" }, opts);
   }
 
+  async onboardOrganization<T = Record<string, unknown>>(
+    input: { name: string; orgType: string; city: string; fullName?: string },
+    opts?: RequestOptions
+  ): Promise<T> {
+    return this.requestJson<T>(
+      this.resolveUrl("/api/v1/auth"),
+      { method: "POST", body: JSON.stringify(input) },
+      opts
+    );
+  }
+
+  async fetchPaymentHistory<T = { payments: Record<string, unknown>[]; intents: Record<string, unknown>[] }>(
+    invoiceId?: string,
+    opts?: RequestOptions
+  ): Promise<T> {
+    return this.executeCommand<T>(
+      "PAYMENT_HISTORY",
+      invoiceId ? { invoiceId } : {},
+      `ph-${Date.now()}`,
+      opts
+    );
+  }
+
   async listResource<T>(
     resource: string,
     opts?: { page?: number; pageSize?: number; search?: string; sortBy?: string; sortDir?: "asc" | "desc" } & RequestOptions

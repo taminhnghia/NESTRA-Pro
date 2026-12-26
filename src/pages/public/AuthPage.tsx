@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ArrowRight,
+  Plus,
 } from "lucide-react";
 import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { useApp } from "@/src/contexts/AppContext";
@@ -23,7 +24,7 @@ interface HealthPayload {
   version?: string;
   release?: string;
   cloudCoreVersion?: string;
-  runtimeMode?: string;
+  mode?: string;
   services?: Record<string, string>;
 }
 
@@ -68,6 +69,11 @@ export function AuthPage() {
     rooms?: number;
     contracts?: number;
   } | null>(null);
+  const [showOnboard, setShowOnboard] = useState(false);
+  const [orgName, setOrgName] = useState("");
+  const [orgType, setOrgType] = useState("building_operator");
+  const [orgCity, setOrgCity] = useState("TP.HCM");
+  const [fullName, setFullName] = useState("");
 
   useEffect(() => {
     try {
@@ -81,7 +87,8 @@ export function AuthPage() {
     try {
       const res = await fetch("/api/health", { cache: "no-store" });
       if (res.ok) {
-        setHealth((await res.json()) as HealthPayload);
+        const json = (await res.json()) as { data?: HealthPayload } & HealthPayload;
+        setHealth(json.data ?? json);
       }
     } catch {
       setHealth(null);
@@ -118,13 +125,50 @@ export function AuthPage() {
           apiClient.listResource("contracts", { page: 1, pageSize: 1, orgId: activeOrg }),
         ]);
         setWorkspaceSummary({ buildings: b.total, rooms: r.total, contracts: c.total });
+        setShowOnboard(false);
+      } else {
+        setShowOnboard(true);
       }
     } catch (err) {
       setWorkspaceSummary(null);
+      setShowOnboard(true);
       setMessage({
         tone: "warn",
         text: err instanceof Error ? err.message : isEn ? "Failed to verify session." : "Không xác minh được phiên đăng nhập.",
       });
+    }
+  };
+
+  const handleOnboardOrg = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken) return;
+    setLoading(true);
+    setMessage(null);
+    try {
+      const created = await apiClient.onboardOrganization<{
+        organization: { id: string; name: string };
+      }>({
+        name: orgName.trim(),
+        orgType,
+        city: orgCity.trim(),
+        fullName: fullName.trim() || undefined,
+      });
+      setOrgName("");
+      setShowOnboard(false);
+      setMessage({
+        tone: "ok",
+        text: isEn
+          ? `Workspace "${created.organization.name}" created.`
+          : `Đã tạo tổ chức "${created.organization.name}".`,
+      });
+      await loadServerSession(created.organization.id);
+    } catch (err) {
+      setMessage({
+        tone: "err",
+        text: err instanceof Error ? err.message : isEn ? "Could not create organization." : "Không thể tạo tổ chức.",
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -263,11 +307,11 @@ export function AuthPage() {
                 </h1>
                 <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
                   {isEn
-                    ? "Strictly isolated from Demo mode. Connects directly to Supabase Auth & Cloud Core V2.1."
-                    : "Tách biệt hoàn toàn với chế độ DEMO. Kết nối trực tiếp Supabase Auth & Cloud Core V2.1."}
+                    ? "Strictly isolated from Demo mode. Connects directly to Supabase Auth & Cloud Core V3.0."
+                    : "Tách biệt hoàn toàn với chế độ DEMO. Kết nối trực tiếp Supabase Auth & Cloud Core V3.0."}
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-lg bg-[#F1F5F9] dark:bg-slate-800 font-mono text-[10px] font-bold text-[#102A43] dark:text-emerald-300 shrink-0">
+              <span className="font-mono text-xs font-semibold text-[#102A43] dark:text-emerald-300 shrink-0 tabular-nums">
                 {runtimeEnv}
               </span>
             </div>
@@ -277,12 +321,12 @@ export function AuthPage() {
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-semibold">
-                    {isEn ? "PRODUCTION_AUTH_PENDING" : "CHƯA KÍCH HOẠT XÁC THỰC CLOUD"}
+                    {isEn ? "Cloud Auth Pending Activation" : "Chưa kích hoạt xác thực Cloud"}
                   </p>
                   <p>
                     {isEn
-                      ? "Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY during one-time activation. Demo portals continue operating normally without login."
-                      : "Cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY khi kích hoạt dịch vụ một lần. Các cổng DEMO vẫn hoạt động bình thường."}
+                      ? "Configure Supabase Auth environment variables during one-time setup. Demo portals remain fully usable without signing in."
+                      : "Cấu hình biến môi trường Supabase Auth khi kích hoạt dịch vụ một lần. Các cổng DEMO vẫn hoạt động đầy đủ không cần đăng nhập."}
                   </p>
                 </div>
               </div>
@@ -381,6 +425,68 @@ export function AuthPage() {
                     </div>
                   </div>
                 )}
+
+                <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowOnboard((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#007F64] dark:text-emerald-400 hover:underline"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {isEn ? "Create new organization workspace" : "Tạo tổ chức / không gian làm việc mới"}
+                  </button>
+
+                  {(showOnboard || memberships.length === 0) && (
+                    <form onSubmit={handleOnboardOrg} className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700 space-y-3">
+                      <p className="text-xs font-semibold text-[#102A43] dark:text-white">
+                        {isEn ? "Organization Onboarding" : "Khởi tạo tổ chức vận hành"}
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input
+                          required
+                          minLength={2}
+                          value={orgName}
+                          onChange={(e) => setOrgName(e.target.value)}
+                          placeholder={isEn ? "Organization name" : "Tên tổ chức / hệ thống nhà trọ"}
+                          className="px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        />
+                        <input
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder={isEn ? "Owner full name" : "Họ tên người đại diện"}
+                          className="px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        />
+                        <select
+                          value={orgType}
+                          onChange={(e) => setOrgType(e.target.value)}
+                          className="px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        >
+                          <option value="landlord">{isEn ? "Landlord" : "Chủ nhà trực tiếp"}</option>
+                          <option value="building_operator">{isEn ? "Building Operator" : "Đơn vị vận hành tòa nhà"}</option>
+                          <option value="property_management">{isEn ? "Property Management" : "Quản lý bất động sản"}</option>
+                          <option value="apartment_operator">{isEn ? "Serviced Apartment" : "Căn hộ dịch vụ"}</option>
+                          <option value="master_lease_operator">{isEn ? "Master Lease" : "Thuê và cho thuê lại"}</option>
+                          <option value="broker_agency">{isEn ? "Broker Agency" : "Sàn môi giới"}</option>
+                        </select>
+                        <input
+                          required
+                          value={orgCity}
+                          onChange={(e) => setOrgCity(e.target.value)}
+                          placeholder={isEn ? "City" : "Thành phố"}
+                          className="px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00A982] hover:bg-[#007F64] text-white text-xs font-semibold disabled:opacity-60"
+                      >
+                        <Building2 className="w-3.5 h-3.5" />
+                        {isEn ? "Create Workspace" : "Khởi tạo tổ chức"}
+                      </button>
+                    </form>
+                  )}
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">

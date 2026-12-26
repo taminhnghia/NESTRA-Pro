@@ -966,3 +966,260 @@ export async function issueInvoiceAtomic(
   });
 }
 
+export async function createReservationAtomic(
+  db: DatabaseClient,
+  input: {
+    organizationId: string;
+    actorUserId?: string;
+    actorRole: string;
+    roomId: string;
+    tenantId?: string | null;
+    prospectName: string;
+    prospectPhoneMasked?: string | null;
+    holdDepositVnd: number;
+    moveInTargetDate?: string | null;
+    expiresHours?: number;
+    idempotencyKey: string;
+    requestId?: string;
+  }
+): Promise<{ reservationId: string; status: string; expiresAt: string; duplicate: boolean }> {
+  const prospectName = input.prospectName.trim();
+  if (prospectName.length < 2) {
+    throw new DomainError("INVALID_PROSPECT", "Vui lòng nhập họ tên khách giữ phòng.");
+  }
+  if (!Number.isInteger(input.holdDepositVnd) || input.holdDepositVnd < 0) {
+    throw new DomainError("INVALID_HOLD_DEPOSIT", "Tiền giữ chỗ phải là số nguyên VND >= 0.");
+  }
+  const expiresHours = Math.max(1, Math.min(720, Math.round(input.expiresHours ?? 48)));
+  const expiresAt = new Date(Date.now() + expiresHours * 3600 * 1000).toISOString();
+  const scopedKey = `${input.organizationId}:RESERVATION:${input.idempotencyKey}`;
+  const reqHash = computeCanonicalHash({
+    roomId: input.roomId,
+    prospectName,
+    holdDepositVnd: input.holdDepositVnd,
+    moveInTargetDate: input.moveInTargetDate ?? null,
+  });
+
+  return db.withTransaction(async (tx) => {
+    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "RESERVATION_HOLD", reqHash);
+    if (!claimed) {
+      const ex = await tx.query<{ id: string; status: string; expires_at: string }>(
+        `SELECT id, status, expires_at::text AS expires_at FROM reservations WHERE organization_id = $1 AND idempotency_key = $2`,
+        [input.organizationId, scopedKey]
+      );
+      return {
+        reservationId: String(ex.rows[0]?.id || ""),
+        status: String(ex.rows[0]?.status || "ACTIVE"),
+        expiresAt: String(ex.rows[0]?.expires_at || expiresAt),
+        duplicate: true,
+      };
+    }
+
+    const roomRes = await tx.query<{ occupancy_status: string }>(
+      `SELECT occupancy_status FROM rooms WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL`,
+      [input.roomId, input.organizationId]
+    );
+    if (roomRes.rowCount === 0) {
+      throw new DomainError("ROOM_NOT_FOUND", "Không tìm thấy phòng thuộc tổ chức này.", 404);
+    }
+    if (roomRes.rows[0].occupancy_status === "OCCUPIED" || roomRes.rows[0].occupancy_status === "MAINTENANCE") {
+      throw new DomainError("ROOM_UNAVAILABLE", "Phòng hiện không trống để giữ chỗ.", 409);
+    }
+
+    const inserted = await tx.query<{ id: string; expires_at: string }>(
+      `INSERT INTO reservations (
+         organization_id, room_id, tenant_id, prospect_name, prospect_phone_masked,
+         hold_deposit_vnd, move_in_target_date, expires_at, status, idempotency_key, created_by
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8::timestamptz, 'ACTIVE', $9, $10)
+       RETURNING id, expires_at::text AS expires_at`,
+      [
+        input.organizationId,
+        input.roomId,
+        input.tenantId ?? null,
+        prospectName,
+        input.prospectPhoneMasked ?? null,
+        input.holdDepositVnd,
+        input.moveInTargetDate ?? null,
+        expiresAt,
+        scopedKey,
+        input.actorUserId ?? null,
+      ]
+    );
+
+    await tx.query(
+      `UPDATE rooms SET occupancy_status = 'RESERVED', revision = revision + 1, updated_at = NOW()
+       WHERE id = $1 AND organization_id = $2`,
+      [input.roomId, input.organizationId]
+    );
+
+    await writeAudit(tx, {
+      organizationId: input.organizationId,
+      actorUserId: input.actorUserId,
+      actorRole: input.actorRole,
+      action: "RESERVATION_CREATED",
+      target: `reservation:${inserted.rows[0].id}`,
+      requestId: input.requestId,
+    });
+
+    return {
+      reservationId: String(inserted.rows[0].id),
+      status: "ACTIVE",
+      expiresAt: String(inserted.rows[0].expires_at),
+      duplicate: false,
+    };
+  });
+}
+
+export async function signContractAtomic(
+  db: DatabaseClient,
+  input: {
+    organizationId: string;
+    actorUserId?: string;
+    actorRole: string;
+    contractId: string;
+    signerName: string;
+    signerRole: string;
+    signerEmail?: string | null;
+    method?: "AUTHENTICATED_CONSENT" | "OTP_CONFIRMED" | "WET_INK_UPLOAD";
+    sourceIp?: string;
+    requestId?: string;
+  }
+): Promise<{ signatureId: string; documentSha256: string; signedAt: string; duplicate: boolean }> {
+  const signerName = input.signerName.trim();
+  const signerRole = input.signerRole.trim();
+  if (signerName.length < 2) {
+    throw new DomainError("INVALID_SIGNER", "Tên người ký hợp đồng không hợp lệ.");
+  }
+  const method = input.method ?? "AUTHENTICATED_CONSENT";
+  const ipHash = input.sourceIp
+    ? crypto.createHash("sha256").update(input.sourceIp).digest("hex").slice(0, 24)
+    : null;
+
+  return db.withTransaction(async (tx) => {
+    const cRes = await tx.query<{
+      id: string;
+      code: string;
+      room_id: string;
+      tenant_id: string;
+      monthly_rent_vnd: string;
+      deposit_vnd: string;
+      start_date: string;
+      end_date: string;
+    }>(
+      `SELECT id, code, room_id, tenant_id, monthly_rent_vnd, deposit_vnd,
+              start_date::text AS start_date, end_date::text AS end_date
+       FROM contracts WHERE id = $1 AND organization_id = $2`,
+      [input.contractId, input.organizationId]
+    );
+    if (cRes.rowCount === 0) {
+      throw new DomainError("CONTRACT_NOT_FOUND", "Không tìm thấy hợp đồng thuộc tổ chức.", 404);
+    }
+    const c = cRes.rows[0];
+    const documentSha256 = computeCanonicalHash({
+      contractId: c.id,
+      code: c.code,
+      roomId: c.room_id,
+      tenantId: c.tenant_id,
+      monthlyRentVnd: String(c.monthly_rent_vnd),
+      depositVnd: String(c.deposit_vnd),
+      startDate: c.start_date,
+      endDate: c.end_date,
+    });
+    const emailKey = (input.signerEmail || `${input.actorUserId || "signer"}@nestra.local`).trim().toLowerCase();
+
+    const existing = await tx.query<{ id: string; document_sha256: string; signed_at: string }>(
+      `SELECT id, document_sha256, signed_at::text AS signed_at FROM contract_signatures
+       WHERE contract_id = $1 AND organization_id = $2 AND signer_role = $3 AND signer_email = $4`,
+      [c.id, input.organizationId, signerRole, emailKey]
+    );
+    if (existing.rowCount > 0) {
+      return {
+        signatureId: String(existing.rows[0].id),
+        documentSha256: String(existing.rows[0].document_sha256),
+        signedAt: String(existing.rows[0].signed_at),
+        duplicate: true,
+      };
+    }
+
+    const ins = await tx.query<{ id: string; signed_at: string }>(
+      `INSERT INTO contract_signatures (
+         organization_id, contract_id, signer_user_id, signer_name, signer_role,
+         signer_email, document_sha256, ip_hash, method
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, signed_at::text AS signed_at`,
+      [
+        input.organizationId,
+        c.id,
+        input.actorUserId ?? null,
+        signerName,
+        signerRole,
+        emailKey,
+        documentSha256,
+        ipHash,
+        method,
+      ]
+    );
+
+    await writeAudit(tx, {
+      organizationId: input.organizationId,
+      actorUserId: input.actorUserId,
+      actorRole: input.actorRole,
+      action: "CONTRACT_SIGNED",
+      target: `contract:${c.id}`,
+      reason: `method=${method};sha256=${documentSha256.slice(0, 12)}`,
+      requestId: input.requestId,
+    });
+
+    return {
+      signatureId: String(ins.rows[0].id),
+      documentSha256,
+      signedAt: String(ins.rows[0].signed_at),
+      duplicate: false,
+    };
+  });
+}
+
+export async function getPaymentHistory(
+  db: DatabaseClient,
+  input: { organizationId: string; invoiceId?: string | null; limit?: number }
+): Promise<{
+  payments: Record<string, unknown>[];
+  intents: Record<string, unknown>[];
+}> {
+  const limit = Math.max(1, Math.min(100, Number(input.limit) || 25));
+  const invId = input.invoiceId?.trim() || "";
+  const paymentsRes = invId
+    ? await db.query(
+        `SELECT id, invoice_id, amount_vnd, currency, provider, order_code, provider_reference, webhook_verified, paid_at
+         FROM payments WHERE organization_id = $1 AND invoice_id = $2
+         ORDER BY paid_at DESC LIMIT $3`,
+        [input.organizationId, invId, limit]
+      )
+    : await db.query(
+        `SELECT id, invoice_id, amount_vnd, currency, provider, order_code, provider_reference, webhook_verified, paid_at
+         FROM payments WHERE organization_id = $1
+         ORDER BY paid_at DESC LIMIT $2`,
+        [input.organizationId, limit]
+      );
+
+  const intentsRes = invId
+    ? await db.query(
+        `SELECT id, invoice_id, order_code, amount_vnd, status, provider_status, checkout_url, cancelled_at, created_at
+         FROM payment_intents WHERE organization_id = $1 AND invoice_id = $2
+         ORDER BY created_at DESC LIMIT $3`,
+        [input.organizationId, invId, limit]
+      )
+    : await db.query(
+        `SELECT id, invoice_id, order_code, amount_vnd, status, provider_status, checkout_url, cancelled_at, created_at
+         FROM payment_intents WHERE organization_id = $1
+         ORDER BY created_at DESC LIMIT $2`,
+        [input.organizationId, limit]
+      );
+
+  return {
+    payments: paymentsRes.rows,
+    intents: intentsRes.rows,
+  };
+}
+
+

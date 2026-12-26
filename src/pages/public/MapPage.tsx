@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import L from "leaflet";
 import {
   MapPin,
@@ -21,6 +21,7 @@ import {
   Moon,
   Activity,
   Search,
+  Navigation,
 } from "lucide-react";
 import { useApp } from "@/src/contexts/AppContext";
 import { PublicLayout } from "@/src/components/layout/PublicLayout";
@@ -85,6 +86,7 @@ function getPoiIcon(category: string): string {
 export function MapPage() {
   const { state, language, darkMode, currentAccount } = useApp();
   const isEn = language === "en";
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   // Map-local theme toggle initialized from app theme (never mutates global preference unless desired)
@@ -92,6 +94,7 @@ export function MapPage() {
   useEffect(() => setMapDark(darkMode), [darkMode]);
 
   const [cityId, setCityId] = useState<CanonicalCityId>("HO_CHI_MINH");
+  const [locationQuery, setLocationQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [anchorPoiId, setAnchorPoiId] = useState("lm-ueh");
@@ -126,6 +129,7 @@ export function MapPage() {
 
   // Refs for overlays managed by MapPage on top of shared useLeafletMap instance
   const mapCardRef = useRef<HTMLDivElement>(null);
+  const listCardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const radiusLayerRef = useRef<L.Circle | null>(null);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
@@ -157,6 +161,11 @@ export function MapPage() {
         return { ...l, hasValidCoord, distanceKm: dist };
       })
       .filter((l) => {
+        if (locationQuery.trim()) {
+          const norm = locationQuery.trim().toLowerCase();
+          const hay = `${l.title} ${l.legacyArea || ""} ${l.ward || ""} ${l.city || ""} ${(l.nearbyLandmarks || []).map((lm) => lm.name).join(" ")}`.toLowerCase();
+          if (!hay.includes(norm)) return false;
+        }
         if (verifiedOnly && !l.isVerified) return false;
         if (availableOnly && l.status !== "AVAILABLE") return false;
         if (categoryFilter !== "ALL" && l.category !== categoryFilter) return false;
@@ -192,6 +201,7 @@ export function MapPage() {
     state,
     cityId,
     anchorPoi,
+    locationQuery,
     verifiedOnly,
     availableOnly,
     categoryFilter,
@@ -376,8 +386,13 @@ export function MapPage() {
           zIndexOffset: active ? 950 : 500,
         });
         m.on("click", () => {
+          if (selectedId === l.id) {
+            navigate(`/phong/${l.slug}`);
+            return;
+          }
           setSelectedId(l.id);
           map.panTo([l.lat, l.lng], { animate: true, duration: 0.35 });
+          listCardRefs.current[l.id]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         });
         m.on("mouseover", () => setHoveredId(l.id));
         m.on("mouseout", () => setHoveredId((prev) => (prev === l.id ? null : prev)));
@@ -392,7 +407,9 @@ export function MapPage() {
     showPois,
     mapZoom,
     selected,
+    selectedId,
     hoveredId,
+    navigate,
     isEn,
     language,
   ]);
@@ -483,7 +500,7 @@ export function MapPage() {
     <PublicLayout>
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5">
         {/* Top Toolbar */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
+        <div className="space-y-3 mb-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#102A43] dark:text-white">
               {isEn ? "Smart Room Search Map" : "Bản đồ tìm phòng thông minh"}
@@ -496,6 +513,18 @@ export function MapPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                aria-label={isEn ? "Search area or street" : "Tìm khu vực, phường, đường"}
+                value={locationQuery}
+                onChange={(e) => setLocationQuery(e.target.value)}
+                placeholder={isEn ? "Search ward, street..." : "Tìm phường, đường..."}
+                className="pl-8 pr-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0F172A] dark:text-white w-[165px] sm:w-[190px]"
+              />
+            </div>
+
             <select
               aria-label={isEn ? "City" : "Thành phố"}
               value={cityId}
@@ -687,6 +716,7 @@ export function MapPage() {
                 type="button"
                 onClick={() => {
                   setCategoryFilter("ALL");
+                  setLocationQuery("");
                   setMaxPriceMillion(20);
                   setMinAreaM2(0);
                   setSelectedAmenities([]);
@@ -758,6 +788,9 @@ export function MapPage() {
                   <button
                     type="button"
                     key={l.id}
+                    ref={(el) => {
+                      listCardRefs.current[l.id] = el;
+                    }}
                     onClick={() => handleSelectCard(l.id, l.lat, l.lng, l.hasValidCoord)}
                     onMouseEnter={() => setHoveredId(l.id)}
                     onMouseLeave={() => setHoveredId(null)}
@@ -934,7 +967,7 @@ export function MapPage() {
 
             {/* Floating Selected Preview Card / Mobile Bottom Sheet */}
             {selected && (
-              <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[360px] bg-white/95 dark:bg-slate-900/95 backdrop-blur rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-3 shadow-xl z-[800] flex items-center gap-3 overflow-hidden">
+              <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[410px] bg-white/95 dark:bg-slate-900/95 backdrop-blur rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-3 shadow-xl z-[800] flex items-center gap-3 overflow-hidden">
                 <div className="w-20 h-20 rounded-xl overflow-hidden shrink-0 bg-[#F1F5F9] dark:bg-slate-800">
                   <SafeImage
                     src={selected.images[0]}
@@ -951,19 +984,33 @@ export function MapPage() {
                     {localizeListingTitle(selected, language)}
                   </p>
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-[#102A43] dark:text-white tabular-nums truncate">
+                    <span className="font-mono text-xs font-bold text-[#102A43] dark:text-white tabular-nums whitespace-nowrap shrink-0">
                       {formatVND(selected.baseRent, false, language)}
                       <span className="font-sans text-[10px] font-normal text-[#64748B]">
                         /{isEn ? "mo" : "tháng"}
                       </span>
                     </span>
-                    <Link
-                      to={`/phong/${selected.slug}`}
-                      className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#007F64] dark:text-emerald-400 hover:underline shrink-0"
-                    >
-                      {isEn ? "View" : "Xem"}
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </Link>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {selected.hasValidCoord && (
+                        <a
+                          href={`https://www.openstreetmap.org/directions?to=${encodeURIComponent(`${selected.lat},${selected.lng}`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#475569] dark:text-slate-300 hover:text-[#007F64] whitespace-nowrap"
+                          title={isEn ? "OpenStreetMap Directions" : "Chỉ đường qua OpenStreetMap"}
+                        >
+                          <Navigation className="w-3 h-3" />
+                          {isEn ? "Route" : "Chỉ đường"}
+                        </a>
+                      )}
+                      <Link
+                        to={`/phong/${selected.slug}`}
+                        className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#007F64] dark:text-emerald-400 hover:underline whitespace-nowrap"
+                      >
+                        {isEn ? "View" : "Xem"}
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>

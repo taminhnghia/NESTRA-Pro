@@ -156,3 +156,120 @@ export async function processNotificationBatch(
 
   return { claimed: pending.rows.length, sent, failed, dlq, providerConfigured };
 }
+
+export type EmailTemplateCode =
+  | "EMAIL_VERIFY"
+  | "PASSWORD_RESET"
+  | "INVOICE_ISSUED"
+  | "PAYMENT_CONFIRMED"
+  | "MAINTENANCE_UPDATE"
+  | "OPS_ALERT";
+
+function escapeHtmlSafe(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeActionUrl(raw?: unknown): string {
+  const value = String(raw ?? "").trim();
+  if (!value) return "#";
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return escapeHtmlSafe(parsed.toString());
+    }
+  } catch {
+    // Reject non-URL schemes (e.g. javascript:)
+  }
+  return "#";
+}
+
+export interface RenderedEmailTemplate {
+  code: EmailTemplateCode;
+  language: "vi" | "en";
+  subject: string;
+  text: string;
+  html: string;
+  smtpConfigured: boolean;
+}
+
+/**
+ * Renders safe, bilingual VI/EN email notifications with strict HTML escaping.
+ * Never auto-enables paid SMTP; surfaces honest `smtpConfigured` flag.
+ */
+export function renderEmailTemplate(
+  code: EmailTemplateCode,
+  language: "vi" | "en",
+  vars: Record<string, unknown> = {}
+): RenderedEmailTemplate {
+  const isEn = language === "en";
+  const name = escapeHtmlSafe(vars.name || (isEn ? "there" : "bạn"));
+  const ref = escapeHtmlSafe(vars.reference || "");
+  const amount = escapeHtmlSafe(vars.amount || "0 đ");
+  const actionUrl = safeActionUrl(vars.actionUrl);
+  const smtpConfigured = Boolean(
+    process.env.EMAIL_PROVIDER_API_KEY?.trim() || (process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim())
+  );
+
+  const specs: Record<EmailTemplateCode, { subject: string; bodyText: string; ctaLabel: string }> = {
+    EMAIL_VERIFY: {
+      subject: isEn ? "Verify your NESTRA Pro email" : "Xác minh email tài khoản NESTRA Pro",
+      bodyText: isEn
+        ? `Hello ${name}, please confirm your email address to activate your NESTRA Pro workspace.`
+        : `Xin chào ${name}, vui lòng xác nhận địa chỉ email để kích hoạt không gian làm việc NESTRA Pro.`,
+      ctaLabel: isEn ? "Verify Email" : "Xác minh email",
+    },
+    PASSWORD_RESET: {
+      subject: isEn ? "Reset your NESTRA Pro password" : "Khôi phục mật khẩu NESTRA Pro",
+      bodyText: isEn
+        ? `Hello ${name}, we received a password reset request for your account. Ignore this message if you did not ask for it.`
+        : `Xin chào ${name}, chúng tôi nhận được yêu cầu đặt lại mật khẩu. Nếu bạn không thực hiện, vui lòng bỏ qua email này.`,
+      ctaLabel: isEn ? "Reset Password" : "Đặt lại mật khẩu",
+    },
+    INVOICE_ISSUED: {
+      subject: isEn ? `New invoice ${ref} issued` : `Hóa đơn mới ${ref} đã phát hành`,
+      bodyText: isEn
+        ? `Hello ${name}, invoice ${ref} totaling ${amount} has been issued. Check your tenant portal for details.`
+        : `Xin chào ${name}, hóa đơn ${ref} tổng cộng ${amount} đã được phát hành. Vui lòng kiểm tra chi tiết trên cổng cư dân.`,
+      ctaLabel: isEn ? "View Invoice" : "Xem hóa đơn",
+    },
+    PAYMENT_CONFIRMED: {
+      subject: isEn ? `Payment confirmed for ${ref}` : `Xác nhận thanh toán ${ref}`,
+      bodyText: isEn
+        ? `Hello ${name}, we received your verified payment of ${amount} for ${ref}.`
+        : `Xin chào ${name}, hệ thống đã ghi nhận khoản thanh toán ${amount} đã đối soát cho ${ref}.`,
+      ctaLabel: isEn ? "View Receipt" : "Xem biên nhận",
+    },
+    MAINTENANCE_UPDATE: {
+      subject: isEn ? `Maintenance update ${ref}` : `Cập nhật bảo trì ${ref}`,
+      bodyText: isEn
+        ? `Hello ${name}, ticket ${ref} has been updated. Review the latest progress in NESTRA Pro.`
+        : `Xin chào ${name}, yêu cầu bảo trì ${ref} vừa được cập nhật tiến độ trên NESTRA Pro.`,
+      ctaLabel: isEn ? "Track Request" : "Theo dõi yêu cầu",
+    },
+    OPS_ALERT: {
+      subject: isEn ? `[NESTRA Pro Alert] ${ref}` : `[Cảnh báo NESTRA Pro] ${ref}`,
+      bodyText: isEn
+        ? `Operational alert recorded: ${ref}. Please review in the Admin Portal.`
+        : `Cảnh báo vận hành được ghi nhận: ${ref}. Vui lòng kiểm tra trong Cổng Quản trị.`,
+      ctaLabel: isEn ? "Open Admin Portal" : "Mở Cổng Quản trị",
+    },
+  };
+
+  const spec = specs[code];
+  const html = `<!doctype html><html lang="${language}"><body style="font-family:system-ui,-apple-system,sans-serif;color:#102A43;background:#F5F7FA;padding:24px"><div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #E2E8F0;border-radius:12px;padding:24px"><p style="font-weight:700;font-size:16px;margin:0 0 12px">NESTRA Pro</p><p style="font-size:14px;line-height:1.5;margin:0 0 16px">${spec.bodyText}</p><a href="${actionUrl}" style="display:inline-block;padding:10px 16px;background:#102A43;color:#ffffff;text-decoration:none;border-radius:8px;font-size:13px;font-weight:600">${spec.ctaLabel}</a></div></body></html>`;
+
+  return {
+    code,
+    language,
+    subject: spec.subject,
+    text: spec.bodyText.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'"),
+    html,
+    smtpConfigured,
+  };
+}
+

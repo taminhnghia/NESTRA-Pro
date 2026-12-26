@@ -238,6 +238,22 @@ export const BUSINESS_RESOURCE_REGISTRY: Record<string, ResourceSpec> = {
     orderByAllowlist: ["created_at"],
     writableColumns: [],
   },
+  reservations: {
+    table: "reservations",
+    orgScoped: true,
+    allowedWriteRoles: OPS,
+    searchableColumn: "prospect_name",
+    orderByAllowlist: ["created_at", "expires_at", "status"],
+    writableColumns: ["status", "move_in_target_date"], // Creations use TransactionEngineV4 createReservationAtomic
+    hasSoftDelete: true,
+  },
+  contract_signatures: {
+    table: "contract_signatures",
+    orgScoped: true,
+    allowedWriteRoles: [], // Immutable e-signature evidence written via CONTRACT_SIGN command
+    orderByAllowlist: ["signed_at"],
+    writableColumns: [],
+  },
 };
 
 export async function listBusinessResource(

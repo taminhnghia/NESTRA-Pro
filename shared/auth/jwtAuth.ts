@@ -286,3 +286,153 @@ export async function consumeReplayNonce(
   );
   return inserted.rowCount === 1;
 }
+
+export const ALLOWED_ORG_TYPES = [
+  "landlord",
+  "property_management",
+  "building_operator",
+  "apartment_operator",
+  "master_lease_operator",
+  "sublease_business",
+  "broker_agency",
+  "service_provider",
+] as const;
+
+export type AllowedOrgType = (typeof ALLOWED_ORG_TYPES)[number];
+
+export interface OnboardOrganizationInput {
+  db: DatabaseClient;
+  authHeader?: string | string[] | null;
+  name: string;
+  orgType: AllowedOrgType;
+  city: string;
+  fullName?: string;
+  requestId?: string;
+  sourceIp?: string;
+  jwtConfig?: { jwtSecret?: string; jwksUrl?: string; issuer?: string; audience?: string };
+}
+
+function slugifyOrgName(name: string): string {
+  const base = name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 42);
+  const suffix = crypto.randomBytes(3).toString("hex");
+  return `${base || "nestra-org"}-${suffix}`;
+}
+
+/**
+ * Atomic Customer Zero organization onboarding (V3.0).
+ * Verifies Bearer JWT signature ONLY (no prior membership required), then atomically:
+ *   1. Upserts user_profiles using JWT-verified sub/email.
+ *   2. Creates organizations row with unique slug.
+ *   3. Inserts organization_memberships with server-assigned role='org_owner' (NEVER trusts client role).
+ *   4. Writes immutable audit_logs record.
+ */
+export async function onboardOrganizationAtomic(
+  input: OnboardOrganizationInput
+): Promise<
+  | {
+      ok: true;
+      data: {
+        organization: { id: string; name: string; slug: string; orgType: string; city: string };
+        membership: { organizationId: string; role: "org_owner"; status: "ACTIVE" };
+        userId: string;
+      };
+    }
+  | { ok: false; status: number; code: string; message: string }
+> {
+  const token = extractBearerToken(input.authHeader);
+  if (!token) {
+    return { ok: false, status: 401, code: "MISSING_TOKEN", message: "Yêu cầu Bearer token xác thực." };
+  }
+
+  const jwtRes = await verifySupabaseJwt(token, input.jwtConfig);
+  if (!jwtRes.ok) {
+    await logSecurityEvent(input.db, {
+      eventType: `ONBOARD_${jwtRes.code}`,
+      severity: jwtRes.code === "AUTH_NOT_CONFIGURED" ? "CRITICAL" : "WARN",
+      requestId: input.requestId,
+      sourceIp: input.sourceIp,
+    });
+    return {
+      ok: false,
+      status: jwtRes.code === "AUTH_NOT_CONFIGURED" ? 503 : 401,
+      code: jwtRes.code,
+      message: jwtRes.message,
+    };
+  }
+
+  const orgName = input.name.trim();
+  const city = input.city.trim();
+  if (orgName.length < 2 || orgName.length > 120) {
+    return { ok: false, status: 400, code: "INVALID_ORG_NAME", message: "Tên tổ chức phải từ 2 đến 120 ký tự." };
+  }
+  if (city.length < 2 || city.length > 80) {
+    return { ok: false, status: 400, code: "INVALID_CITY", message: "Tên thành phố không hợp lệ." };
+  }
+  if (!ALLOWED_ORG_TYPES.includes(input.orgType)) {
+    return { ok: false, status: 400, code: "INVALID_ORG_TYPE", message: "Loại hình tổ chức không hợp lệ." };
+  }
+
+  const safeEmail = jwtRes.identity.email || `${jwtRes.identity.userId}@user.nestra.local`;
+  const safeFullName = (input.fullName || safeEmail.split("@")[0] || "Owner").trim().slice(0, 120);
+  const slug = slugifyOrgName(orgName);
+
+  const result = await input.db.withTransaction(async (tx) => {
+    await tx.query(
+      `INSERT INTO user_profiles (id, email, full_name, last_sign_in_at)
+       VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         last_sign_in_at = NOW(),
+         updated_at = NOW()`,
+      [jwtRes.identity.userId, safeEmail, safeFullName]
+    );
+
+    const orgRes = await tx.query<{ id: string; name: string; slug: string; org_type: string; city: string }>(
+      `INSERT INTO organizations (name, slug, org_type, city, timezone, currency)
+       VALUES ($1, $2, $3, $4, 'Asia/Ho_Chi_Minh', 'VND')
+       RETURNING id, name, slug, org_type, city`,
+      [orgName, slug, input.orgType, city]
+    );
+    const org = orgRes.rows[0];
+
+    await tx.query(
+      `INSERT INTO organization_memberships (organization_id, user_id, role, status)
+       VALUES ($1, $2, 'org_owner', 'ACTIVE')`,
+      [org.id, jwtRes.identity.userId]
+    );
+
+    await tx.query(
+      `INSERT INTO audit_logs (organization_id, actor_user_id, actor_role, action, target, request_id)
+       VALUES ($1, $2, 'org_owner', 'ORG_ONBOARDED', $3, $4)`,
+      [org.id, jwtRes.identity.userId, `organization:${org.id}`, input.requestId ?? null]
+    );
+
+    return org;
+  });
+
+  return {
+    ok: true,
+    data: {
+      organization: {
+        id: String(result.id),
+        name: String(result.name),
+        slug: String(result.slug),
+        orgType: String(result.org_type),
+        city: String(result.city),
+      },
+      membership: {
+        organizationId: String(result.id),
+        role: "org_owner",
+        status: "ACTIVE",
+      },
+      userId: jwtRes.identity.userId,
+    },
+  };
+}
+

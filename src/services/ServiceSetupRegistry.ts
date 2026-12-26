@@ -1,6 +1,6 @@
 /**
- * NESTRA PRO V2.2 (SMP 12 — Phase 23)
- * One-Time Service Setup Center V2 Registry.
+ * NESTRA PRO V3.0 (SMP15 + SMP16 Consolidated)
+ * One-Time Service Setup Center V3.0 Registry.
  *
  * SECURITY & HONESTY CONTRACT:
  * - Lists required environment variable NAMES only (NEVER secret values).
@@ -54,8 +54,8 @@ export const SERVICE_SETUP_CATALOG: readonly ServiceSetupEntry[] = [
     defaultDemoStatus: "DEMO_ONLY",
     healthKey: "database",
     dependencies: [],
-    setupGuideVi: "Chạy migrations 001–004 theo thứ tự trong database/migrations/ và khai báo khóa trên Vercel.",
-    setupGuideEn: "Apply database/migrations/ 001–004 in order and configure server-side env vars on Vercel.",
+    setupGuideVi: "Chạy migrations 001–007 theo thứ tự trong database/migrations/ và khai báo khóa trên Vercel.",
+    setupGuideEn: "Apply database/migrations/ 001–007 in order and configure server-side env vars on Vercel.",
   },
   {
     id: "payos",
@@ -135,8 +135,8 @@ export const SERVICE_SETUP_CATALOG: readonly ServiceSetupEntry[] = [
     nameEn: "Map Tile Provider",
     category: "GEO & Maps",
     classification: "REQUIRED_FOR_PROD",
-    purposeVi: "Smart Map V3.1 với failover OSM/HOT/Esri (demo) hoặc tile server thương mại có SLA.",
-    purposeEn: "Smart Map V3.1 with OSM/HOT/Esri demo failover or licensed commercial tile SLA.",
+    purposeVi: "Smart Map V3.3 với failover OSM/HOT/Esri (demo) hoặc tile server thương mại có SLA.",
+    purposeEn: "Smart Map V3.3 with OSM/HOT/Esri demo failover or licensed commercial tile SLA.",
     registrationUrl: "https://www.maptiler.com/",
     requiredEnvVars: ["MAP_TILE_URL"],
     environmentScope: "client",

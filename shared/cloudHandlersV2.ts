@@ -1,6 +1,6 @@
 import { errorResponse, generateRequestId, okResponse } from "./cloudCore.ts";
 import { getProductionDatabaseClient } from "./db/database.ts";
-import { resolveServerAuthContext, hasServerRole } from "./auth/jwtAuth.ts";
+import { resolveServerAuthContext, hasServerRole, onboardOrganizationAtomic, ALLOWED_ORG_TYPES, type AllowedOrgType } from "./auth/jwtAuth.ts";
 import {
   listBusinessResource,
   createBusinessResource,
@@ -17,20 +17,27 @@ import {
 import { ingestConnectEventDurable } from "./services/ConnectV3Engine.ts";
 import { computePortfolioBI } from "./services/BIReportingEngine.ts";
 import { enforceServerOrgQuota, ensureOrgSubscription } from "./services/SaaSServerEngine.ts";
-import { processNotificationBatch } from "./services/NotificationProcessorV2.ts";
+import {
+  processNotificationBatch,
+  renderEmailTemplate,
+  type EmailTemplateCode,
+} from "./services/NotificationProcessorV2.ts";
 import {
   DomainError,
   checkoutResidentAtomic,
   closeAccountingPeriodAtomic,
   createContractAtomic,
   createOwnerSettlementAtomic,
+  createReservationAtomic,
   fulfillMiniMartOrderAtomic,
+  getPaymentHistory,
   issueInvoiceAtomic,
   postBrokerCommissionAtomic,
   postPaymentAtomic,
   renewContractAtomic,
   resolvePeriodVN,
   reversePaymentAtomic,
+  signContractAtomic,
 } from "./services/TransactionEngineV4.ts";
 import { handleConnectEventIngestion, handlePayOSWebhook, type HandlerResult } from "./cloudHandlers.ts";
 
@@ -80,6 +87,52 @@ export async function handleAuthSessionV2(input: {
     status: 200,
     requestId,
     body: okResponse(auth.ctx, requestId) as unknown as Record<string, unknown>,
+  };
+}
+
+/**
+ * Customer Zero Organization Onboarding (`POST /api/v1/auth` — reuses existing Vercel function slot).
+ * Requires verified Bearer JWT; assigns `org_owner` strictly server-side inside an atomic DB transaction.
+ */
+export async function handleAuthOnboardV3(input: {
+  authHeader?: string | string[] | null;
+  body?: unknown;
+  sourceIp?: string;
+}): Promise<HandlerResult> {
+  const requestId = generateRequestId();
+  const db = getProductionDatabaseClient();
+  if (!db) {
+    return dbUnavailable(
+      "DATABASE_NOT_CONFIGURED",
+      "Chưa cấu hình DATABASE_URL — khởi tạo tổ chức production fail closed.",
+      requestId
+    );
+  }
+  const payload = input.body && typeof input.body === "object" ? (input.body as Record<string, unknown>) : {};
+  const rawType = String(payload.orgType || "landlord").trim() as AllowedOrgType;
+  const orgType = ALLOWED_ORG_TYPES.includes(rawType) ? rawType : ("" as AllowedOrgType);
+  const res = await onboardOrganizationAtomic({
+    db,
+    authHeader: input.authHeader,
+    name: String(payload.name || ""),
+    orgType,
+    city: String(payload.city || ""),
+    fullName: typeof payload.fullName === "string" ? payload.fullName : undefined,
+    requestId,
+    sourceIp: input.sourceIp,
+  });
+  if (!res.ok) {
+    return {
+      status: res.status,
+      requestId,
+      body: errorResponse(res.code, res.message, requestId) as unknown as Record<string, unknown>,
+    };
+  }
+  await ensureOrgSubscription(db, res.data.organization.id).catch(() => undefined);
+  return {
+    status: 201,
+    requestId,
+    body: okResponse(res.data, requestId) as unknown as Record<string, unknown>,
   };
 }
 
@@ -602,6 +655,75 @@ export async function handleCommandV2(input: {
           requestId,
           body: okResponse({ requeued: updated.rowCount }, requestId) as unknown as Record<string, unknown>,
         };
+      }
+      case "RESERVATION_CREATE": {
+        if (!hasServerRole(auth.ctx, OPS)) return deny();
+        const data = await createReservationAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          roomId: String(p.roomId || ""),
+          tenantId: p.tenantId ? String(p.tenantId) : null,
+          prospectName: String(p.prospectName || ""),
+          prospectPhoneMasked: p.prospectPhoneMasked ? String(p.prospectPhoneMasked) : null,
+          holdDepositVnd: Number(p.holdDepositVnd || 0),
+          moveInTargetDate: p.moveInTargetDate ? String(p.moveInTargetDate) : null,
+          expiresHours: p.expiresHours !== undefined ? Number(p.expiresHours) : 48,
+          idempotencyKey,
+          requestId,
+        });
+        return { status: 201, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "CONTRACT_SIGN": {
+        if (!hasServerRole(auth.ctx, [...OPS, "tenant", "property_owner"])) return deny();
+        const rawMethod = String(p.method || "AUTHENTICATED_CONSENT").toUpperCase();
+        const method = (["AUTHENTICATED_CONSENT", "OTP_CONFIRMED", "WET_INK_UPLOAD"].includes(rawMethod)
+          ? rawMethod
+          : "AUTHENTICATED_CONSENT") as "AUTHENTICATED_CONSENT" | "OTP_CONFIRMED" | "WET_INK_UPLOAD";
+        const data = await signContractAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          contractId: String(p.contractId || ""),
+          signerName: String(p.signerName || auth.ctx.email || "Signer"),
+          signerRole: String(p.signerRole || auth.ctx.role),
+          signerEmail: auth.ctx.email || (p.signerEmail ? String(p.signerEmail) : null),
+          method,
+          sourceIp: input.sourceIp,
+          requestId,
+        });
+        return { status: 201, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "PAYMENT_HISTORY": {
+        if (!hasServerRole(auth.ctx, [...FIN, "tenant", "property_owner"])) return deny();
+        const data = await getPaymentHistory(db, {
+          organizationId: auth.ctx.organizationId,
+          invoiceId: p.invoiceId ? String(p.invoiceId) : null,
+          limit: p.limit !== undefined ? Number(p.limit) : 25,
+        });
+        return { status: 200, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "EMAIL_TEMPLATE_PREVIEW": {
+        if (!hasServerRole(auth.ctx, [...OPS, ...FIN])) return deny();
+        const allowedTemplates: EmailTemplateCode[] = [
+          "EMAIL_VERIFY",
+          "PASSWORD_RESET",
+          "INVOICE_ISSUED",
+          "PAYMENT_CONFIRMED",
+          "MAINTENANCE_UPDATE",
+          "OPS_ALERT",
+        ];
+        const code = String(p.templateCode || "INVOICE_ISSUED").toUpperCase() as EmailTemplateCode;
+        if (!allowedTemplates.includes(code)) {
+          return {
+            status: 400,
+            requestId,
+            body: errorResponse("INVALID_TEMPLATE", "Mã mẫu email không hợp lệ.", requestId) as unknown as Record<string, unknown>,
+          };
+        }
+        const lang = p.language === "en" ? "en" : "vi";
+        const preview = renderEmailTemplate(code, lang, (p.vars as Record<string, unknown>) || {});
+        return { status: 200, requestId, body: okResponse(preview, requestId) as unknown as Record<string, unknown> };
       }
       default:
         return {

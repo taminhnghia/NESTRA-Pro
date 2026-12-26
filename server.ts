@@ -19,6 +19,7 @@ import {
   handleStorageUploadValidation,
 } from "./shared/cloudHandlers.ts";
 import {
+  handleAuthOnboardV3,
   handleAuthSessionV2,
   handleBIReportV2,
   handleBusinessResourceV2,
@@ -96,11 +97,22 @@ app.get("/api/v1/diagnostics", (req, res) => {
   res.status(result.status).json(result.body);
 });
 
-// Cloud Core V2 — Authenticated session & authoritative org memberships
+// Cloud Core V3 — Authenticated session & authoritative org memberships
 app.get("/api/v1/auth", async (req, res) => {
   const result = await handleAuthSessionV2({
     authHeader: req.headers.authorization,
     requestedOrgId: typeof req.headers["x-organization-id"] === "string" ? req.headers["x-organization-id"] : null,
+    sourceIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
+  });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core V3 — Customer Zero Organization Onboarding (atomic org + org_owner membership)
+app.post("/api/v1/auth", async (req, res) => {
+  const result = await handleAuthOnboardV3({
+    authHeader: req.headers.authorization,
+    body: req.body,
     sourceIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
   });
   applyApiHeaders(res, result.requestId);

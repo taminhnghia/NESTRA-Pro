@@ -9,6 +9,7 @@ export const MIGRATION_FILES = [
   "004_rls_and_security_policies.sql",
   "005_cloud_core_v2_durable_runtime.sql",
   "006_smp14_recovery_and_commands.sql",
+  "007_v30_commercial_readiness.sql",
 ] as const;
 
 export interface MigrationRunResult {

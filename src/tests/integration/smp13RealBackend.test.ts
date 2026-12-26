@@ -127,7 +127,7 @@ describe("SMP 13 — Real PostgreSQL (PGlite), JWT Auth, ACID Tx V4, PayOS & Con
     pg = new PGlite();
     db = createPGliteClient(pg);
     const mig = await runMigrations(db, { installSupabaseAuthShim: true });
-    expect(mig.applied.length).toBe(6);
+    expect(mig.applied.length).toBe(7);
     await seedSubscriptionPlansIdempotent(db);
 
     // Seed two isolated test organizations in isolated in-memory Postgres
@@ -188,12 +188,12 @@ describe("SMP 13 — Real PostgreSQL (PGlite), JWT Auth, ACID Tx V4, PayOS & Con
     await db.close();
   });
 
-  it("SMP13-01: executes migrations 001–006 idempotently from empty PostgreSQL and tracks schema_migrations", async () => {
+  it("SMP13-01: executes migrations 001–007 idempotently from empty PostgreSQL and tracks schema_migrations", async () => {
     const rerun = await runMigrations(db, { installSupabaseAuthShim: true });
     expect(rerun.applied.length).toBe(0);
-    expect(rerun.skipped.length).toBe(6);
+    expect(rerun.skipped.length).toBe(7);
     const migRows = await db.query<{ version: string }>("SELECT version FROM schema_migrations ORDER BY version");
-    expect(migRows.rowCount).toBe(6);
+    expect(migRows.rowCount).toBe(7);
   });
 
   it("SMP13-02: enforces real PostgreSQL safety CHECK constraints (non-negative stock, no CAMERA_META in ROOM)", async () => {

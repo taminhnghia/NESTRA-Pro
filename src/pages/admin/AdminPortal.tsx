@@ -854,12 +854,12 @@ export function AdminPortal() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-[#102A43] dark:text-white">
-                  {language === "en" ? "One-Time Service Setup Center V4" : "Trung tâm thiết lập dịch vụ một lần V4"}
+                  {language === "en" ? "One-Time Service Setup Center V3.0" : "Trung tâm thiết lập dịch vụ một lần V3.0"}
                 </h2>
                 <p className="text-xs text-[#64748B] mt-0.5">
                   {language === "en"
-                    ? "Displays required environment variable names only — zero secret values are ever exposed or stored in browser storage. Env presence yields CONFIGURED only, never CONNECTED or VERIFIED without a live handshake."
-                    : "Chỉ hiển thị tên biến môi trường cần thiết — tuyệt đối không lộ hoặc lưu khóa bí mật trên trình duyệt. Có biến môi trường chỉ đạt CONFIGURED, không tự đánh dấu CONNECTED hoặc VERIFIED khi chưa kiểm chứng trực tiếp."}
+                    ? "Environment variable names only — zero secrets stored in browser. Apply migrations 001–007 in order. Uses 12/12 Vercel Hobby functions; env presence reports CONFIGURED only until live handshake passes."
+                    : "Chỉ hiển thị tên biến môi trường — không lộ khóa bí mật trên trình duyệt. Chạy migrations 001–007 theo thứ tự. Giữ đúng giới hạn 12/12 Vercel Hobby functions; có biến môi trường chỉ đạt CONFIGURED khi chưa kiểm chứng trực tiếp."}
                 </p>
               </div>
               <button

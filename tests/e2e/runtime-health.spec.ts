@@ -12,9 +12,9 @@ test.describe("NESTRA Pro — Production Runtime & Health API (MEGA 09)", () => 
     expect(body.data?.status).toBe("ok");
     expect(body.data?.mode).toBe("demo");
     expect(body.data?.service).toBe("NESTRA Pro");
-    expect(body.data?.version).toBe("2.4.0");
-    expect(body.data?.release).toBe("V2.4-RC1");
-    expect(body.data?.cloudCoreVersion).toBe("2.1.0");
+    expect(body.data?.version).toBe("3.0.0");
+    expect(body.data?.release).toBe("V3.0-RC1");
+    expect(body.data?.cloudCoreVersion).toBe("3.0.0");
     expect(body.data?.transactionDomains).toBe(41);
     expect(body.data?.mapEngine).toBe("Smart Map V3.3");
     expect(body.data?.schemaVersion).toBe("3.0.0");
@@ -160,7 +160,21 @@ test.describe("NESTRA Pro — Production Runtime & Health API (MEGA 09)", () => 
     await page.goto("/auth");
     await expect(page.locator("body")).toContainText(/Production Account & Workspace|Tài khoản & Không gian Production/i, { timeout: 10_000 });
     await expect(page.locator("body")).toContainText(/DEMO|PRODUCTION|STAGING/);
+    await expect(page.locator("body")).toContainText("3.0.0");
     const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(hasOverflow).toBe(false);
+  });
+
+  test("RT-11: Smart Map V3.3 exposes location search and OpenStreetMap directions link", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/ban-do");
+    await expect(page.locator(".leaflet-container")).toBeVisible({ timeout: 10_000 });
+    const searchInput = page.getByLabel(/Tìm khu vực, phường, đường|Search area or street/i);
+    await expect(searchInput).toBeVisible();
+    await expect(page.getByRole("link", { name: /Chỉ đường|Route/i }).first()).toBeVisible();
+    await searchInput.fill("zz-no-match-check");
+    await expect(page.locator("body")).toContainText(/Không tìm thấy phòng phù hợp|No matching rooms/i);
+    await searchInput.fill("");
+    await expect(page.getByRole("link", { name: /Xem|View/i }).first()).toBeVisible();
   });
 });

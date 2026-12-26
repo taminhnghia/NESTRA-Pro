@@ -1,5 +1,26 @@
 # CHANGELOG — NESTRA PRO
 
+## [3.0.0] — V3.0-RC1 (SMP15 + SMP16 Consolidated: Commercial Release Candidate)
+### Added
+- **Migration `007_v30_commercial_readiness.sql`**: Added `reservations` (partial unique active room hold index, `idempotency_key`, `hold_deposit_vnd >= 0`, soft-delete, strict RLS) and immutable `contract_signatures` (`document_sha256`, `ip_hash`, `method`, unique `(contract_id, signer_role, signer_email)`, strict RLS). Total ordered migrations: **7** (`001`–`007`).
+- **Atomic Organization Onboarding (`shared/auth/jwtAuth.ts`, `api/v1/auth.ts`, `server.ts`, `AuthPage.tsx`)**: Added `onboardOrganizationAtomic()` wired to `POST /api/v1/auth` with JWT-only auth, `user_profiles` upsert, server-assigned `org_owner` membership, `audit_logs`, and an onboarding UI flow. Kept **12/12** Vercel Hobby serverless functions with zero new files in `api/`.
+- **Commercial Workflows & Business Resources**: Added `createReservationAtomic()`, `signContractAtomic()`, and `getPaymentHistory()` in `TransactionEngineV4.ts`; registered `reservations` and `contract_signatures` in `businessResourceRouter.ts` (**29** total resources); added `RESERVATION_CREATE`, `CONTRACT_SIGN`, `PAYMENT_HISTORY`, `EMAIL_TEMPLATE_PREVIEW` in `handleCommandV2`.
+- **HTML-Escaped Bilingual Email Templates (`NotificationProcessorV2.ts`)**: Added `renderEmailTemplate()` for `EMAIL_VERIFY`, `PASSWORD_RESET`, `INVOICE_ISSUED`, `PAYMENT_CONFIRMED`, `MAINTENANCE_UPDATE`, and `OPS_ALERT` with HTML escaping and `javascript:` URL blocking.
+- **Smart Map V3.3 Enhancements (`MapPage.tsx`)**: Added location search (area/ward/street/landmarks), active pin click navigating to `/phong/:slug`, list card `scrollIntoView` sync, OpenStreetMap directions link (`rel="noopener noreferrer"`), and widened preview card/single toolbar layout polish.
+- **Vercel Env Template & Setup Center V3.0**: Added `.env.vercel.example` (Preview vs Production scopes, placeholders only), updated `ServiceSetupRegistry.ts` and `AdminPortal.tsx` for migrations `001`–`007` and `12/12` function budget.
+- **Customer Zero Certification & V3.0 Docs**: Added `src/tests/integration/v30CustomerZero.test.ts` (`V30-01..03`), `RT-11` in `tests/e2e/runtime-health.spec.ts`, and authoritative docs `docs/V30_RELEASE_STATUS.md`, `V30_CUSTOMER_ZERO_REPORT.md`, `V30_DEPLOYMENT_GUIDE.md`, `V30_MIGRATION_GUIDE.md`, `V30_SECURITY_AUDIT.md`.
+
+### Fixed
+- **`AuthPage.tsx` health status unwrapping**: Unwrapped `{ success, data }` envelope from `/api/health` (`json.data ?? json`) so backend status renders live version/mode cleanly.
+- **`MapPage.tsx` preview truncation & toolbar wrapping**: Adjusted toolbar wrapper and widened floating preview card (`sm:w-[410px]`) with `whitespace-nowrap shrink-0` on price so VND rent never clips.
+
+### Verified
+- `npm run typecheck`: `PASS` (0 errors)
+- `npx vitest run`: `PASS` (`22/22` files, `248/248` tests incl. real PGlite migrations `001`–`007` & Customer Zero lifecycle)
+- `npm run build`: `PASS` (`vite build`)
+- Chromium E2E: `PASS` (`35/35` tests: `BIZ-01..08`, `MAP-01..20`, `RT-01..11`)
+- Pending / Unavailable: Live Supabase/PayOS/SMTP/Storage & Vercel/CI (`PENDING`), Firefox/WebKit (`NOT_INSTALLED_IN_CONTAINER`). No `.git` directory in container.
+
 ## [2.4.0] — SMP 14 (V2.4-RC1: Full Stack Completion & One-Time Activation Readiness)
 ### Added
 - **Migration `006_smp14_recovery_and_commands.sql`**: Added `webhook_inbox` crash-recovery lease/retry columns (`worker_id`, `locked_at`, `lease_expires_at`, `next_retry_at`, `max_attempts`), `idempotency_keys` request fingerprinting + `(organization_id, domain, key)` unique index, `payment_intents` QR/status/fingerprint columns, `payos_order_code_seq`, and RLS-protected `organization_invitations`.

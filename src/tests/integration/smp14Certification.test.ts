@@ -98,8 +98,8 @@ describe("SMP 14 Certification — Real PostgreSQL (PGlite) Migrations 001–006
   beforeAll(async () => {
     db = createPGliteClient();
     const mig = await runMigrations(db, { installSupabaseAuthShim: true });
-    expect(mig.totalKnown).toBe(6);
-    expect(mig.applied.length).toBe(6);
+    expect(mig.totalKnown).toBe(7);
+    expect(mig.applied.length).toBe(7);
 
     await db.query(
       `INSERT INTO organizations (id, name, slug, org_type, city) VALUES
