@@ -22,6 +22,7 @@ import {
   handleAuthSessionV2,
   handleBIReportV2,
   handleBusinessResourceV2,
+  handleCommandV2,
   handleConnectEventsV2,
   handleJobsCronV2,
   handlePayOSWebhookV2,
@@ -115,6 +116,18 @@ app.all("/api/v1/resource", async (req, res) => {
     authHeader: req.headers.authorization,
     requestedOrgId: typeof req.headers["x-organization-id"] === "string" ? req.headers["x-organization-id"] : null,
     query: req.query as Record<string, unknown>,
+    body: req.body,
+    sourceIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
+  });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core V2.1 — Unified Transaction Engine V4 & PayOS command dispatcher
+app.post("/api/v1/commands", async (req, res) => {
+  const result = await handleCommandV2({
+    authHeader: req.headers.authorization,
+    requestedOrgId: typeof req.headers["x-organization-id"] === "string" ? req.headers["x-organization-id"] : null,
     body: req.body,
     sourceIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
   });

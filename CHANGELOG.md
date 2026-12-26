@@ -1,5 +1,21 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.4.0] — SMP 14 (V2.4-RC1: Full Stack Completion & One-Time Activation Readiness)
+### Added
+- **Migration `006_smp14_recovery_and_commands.sql`**: Added `webhook_inbox` crash-recovery lease/retry columns (`worker_id`, `locked_at`, `lease_expires_at`, `next_retry_at`, `max_attempts`), `idempotency_keys` request fingerprinting + `(organization_id, domain, key)` unique index, `payment_intents` QR/status/fingerprint columns, `payos_order_code_seq`, and RLS-protected `organization_invitations`.
+- **Transaction Engine V4 Updates**: Added `renewContractAtomic` (`CONTRACT_RENEWAL`), `issueInvoiceAtomic` (`INVOICE_ISSUE`), and canonical SHA-256 `request_hash` conflict detection (`409 IDEMPOTENCY_KEY_CONFLICT`) scoped per `(organization_id, domain, key)`.
+- **PayOS v2 REST Provider Client & Webhook Recovery (`shared/services/PayOSPaymentEngine.ts`)**: Implemented real PayOS REST `create`/`status`/`cancel` calls (zero fake URLs when live disabled) and full lease-based webhook crash recovery (`FAILED` / stale `PROCESSING` reclaim, `409` active lease, `DEAD_LETTER`, payload mismatch `409`).
+- **Full Business CRUD & Unified Commands (`api/v1/commands.ts` — 12/12 Vercel Hobby functions)**: Added `GET /:id`, `PATCH` (optimistic `expectedRevision` → `409`), `DELETE` (soft-archive), immutable financial write guards (`405`), and unified `POST /api/v1/commands`.
+- **Frontend Cutover (`src/pages/public/AuthPage.tsx`, `ProductionRepository.ts`)**: Added lazy-loaded `/auth` UI (Supabase Auth REST sign-in/signup/reset/refresh, org switcher, live health panel, email draft preservation), full `ProductionApiClient` methods + `AbortSignal`, and typed `SupabaseProductionAdapter.loadPortfolio()`.
+- **Service Setup Center V4**: Updated `/admin/service-setup` heading and added `RT-10` + `smp14Certification.test.ts`.
+
+### Verified
+- `npm run typecheck`: `PASS` (0 errors)
+- `npx vitest run`: `PASS` (`21/21` files, `245/245` tests incl. real PGlite migrations `001`–`006`)
+- `npm run build`: `PASS` (`DIST_CLEAN_OK`, `DIST_SECRET_VALUES_CLEAN`)
+- Chromium E2E: `PASS` (`34/34` tests: `BIZ-01..08`, `MAP-01..20`, `RT-01..10`)
+- External/Pending: Gates **E, F, G** (`LIVE_VERIFICATION_PENDING` / `PENDING`).
+
 ## [2.3.0] — SMP 13 (V2.3-RC1: Real Backend Completion, Data Integrity & Production Certification)
 ### Added
 - **Cloud Core V2 (`2.0.0`)**: Installed `pg`, `@types/pg`, `jose`, and `@electric-sql/pglite`. Built `/shared/db/database.ts` (`PostgresDatabaseClient` with serverless pooling & transactions), `/shared/db/migrator.ts`, `/shared/services/structuredLogger.ts`, and `/shared/cloudHandlersV2.ts`.

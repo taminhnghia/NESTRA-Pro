@@ -854,7 +854,7 @@ export function AdminPortal() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-[#102A43] dark:text-white">
-                  {language === "en" ? "One-Time Service Setup Center V3" : "Trung tâm thiết lập dịch vụ một lần V3"}
+                  {language === "en" ? "One-Time Service Setup Center V4" : "Trung tâm thiết lập dịch vụ một lần V4"}
                 </h2>
                 <p className="text-xs text-[#64748B] mt-0.5">
                   {language === "en"

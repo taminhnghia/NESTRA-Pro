@@ -26,10 +26,10 @@ describe("SMP 11 — Unified Release Candidate V2.1 Certification", () => {
   it("SMP11-01: keeps package.json, shared/appMeta.ts, and TransactionPolicyRegistry in exact parity", () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
     expect(pkg.version).toBe(APP_VERSION);
-    expect(APP_VERSION).toBe("2.3.0");
-    expect(APP_RELEASE_LABEL).toBe("V2.3-RC1");
+    expect(APP_VERSION).toBe("2.4.0");
+    expect(APP_RELEASE_LABEL).toBe("V2.4-RC1");
     expect(APP_TRANSACTION_ENGINE).toBe("V4.0");
-    expect(APP_MAP_ENGINE).toBe("Smart Map V3.2");
+    expect(APP_MAP_ENGINE).toBe("Smart Map V3.3");
     expect(ALL_TRANSACTION_DOMAINS.length).toBe(APP_TRANSACTION_DOMAINS);
   });
 

@@ -34,22 +34,58 @@ export function resolvePeriodVN(dateIso?: string): string {
   return `${year}-${month}`;
 }
 
+export function computeCanonicalHash(payload: Record<string, unknown>): string {
+  const canonical = JSON.stringify(
+    Object.keys(payload)
+      .sort()
+      .reduce<Record<string, unknown>>((acc, k) => {
+        const v = payload[k];
+        if (v !== undefined) acc[k] = v;
+        return acc;
+      }, {})
+  );
+  return crypto.createHash("sha256").update(canonical).digest("hex");
+}
+
+function scopeIdempotencyKey(organizationId: string, domain: string, key: string): string {
+  return `${organizationId}:${domain}:${key}`;
+}
+
 async function claimIdempotencyKey(
   tx: DbExecutor,
   key: string,
   organizationId: string,
   domain: string,
+  requestHash?: string,
   responseHash?: string
 ): Promise<boolean> {
+  const scopedKey = scopeIdempotencyKey(organizationId, domain, key);
   const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
   const res = await tx.query<{ key: string }>(
-    `INSERT INTO idempotency_keys (key, organization_id, domain, response_hash, expires_at)
-     VALUES ($1, $2, $3, $4, $5::timestamptz)
+    `INSERT INTO idempotency_keys (key, organization_id, domain, request_hash, response_hash, status, expires_at)
+     VALUES ($1, $2, $3, $4, $5, 'COMPLETED', $6::timestamptz)
      ON CONFLICT (key) DO NOTHING
      RETURNING key`,
-    [key, organizationId, domain, responseHash ?? null, expiresAt]
+    [scopedKey, organizationId, domain, requestHash ?? null, responseHash ?? null, expiresAt]
   );
-  return res.rowCount === 1;
+  if (res.rowCount === 1) return true;
+
+  // Existing key found in same (org, domain, key): verify payload fingerprint!
+  if (requestHash) {
+    const existing = await tx.query<{ request_hash: string | null }>(
+      `SELECT request_hash FROM idempotency_keys WHERE key = $1 AND organization_id = $2 AND domain = $3`,
+      [scopedKey, organizationId, domain]
+    );
+    const storedHash = existing.rows[0]?.request_hash;
+    if (storedHash && storedHash !== requestHash) {
+      throw new DomainError(
+        "IDEMPOTENCY_KEY_CONFLICT",
+        "Idempotency key đã được sử dụng với payload khác — từ chối để đảm bảo toàn vẹn tài chính.",
+        409
+      );
+    }
+  }
+  return false;
 }
 
 async function assertPeriodOpen(tx: DbExecutor, organizationId: string, period: string): Promise<void> {
@@ -124,8 +160,18 @@ export async function createContractAtomic(
     throw new DomainError("INVALID_DEPOSIT", "Tiền cọc phải là số nguyên VND >= 0.");
   }
 
+  const reqHash = computeCanonicalHash({
+    code: input.code,
+    roomId: input.roomId,
+    tenantId: input.tenantId,
+    monthlyRentVnd: input.monthlyRentVnd,
+    depositVnd: input.depositVnd,
+    startDate: input.startDate,
+    endDate: input.endDate,
+  });
+
   return db.withTransaction(async (tx) => {
-    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "MOVE_IN");
+    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "MOVE_IN", reqHash);
     if (!claimed) {
       const existing = await tx.query<{ id: string }>(
         "SELECT id FROM contracts WHERE organization_id = $1 AND code = $2",
@@ -237,8 +283,15 @@ export async function checkoutResidentAtomic(
     throw new DomainError("INVALID_AMOUNT", "Số tiền hoàn/khấu trừ cọc phải là số nguyên VND >= 0.");
   }
 
+  const reqHash = computeCanonicalHash({
+    contractId: input.contractId,
+    refundVnd: input.refundVnd,
+    forfeitVnd: input.forfeitVnd,
+    checkoutDate: input.checkoutDate,
+  });
+
   return db.withTransaction(async (tx) => {
-    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "MOVE_OUT");
+    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "MOVE_OUT", reqHash);
     if (!claimed) return { ok: true, duplicate: true };
 
     const period = resolvePeriodVN(input.checkoutDate);
@@ -326,12 +379,21 @@ export async function postPaymentAtomic(
 ): Promise<{ paymentId: string; invoiceStatus: string; paidVnd: number; duplicate: boolean }> {
   const amount = assertPositiveIntVnd(input.amountVnd, "Số tiền thanh toán");
 
+  const scopedPaymentKey = `${input.organizationId}:${input.idempotencyKey}`;
+  const reqHash = computeCanonicalHash({
+    invoiceId: input.invoiceId,
+    amountVnd: amount,
+    provider: input.provider,
+    orderCode: input.orderCode ?? null,
+    providerReference: input.providerReference ?? null,
+  });
+
   return db.withTransaction(async (tx) => {
-    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "PAYMENT_RECEIPT");
+    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "PAYMENT_RECEIPT", reqHash);
     if (!claimed) {
       const existingPay = await tx.query<{ id: string }>(
-        "SELECT id FROM payments WHERE idempotency_key = $1",
-        [input.idempotencyKey]
+        "SELECT id FROM payments WHERE organization_id = $1 AND idempotency_key IN ($2, $3)",
+        [input.organizationId, scopedPaymentKey, input.idempotencyKey]
       );
       const inv = await tx.query<{ status: string; paid_vnd: string }>(
         "SELECT status, paid_vnd FROM invoices WHERE id = $1 AND organization_id = $2",
@@ -379,7 +441,7 @@ export async function postPaymentAtomic(
         input.orderCode ?? null,
         input.providerReference ?? null,
         Boolean(input.webhookVerified),
-        input.idempotencyKey,
+        scopedPaymentKey,
         input.paidAtIso ?? null,
       ]
     );
@@ -394,7 +456,7 @@ export async function postPaymentAtomic(
     await tx.query(
       `INSERT INTO ledger_entries (organization_id, period, entry_type, debit_vnd, credit_vnd, reference_type, reference_id, idempotency_key)
        VALUES ($1, $2, 'RENT_REVENUE', 0, $3, 'payment', $4, $5)`,
-      [input.organizationId, paymentPeriod, amount, paymentId, `ledger:pay:${input.idempotencyKey}`]
+      [input.organizationId, paymentPeriod, amount, paymentId, `ledger:pay:${scopedPaymentKey}`]
     );
 
     await tx.query(
@@ -402,7 +464,7 @@ export async function postPaymentAtomic(
        VALUES ($1, $2, $3, 'payment', $4, 'PAYMENT_CONFIRMED', $5::jsonb)`,
       [
         crypto.randomUUID(),
-        `outbox:pay:${input.idempotencyKey}`,
+        `outbox:pay:${scopedPaymentKey}`,
         input.organizationId,
         paymentId,
         JSON.stringify({ invoiceId: input.invoiceId, paymentId, amountVnd: amount, invoiceStatus: nextStatus }),
@@ -438,8 +500,10 @@ export async function reversePaymentAtomic(
     throw new DomainError("REASON_REQUIRED", "Bắt buộc nhập lý do đảo ngược thanh toán.");
   }
 
+  const reqHash = computeCanonicalHash({ paymentId: input.paymentId, reason: input.reason.trim() });
+
   return db.withTransaction(async (tx) => {
-    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "PAYMENT_REVERSAL");
+    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "PAYMENT_REVERSAL", reqHash);
     if (!claimed) return { reversalEntryId: "", duplicate: true };
 
     const payRes = await tx.query<{ id: string; invoice_id: string; amount_vnd: string }>(
@@ -478,7 +542,7 @@ export async function reversePaymentAtomic(
         amt,
         pay.id,
         origLedger.rows[0]?.id ?? null,
-        `ledger:rev:${input.idempotencyKey}`,
+        `ledger:rev:${input.organizationId}:${input.idempotencyKey}`,
       ]
     );
 
@@ -741,3 +805,164 @@ export async function fulfillMiniMartOrderAtomic(
     return { orderId, totalVnd, duplicate: false };
   });
 }
+
+export async function renewContractAtomic(
+  db: DatabaseClient,
+  input: {
+    organizationId: string;
+    actorUserId?: string;
+    actorRole: string;
+    contractId: string;
+    newEndDate: string;
+    newMonthlyRentVnd: number;
+    expectedRevision?: number;
+    idempotencyKey: string;
+    requestId?: string;
+  }
+): Promise<{ contractId: string; revision: number; endDate: string; monthlyRentVnd: number; duplicate: boolean }> {
+  if (!Number.isInteger(input.newMonthlyRentVnd) || input.newMonthlyRentVnd < 0) {
+    throw new DomainError("INVALID_RENT", "Giá thuê gia hạn phải là số nguyên VND >= 0.");
+  }
+  const reqHash = computeCanonicalHash({
+    contractId: input.contractId,
+    newEndDate: input.newEndDate,
+    newMonthlyRentVnd: input.newMonthlyRentVnd,
+  });
+
+  return db.withTransaction(async (tx) => {
+    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "CONTRACT_RENEWAL", reqHash);
+    if (!claimed) {
+      const ex = await tx.query<{ id: string; revision: string; end_date: string; monthly_rent_vnd: string }>(
+        `SELECT id, revision, end_date::text AS end_date, monthly_rent_vnd FROM contracts WHERE id = $1 AND organization_id = $2`,
+        [input.contractId, input.organizationId]
+      );
+      return {
+        contractId: String(ex.rows[0]?.id || input.contractId),
+        revision: Number(ex.rows[0]?.revision || 1),
+        endDate: String(ex.rows[0]?.end_date || input.newEndDate),
+        monthlyRentVnd: Number(ex.rows[0]?.monthly_rent_vnd || input.newMonthlyRentVnd),
+        duplicate: true,
+      };
+    }
+
+    const current = await tx.query<{ id: string; status: string; end_date: string; revision: string }>(
+      `SELECT id, status, end_date::text AS end_date, revision FROM contracts WHERE id = $1 AND organization_id = $2`,
+      [input.contractId, input.organizationId]
+    );
+    if (current.rowCount === 0) {
+      throw new DomainError("CONTRACT_NOT_FOUND", "Không tìm thấy hợp đồng thuộc tổ chức.", 404);
+    }
+    const row = current.rows[0];
+    if (row.status !== "ACTIVE" && row.status !== "EXPIRING_SOON" && row.status !== "RENEWED") {
+      throw new DomainError("CONTRACT_NOT_RENEWABLE", "Chỉ có thể gia hạn hợp đồng đang hoạt động.", 409);
+    }
+    if (input.expectedRevision !== undefined && Number(row.revision) !== input.expectedRevision) {
+      throw new DomainError("REVISION_CONFLICT", "Hợp đồng đã được cập nhật bởi phiên khác — vui lòng tải lại.", 409);
+    }
+    if (input.newEndDate <= row.end_date) {
+      throw new DomainError("INVALID_END_DATE", "Ngày kết thúc mới phải lớn hơn ngày kết thúc hiện tại.", 400);
+    }
+
+    const updated = await tx.query<{ revision: string; end_date: string; monthly_rent_vnd: string }>(
+      `UPDATE contracts
+       SET end_date = $1::date, monthly_rent_vnd = $2, status = 'ACTIVE', revision = revision + 1, updated_at = NOW()
+       WHERE id = $3 AND organization_id = $4
+       RETURNING revision, end_date::text AS end_date, monthly_rent_vnd`,
+      [input.newEndDate, input.newMonthlyRentVnd, input.contractId, input.organizationId]
+    );
+
+    await writeAudit(tx, {
+      organizationId: input.organizationId,
+      actorUserId: input.actorUserId,
+      actorRole: input.actorRole,
+      action: "CONTRACT_RENEWED",
+      target: `contract:${input.contractId}`,
+      requestId: input.requestId,
+    });
+
+    return {
+      contractId: input.contractId,
+      revision: Number(updated.rows[0].revision),
+      endDate: String(updated.rows[0].end_date),
+      monthlyRentVnd: Number(updated.rows[0].monthly_rent_vnd),
+      duplicate: false,
+    };
+  });
+}
+
+export async function issueInvoiceAtomic(
+  db: DatabaseClient,
+  input: {
+    organizationId: string;
+    actorUserId?: string;
+    actorRole: string;
+    contractId: string;
+    code: string;
+    period: string;
+    dueDate: string;
+    totalVnd: number;
+    discountVnd?: number;
+    idempotencyKey: string;
+    requestId?: string;
+  }
+): Promise<{ invoiceId: string; status: string; totalVnd: number; duplicate: boolean }> {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.period)) {
+    throw new DomainError("INVALID_PERIOD", "Kỳ hóa đơn phải có định dạng YYYY-MM.");
+  }
+  const total = assertPositiveIntVnd(input.totalVnd, "Tổng tiền hóa đơn");
+  const discount = Math.max(0, Math.round(input.discountVnd ?? 0));
+  const reqHash = computeCanonicalHash({
+    contractId: input.contractId,
+    code: input.code,
+    period: input.period,
+    dueDate: input.dueDate,
+    totalVnd: total,
+    discountVnd: discount,
+  });
+
+  return db.withTransaction(async (tx) => {
+    const claimed = await claimIdempotencyKey(tx, input.idempotencyKey, input.organizationId, "INVOICE_ISSUE", reqHash);
+    if (!claimed) {
+      const ex = await tx.query<{ id: string; status: string; total_vnd: string }>(
+        `SELECT id, status, total_vnd FROM invoices WHERE organization_id = $1 AND code = $2`,
+        [input.organizationId, input.code]
+      );
+      return {
+        invoiceId: String(ex.rows[0]?.id || ""),
+        status: String(ex.rows[0]?.status || "ISSUED"),
+        totalVnd: Number(ex.rows[0]?.total_vnd || total),
+        duplicate: true,
+      };
+    }
+
+    await assertPeriodOpen(tx, input.organizationId, input.period);
+
+    const cRes = await tx.query<{ id: string; room_id: string }>(
+      `SELECT id, room_id FROM contracts WHERE id = $1 AND organization_id = $2`,
+      [input.contractId, input.organizationId]
+    );
+    if (cRes.rowCount === 0) {
+      throw new DomainError("CONTRACT_NOT_FOUND", "Không tìm thấy hợp đồng để lập hóa đơn.", 404);
+    }
+
+    const inserted = await tx.query<{ id: string }>(
+      `INSERT INTO invoices (organization_id, code, contract_id, room_id, period, due_date, total_vnd, paid_vnd, discount_vnd, status)
+       VALUES ($1, $2, $3, $4, $5, $6::date, $7, 0, $8, 'ISSUED')
+       RETURNING id`,
+      [input.organizationId, input.code, input.contractId, cRes.rows[0].room_id, input.period, input.dueDate, total, discount]
+    );
+    const invoiceId = String(inserted.rows[0].id);
+
+    await writeAudit(tx, {
+      organizationId: input.organizationId,
+      actorUserId: input.actorUserId,
+      actorRole: input.actorRole,
+      action: "INVOICE_ISSUED",
+      target: `invoice:${invoiceId}`,
+      requestId: input.requestId,
+    });
+
+    return { invoiceId, status: "ISSUED", totalVnd: total, duplicate: false };
+  });
+}
+

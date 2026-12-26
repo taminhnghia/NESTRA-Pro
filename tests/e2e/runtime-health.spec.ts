@@ -12,11 +12,11 @@ test.describe("NESTRA Pro — Production Runtime & Health API (MEGA 09)", () => 
     expect(body.data?.status).toBe("ok");
     expect(body.data?.mode).toBe("demo");
     expect(body.data?.service).toBe("NESTRA Pro");
-    expect(body.data?.version).toBe("2.3.0");
-    expect(body.data?.release).toBe("V2.3-RC1");
-    expect(body.data?.cloudCoreVersion).toBe("2.0.0");
+    expect(body.data?.version).toBe("2.4.0");
+    expect(body.data?.release).toBe("V2.4-RC1");
+    expect(body.data?.cloudCoreVersion).toBe("2.1.0");
     expect(body.data?.transactionDomains).toBe(41);
-    expect(body.data?.mapEngine).toBe("Smart Map V3.2");
+    expect(body.data?.mapEngine).toBe("Smart Map V3.3");
     expect(body.data?.schemaVersion).toBe("3.0.0");
     expect(body.data?.dbVersion).toBe(4);
     expect(Number.isNaN(Date.parse(body.data?.timestamp))).toBe(false);
@@ -147,5 +147,20 @@ test.describe("NESTRA Pro — Production Runtime & Health API (MEGA 09)", () => 
 
     const jobsRes = await request.post("/api/v1/jobs", { data: {} });
     expect([401, 503]).toContain(jobsRes.status());
+  });
+
+  test("RT-10: /api/v1/commands fails closed (503/401) and /auth cutover UI loads cleanly", async ({ request, page }) => {
+    const cmdRes = await request.post("/api/v1/commands", {
+      data: { command: "PERIOD_CLOSE", payload: { period: "2026-12" }, idempotencyKey: "rt10" },
+    });
+    expect([401, 503]).toContain(cmdRes.status());
+    expect(cmdRes.headers()["content-type"] || "").toContain("application/json");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/auth");
+    await expect(page.locator("body")).toContainText(/Production Account & Workspace|Tài khoản & Không gian Production/i, { timeout: 10_000 });
+    await expect(page.locator("body")).toContainText(/DEMO|PRODUCTION|STAGING/);
+    const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(hasOverflow).toBe(false);
   });
 });

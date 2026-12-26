@@ -372,3 +372,181 @@ export async function createBusinessResource(
 
   return { status: 201, ok: true, data: inserted.rows[0] };
 }
+
+const REVISIONED_TABLES = new Set([
+  "organizations",
+  "properties",
+  "buildings",
+  "rooms",
+  "listings",
+  "contracts",
+  "invoices",
+]);
+
+export async function getBusinessResourceById(
+  db: DatabaseClient,
+  auth: AuthContext,
+  resourceName: string,
+  id: string
+): Promise<{ status: number; ok: boolean; code?: string; data?: Record<string, unknown>; message?: string }> {
+  const spec = BUSINESS_RESOURCE_REGISTRY[resourceName];
+  if (!spec) {
+    return { status: 404, ok: false, code: "UNKNOWN_RESOURCE", message: `Resource không tồn tại: ${resourceName}` };
+  }
+  if (!id || id.length < 2) {
+    return { status: 400, ok: false, code: "INVALID_ID", message: "Thiếu mã bản ghi hợp lệ." };
+  }
+  const orgCol = spec.orgColumn || "organization_id";
+  const softDeleteClause = spec.hasSoftDelete ? " AND deleted_at IS NULL" : "";
+  const res = await db.query(
+    `SELECT * FROM ${spec.table} WHERE id = $1 AND ${orgCol} = $2${softDeleteClause}`,
+    [id, auth.organizationId]
+  );
+  if (res.rowCount === 0) {
+    return { status: 404, ok: false, code: "NOT_FOUND", message: "Không tìm thấy bản ghi thuộc tổ chức." };
+  }
+  return { status: 200, ok: true, data: res.rows[0] };
+}
+
+export async function updateBusinessResource(
+  db: DatabaseClient,
+  auth: AuthContext,
+  resourceName: string,
+  id: string,
+  payload: Record<string, unknown>,
+  requestId?: string
+): Promise<{ status: number; ok: boolean; code?: string; data?: Record<string, unknown>; message?: string }> {
+  const spec = BUSINESS_RESOURCE_REGISTRY[resourceName];
+  if (!spec) {
+    return { status: 404, ok: false, code: "UNKNOWN_RESOURCE", message: `Resource không tồn tại: ${resourceName}` };
+  }
+  if (!spec.writableColumns.length) {
+    return {
+      status: 405,
+      ok: false,
+      code: "IMMUTABLE_OR_TRANSACTION_RESOURCE",
+      message: `Resource ${resourceName} không cho phép sửa trực tiếp — dùng Transaction Engine V4.`,
+    };
+  }
+  if (!hasServerRole(auth, spec.allowedWriteRoles)) {
+    return { status: 403, ok: false, code: "FORBIDDEN", message: "Không có quyền cập nhật bản ghi này." };
+  }
+  if (!id || id.length < 2) {
+    return { status: 400, ok: false, code: "INVALID_ID", message: "Thiếu mã bản ghi hợp lệ." };
+  }
+
+  const orgCol = spec.orgColumn || "organization_id";
+  const softDeleteClause = spec.hasSoftDelete ? " AND deleted_at IS NULL" : "";
+  const sets: string[] = [];
+  const values: unknown[] = [];
+
+  for (const col of spec.writableColumns) {
+    if (Object.prototype.hasOwnProperty.call(payload, col) && payload[col] !== undefined) {
+      values.push(payload[col]);
+      sets.push(`${col} = $${values.length}`);
+    }
+  }
+  if (sets.length === 0) {
+    return { status: 400, ok: false, code: "EMPTY_PAYLOAD", message: "Không có trường dữ liệu hợp lệ để cập nhật." };
+  }
+
+  const supportsRevision = REVISIONED_TABLES.has(spec.table);
+  if (supportsRevision) {
+    sets.push("revision = revision + 1");
+    sets.push("updated_at = NOW()");
+  }
+
+  const whereParts: string[] = [];
+  values.push(id);
+  whereParts.push(`id = $${values.length}`);
+  values.push(auth.organizationId);
+  whereParts.push(`${orgCol} = $${values.length}`);
+
+  const expectedRevisionRaw = payload.expectedRevision;
+  const hasExpectedRev = expectedRevisionRaw !== undefined && expectedRevisionRaw !== null;
+  if (supportsRevision && hasExpectedRev) {
+    const revNum = Number(expectedRevisionRaw);
+    if (!Number.isInteger(revNum) || revNum < 1) {
+      return { status: 400, ok: false, code: "INVALID_REVISION", message: "expectedRevision không hợp lệ." };
+    }
+    values.push(revNum);
+    whereParts.push(`revision = $${values.length}`);
+  }
+
+  const updated = await db.query(
+    `UPDATE ${spec.table} SET ${sets.join(", ")} WHERE ${whereParts.join(" AND ")}${softDeleteClause} RETURNING *`,
+    values
+  );
+
+  if (updated.rowCount === 0) {
+    // Distinguish 404 (not found / wrong org) vs 409 (optimistic concurrency conflict)
+    if (supportsRevision && hasExpectedRev) {
+      const check = await db.query<{ revision: string }>(
+        `SELECT revision FROM ${spec.table} WHERE id = $1 AND ${orgCol} = $2${softDeleteClause}`,
+        [id, auth.organizationId]
+      );
+      if (check.rowCount > 0) {
+        return {
+          status: 409,
+          ok: false,
+          code: "REVISION_CONFLICT",
+          message: `Bản ghi đã thay đổi (revision hiện tại: ${check.rows[0].revision}). Vui lòng tải lại trước khi lưu.`,
+        };
+      }
+    }
+    return { status: 404, ok: false, code: "NOT_FOUND", message: "Không tìm thấy bản ghi thuộc tổ chức." };
+  }
+
+  await db.query(
+    `INSERT INTO audit_logs (organization_id, actor_user_id, actor_role, action, target, request_id)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [auth.organizationId, auth.userId, auth.role, `${resourceName.toUpperCase()}_UPDATE`, `${resourceName}:${id}`, requestId ?? null]
+  );
+
+  return { status: 200, ok: true, data: updated.rows[0] };
+}
+
+export async function deleteBusinessResource(
+  db: DatabaseClient,
+  auth: AuthContext,
+  resourceName: string,
+  id: string,
+  requestId?: string
+): Promise<{ status: number; ok: boolean; code?: string; data?: Record<string, unknown>; message?: string }> {
+  const spec = BUSINESS_RESOURCE_REGISTRY[resourceName];
+  if (!spec) {
+    return { status: 404, ok: false, code: "UNKNOWN_RESOURCE", message: `Resource không tồn tại: ${resourceName}` };
+  }
+  if (!spec.hasSoftDelete) {
+    return {
+      status: 405,
+      ok: false,
+      code: "DELETE_NOT_ALLOWED",
+      message: `Resource ${resourceName} không hỗ trợ xóa — chỉ lưu trữ lịch sử để đảm bảo toàn vẹn kiểm toán.`,
+    };
+  }
+  if (!hasServerRole(auth, spec.allowedWriteRoles)) {
+    return { status: 403, ok: false, code: "FORBIDDEN", message: "Không có quyền lưu trữ bản ghi này." };
+  }
+  if (!id || id.length < 2) {
+    return { status: 400, ok: false, code: "INVALID_ID", message: "Thiếu mã bản ghi hợp lệ." };
+  }
+
+  const orgCol = spec.orgColumn || "organization_id";
+  const archived = await db.query(
+    `UPDATE ${spec.table} SET deleted_at = NOW() WHERE id = $1 AND ${orgCol} = $2 AND deleted_at IS NULL RETURNING id, deleted_at`,
+    [id, auth.organizationId]
+  );
+  if (archived.rowCount === 0) {
+    return { status: 404, ok: false, code: "NOT_FOUND", message: "Không tìm thấy bản ghi để lưu trữ." };
+  }
+
+  await db.query(
+    `INSERT INTO audit_logs (organization_id, actor_user_id, actor_role, action, target, request_id)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [auth.organizationId, auth.userId, auth.role, `${resourceName.toUpperCase()}_ARCHIVE`, `${resourceName}:${id}`, requestId ?? null]
+  );
+
+  return { status: 200, ok: true, data: { id, archived: true, deleted_at: (archived.rows[0] as { deleted_at?: unknown })?.deleted_at } };
+}
+

@@ -17,7 +17,7 @@ describe("Shared Health Contract & Version Parity (MEGA 09 / SMP 11)", () => {
   it("keeps IndexedDBRepository version constants synced with shared/appMeta.ts", () => {
     expect(SCHEMA_VERSION).toBe(APP_SCHEMA_VERSION);
     expect(DATA_VERSION).toBe(APP_DATA_VERSION);
-    expect(APP_VERSION).toBe("2.3.0");
+    expect(APP_VERSION).toBe("2.4.0");
     expect(APP_DB_VERSION).toBe(4);
   });
 
@@ -34,11 +34,11 @@ describe("Shared Health Contract & Version Parity (MEGA 09 / SMP 11)", () => {
     expect(payload.data.mode).toBe("demo");
     expect(payload.data.service).toBe(APP_SERVICE_NAME);
     expect(payload.data.version).toBe(APP_VERSION);
-    expect(payload.data.release).toBe("V2.3-RC1");
-    expect(payload.data.cloudCoreVersion).toBe("2.0.0");
+    expect(payload.data.release).toBe("V2.4-RC1");
+    expect(payload.data.cloudCoreVersion).toBe("2.1.0");
     expect(payload.data.transactionEngine).toBe("V4.0");
     expect(payload.data.transactionDomains).toBe(41);
-    expect(payload.data.mapEngine).toBe("Smart Map V3.2");
+    expect(payload.data.mapEngine).toBe("Smart Map V3.3");
     expect(payload.data.schemaVersion).toBe(APP_SCHEMA_VERSION);
     expect(payload.data.dbVersion).toBe(APP_DB_VERSION);
     expect(Number.isNaN(Date.parse(payload.data.timestamp))).toBe(false);

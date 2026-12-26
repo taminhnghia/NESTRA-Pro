@@ -1,13 +1,37 @@
 import { errorResponse, generateRequestId, okResponse } from "./cloudCore.ts";
 import { getProductionDatabaseClient } from "./db/database.ts";
 import { resolveServerAuthContext, hasServerRole } from "./auth/jwtAuth.ts";
-import { listBusinessResource, createBusinessResource } from "./api/businessResourceRouter.ts";
-import { processPayOSWebhookDurable, createPayOSPaymentIntent } from "./services/PayOSPaymentEngine.ts";
+import {
+  listBusinessResource,
+  createBusinessResource,
+  getBusinessResourceById,
+  updateBusinessResource,
+  deleteBusinessResource,
+} from "./api/businessResourceRouter.ts";
+import {
+  processPayOSWebhookDurable,
+  createPayOSPaymentIntent,
+  getPaymentIntentStatus,
+  cancelPaymentIntent,
+} from "./services/PayOSPaymentEngine.ts";
 import { ingestConnectEventDurable } from "./services/ConnectV3Engine.ts";
 import { computePortfolioBI } from "./services/BIReportingEngine.ts";
 import { enforceServerOrgQuota, ensureOrgSubscription } from "./services/SaaSServerEngine.ts";
 import { processNotificationBatch } from "./services/NotificationProcessorV2.ts";
-import { resolvePeriodVN } from "./services/TransactionEngineV4.ts";
+import {
+  DomainError,
+  checkoutResidentAtomic,
+  closeAccountingPeriodAtomic,
+  createContractAtomic,
+  createOwnerSettlementAtomic,
+  fulfillMiniMartOrderAtomic,
+  issueInvoiceAtomic,
+  postBrokerCommissionAtomic,
+  postPaymentAtomic,
+  renewContractAtomic,
+  resolvePeriodVN,
+  reversePaymentAtomic,
+} from "./services/TransactionEngineV4.ts";
 import { handleConnectEventIngestion, handlePayOSWebhook, type HandlerResult } from "./cloudHandlers.ts";
 
 /**
@@ -93,14 +117,17 @@ export async function handleBusinessResourceV2(input: {
   }
 
   try {
+    const recordId = typeof input.query?.id === "string" ? input.query.id.trim() : "";
     if (input.method === "GET") {
-      const res = await listBusinessResource(db, auth.ctx, input.resource, {
-        page: Number(input.query?.page) || 1,
-        pageSize: Number(input.query?.pageSize) || 20,
-        search: typeof input.query?.search === "string" ? input.query.search : undefined,
-        sortBy: typeof input.query?.sortBy === "string" ? input.query.sortBy : undefined,
-        sortDir: input.query?.sortDir === "asc" ? "asc" : "desc",
-      });
+      const res = recordId
+        ? await getBusinessResourceById(db, auth.ctx, input.resource, recordId)
+        : await listBusinessResource(db, auth.ctx, input.resource, {
+            page: Number(input.query?.page) || 1,
+            pageSize: Number(input.query?.pageSize) || 20,
+            search: typeof input.query?.search === "string" ? input.query.search : undefined,
+            sortBy: typeof input.query?.sortBy === "string" ? input.query.sortBy : undefined,
+            sortDir: input.query?.sortDir === "asc" ? "asc" : "desc",
+          });
       return {
         status: res.status,
         requestId,
@@ -120,10 +147,32 @@ export async function handleBusinessResourceV2(input: {
           : errorResponse(res.code || "ERROR", res.message || "Lỗi ghi dữ liệu.", requestId)) as unknown as Record<string, unknown>,
       };
     }
+    if (input.method === "PATCH") {
+      const payload = input.body && typeof input.body === "object" ? (input.body as Record<string, unknown>) : {};
+      const targetId = recordId || String(payload.id || "").trim();
+      const res = await updateBusinessResource(db, auth.ctx, input.resource, targetId, payload, requestId);
+      return {
+        status: res.status,
+        requestId,
+        body: (res.ok
+          ? okResponse(res.data, requestId)
+          : errorResponse(res.code || "ERROR", res.message || "Lỗi cập nhật dữ liệu.", requestId)) as unknown as Record<string, unknown>,
+      };
+    }
+    if (input.method === "DELETE") {
+      const res = await deleteBusinessResource(db, auth.ctx, input.resource, recordId, requestId);
+      return {
+        status: res.status,
+        requestId,
+        body: (res.ok
+          ? okResponse(res.data, requestId)
+          : errorResponse(res.code || "ERROR", res.message || "Lỗi lưu trữ dữ liệu.", requestId)) as unknown as Record<string, unknown>,
+      };
+    }
     return {
       status: 405,
       requestId,
-      body: errorResponse("METHOD_NOT_ALLOWED", "Chỉ hỗ trợ GET và POST.", requestId) as unknown as Record<string, unknown>,
+      body: errorResponse("METHOD_NOT_ALLOWED", "Chỉ hỗ trợ GET, POST, PATCH và DELETE.", requestId) as unknown as Record<string, unknown>,
     };
   } catch (err) {
     return {
@@ -306,3 +355,274 @@ export async function handleJobsCronV2(input: { authHeader?: string | string[] |
   const batch = await processNotificationBatch(db, { batchSize: 25 });
   return { status: 200, requestId, body: okResponse(batch, requestId) as unknown as Record<string, unknown> };
 }
+
+/**
+ * Unified transactional command endpoint (`/api/v1/commands` — 12th Vercel function).
+ * Dispatches ALL explicit Transaction Engine V4 & PayOS operations under strict RBAC,
+ * org isolation, durable idempotency, and ACID PostgreSQL guarantees.
+ */
+export async function handleCommandV2(input: {
+  authHeader?: string | string[] | null;
+  requestedOrgId?: string | null;
+  body?: unknown;
+  sourceIp?: string;
+}): Promise<HandlerResult> {
+  const requestId = generateRequestId();
+  const db = getProductionDatabaseClient();
+  if (!db) {
+    return dbUnavailable(
+      "DATABASE_NOT_CONFIGURED",
+      "Chưa cấu hình DATABASE_URL — lệnh nghiệp vụ production fail closed.",
+      requestId
+    );
+  }
+  const auth = await resolveServerAuthContext({
+    db,
+    authHeader: input.authHeader,
+    requestedOrgId: input.requestedOrgId,
+    requestId,
+    sourceIp: input.sourceIp,
+  });
+  if (!auth.ok) {
+    return { status: auth.status, requestId, body: errorResponse(auth.code, auth.message, requestId) as unknown as Record<string, unknown> };
+  }
+
+  const raw = input.body && typeof input.body === "object" ? (input.body as Record<string, unknown>) : {};
+  const command = String(raw.command || "").trim().toUpperCase();
+  const p = raw.payload && typeof raw.payload === "object" ? (raw.payload as Record<string, unknown>) : raw;
+  const idempotencyKey = String(raw.idempotencyKey || p.idempotencyKey || "").trim();
+
+  const OPS = ["org_owner", "property_manager", "building_manager", "receptionist", "platform_admin"];
+  const FIN = ["org_owner", "property_manager", "accountant", "platform_admin"];
+  const ADMIN = ["org_owner", "platform_admin"];
+
+  const deny = () => ({
+    status: 403,
+    requestId,
+    body: errorResponse("FORBIDDEN", `Không có quyền thực thi lệnh ${command}.`, requestId) as unknown as Record<string, unknown>,
+  });
+
+  try {
+    switch (command) {
+      case "CONTRACT_CREATE": {
+        if (!hasServerRole(auth.ctx, OPS)) return deny();
+        const data = await createContractAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          code: String(p.code || ""),
+          roomId: String(p.roomId || ""),
+          tenantId: String(p.tenantId || ""),
+          monthlyRentVnd: Number(p.monthlyRentVnd),
+          depositVnd: Number(p.depositVnd),
+          startDate: String(p.startDate || ""),
+          endDate: String(p.endDate || ""),
+          idempotencyKey,
+          requestId,
+        });
+        return { status: 201, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "CONTRACT_RENEW": {
+        if (!hasServerRole(auth.ctx, OPS)) return deny();
+        const data = await renewContractAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          contractId: String(p.contractId || ""),
+          newEndDate: String(p.newEndDate || ""),
+          newMonthlyRentVnd: Number(p.newMonthlyRentVnd),
+          expectedRevision: p.expectedRevision !== undefined ? Number(p.expectedRevision) : undefined,
+          idempotencyKey,
+          requestId,
+        });
+        return { status: 200, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "RESIDENT_CHECKOUT": {
+        if (!hasServerRole(auth.ctx, OPS)) return deny();
+        const data = await checkoutResidentAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          contractId: String(p.contractId || ""),
+          refundVnd: Number(p.refundVnd || 0),
+          forfeitVnd: Number(p.forfeitVnd || 0),
+          checkoutDate: String(p.checkoutDate || new Date().toISOString().slice(0, 10)),
+          idempotencyKey,
+          requestId,
+        });
+        return { status: 200, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "INVOICE_ISSUE": {
+        if (!hasServerRole(auth.ctx, FIN)) return deny();
+        const data = await issueInvoiceAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          contractId: String(p.contractId || ""),
+          code: String(p.code || ""),
+          period: String(p.period || resolvePeriodVN()),
+          dueDate: String(p.dueDate || ""),
+          totalVnd: Number(p.totalVnd),
+          discountVnd: p.discountVnd !== undefined ? Number(p.discountVnd) : 0,
+          idempotencyKey,
+          requestId,
+        });
+        return { status: 201, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "PAYMENT_POST": {
+        if (!hasServerRole(auth.ctx, FIN)) return deny();
+        const data = await postPaymentAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          invoiceId: String(p.invoiceId || ""),
+          amountVnd: Number(p.amountVnd),
+          provider: (String(p.provider || "BANK_TRANSFER").toUpperCase() as "CASH" | "BANK_TRANSFER" | "PAYOS" | "MANUAL_ADJUSTMENT"),
+          providerReference: p.providerReference ? String(p.providerReference) : null,
+          idempotencyKey,
+          requestId,
+        });
+        return { status: 201, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "PAYMENT_REVERSE": {
+        if (!hasServerRole(auth.ctx, ADMIN.concat(["accountant"]))) return deny();
+        const data = await reversePaymentAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          paymentId: String(p.paymentId || ""),
+          reason: String(p.reason || ""),
+          idempotencyKey,
+          requestId,
+        });
+        return { status: 200, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "PERIOD_CLOSE": {
+        if (!hasServerRole(auth.ctx, FIN)) return deny();
+        const data = await closeAccountingPeriodAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          period: String(p.period || resolvePeriodVN()),
+          requestId,
+        });
+        return { status: 200, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "OWNER_SETTLEMENT": {
+        if (!hasServerRole(auth.ctx, FIN)) return deny();
+        const data = await createOwnerSettlementAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          ownerUserId: String(p.ownerUserId || ""),
+          buildingId: String(p.buildingId || ""),
+          period: String(p.period || resolvePeriodVN()),
+          grossRentCollectedVnd: Number(p.grossRentCollectedVnd || 0),
+          operatingExpenseVnd: Number(p.operatingExpenseVnd || 0),
+          managementFeePercent: Number(p.managementFeePercent || 0),
+          idempotencyKey,
+          requestId,
+        });
+        return { status: 201, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "BROKER_COMMISSION": {
+        if (!hasServerRole(auth.ctx, FIN)) return deny();
+        const data = await postBrokerCommissionAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          contractId: String(p.contractId || ""),
+          brokerUserId: String(p.brokerUserId || ""),
+          amountVnd: Number(p.amountVnd),
+          policyRef: String(p.policyRef || "STANDARD"),
+          idempotencyKey,
+          requestId,
+        });
+        return { status: 201, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "MINIMART_ORDER": {
+        if (!hasServerRole(auth.ctx, [...OPS, "sales_staff", "tenant"])) return deny();
+        const data = await fulfillMiniMartOrderAtomic(db, {
+          organizationId: auth.ctx.organizationId,
+          actorUserId: auth.ctx.userId,
+          actorRole: auth.ctx.role,
+          orderCode: String(p.orderCode || `MM-${Date.now()}`),
+          items: Array.isArray(p.items) ? (p.items as Array<{ productId: string; qty: number }>) : [],
+          idempotencyKey,
+          tenantId: p.tenantId ? String(p.tenantId) : null,
+          roomId: p.roomId ? String(p.roomId) : null,
+          requestId,
+        });
+        return { status: 201, requestId, body: okResponse(data, requestId) as unknown as Record<string, unknown> };
+      }
+      case "PAYOS_STATUS": {
+        if (!hasServerRole(auth.ctx, FIN)) return deny();
+        const res = await getPaymentIntentStatus(db, {
+          organizationId: auth.ctx.organizationId,
+          orderCode: String(p.orderCode || ""),
+        });
+        return {
+          status: res.status,
+          requestId,
+          body: (res.ok
+            ? okResponse(res.data, requestId)
+            : errorResponse(res.code || "ERROR", res.message || "Lỗi kiểm tra thanh toán.", requestId)) as unknown as Record<string, unknown>,
+        };
+      }
+      case "PAYOS_CANCEL": {
+        if (!hasServerRole(auth.ctx, FIN)) return deny();
+        const res = await cancelPaymentIntent(db, {
+          organizationId: auth.ctx.organizationId,
+          orderCode: String(p.orderCode || ""),
+          reason: p.reason ? String(p.reason) : undefined,
+        });
+        return {
+          status: res.status,
+          requestId,
+          body: (res.ok
+            ? okResponse(res.data, requestId)
+            : errorResponse(res.code || "ERROR", res.message || "Lỗi hủy payment intent.", requestId)) as unknown as Record<string, unknown>,
+        };
+      }
+      case "EMAIL_DISPATCH": {
+        if (!hasServerRole(auth.ctx, ADMIN)) return deny();
+        const batch = await processNotificationBatch(db, { batchSize: Math.min(50, Number(p.batchSize) || 10) });
+        return { status: 200, requestId, body: okResponse(batch, requestId) as unknown as Record<string, unknown> };
+      }
+      case "CONNECT_RETRY_DLQ": {
+        if (!hasServerRole(auth.ctx, ADMIN)) return deny();
+        const updated = await db.query(
+          `UPDATE webhook_inbox SET status = 'RETRY_PENDING', attempts = 0, next_retry_at = NOW(), last_error = NULL
+           WHERE organization_id = $1 AND provider = 'NESTRA_CONNECT' AND status IN ('DEAD_LETTER','DLQ','FAILED')
+           RETURNING id`,
+          [auth.ctx.organizationId]
+        );
+        return {
+          status: 200,
+          requestId,
+          body: okResponse({ requeued: updated.rowCount }, requestId) as unknown as Record<string, unknown>,
+        };
+      }
+      default:
+        return {
+          status: 400,
+          requestId,
+          body: errorResponse("UNKNOWN_COMMAND", `Lệnh không được hỗ trợ: ${command || "(trống)"}`, requestId) as unknown as Record<string, unknown>,
+        };
+    }
+  } catch (err) {
+    if (err instanceof DomainError) {
+      return {
+        status: err.status,
+        requestId,
+        body: errorResponse(err.code, err.message, requestId) as unknown as Record<string, unknown>,
+      };
+    }
+    return {
+      status: 500,
+      requestId,
+      body: errorResponse("COMMAND_ERROR", err instanceof Error ? err.message : "Command execution failed", requestId) as unknown as Record<string, unknown>,
+    };
+  }
+}
+
