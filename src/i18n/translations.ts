@@ -1,4 +1,5 @@
 import { CostScenario, Language, UserRole } from "@/src/types/domain";
+import { APP_RELEASE_LABEL, APP_VERSION } from "@/shared/appMeta";
 
 export interface AppTranslations {
   nav: {
@@ -251,7 +252,7 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
       demoBanner: "Chế độ Demo tương tác · Chuyển đổi nhanh vai trò trải nghiệm",
       currentAccount: "Tài khoản hiện tại:",
       footerCopyright: "Môi trường trình diễn (Dữ liệu mô phỏng, không phải tin đăng thực tế).",
-      footerMeta: "Phiên bản 1.3.0 · Đơn vị: VND · Múi giờ Asia/Ho_Chi_Minh",
+      footerMeta: `Phiên bản ${APP_VERSION} (${APP_RELEASE_LABEL}) · Đơn vị: VND · Múi giờ Asia/Ho_Chi_Minh`,
       switchLangAria: "Chuyển đổi ngôn ngữ Tiếng Việt / English",
     },
     hero: {
@@ -397,7 +398,7 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
       tenantPortalName: "Cổng Cư dân",
       partnerSection: "Cổng Đối tác",
       partnerPortalName: "Đối tác & Môi giới",
-      adminSection: "Quản trị · V1.3.0",
+      adminSection: `Quản trị · V${APP_VERSION}`,
       adminPortalName: "Bảng điều khiển quản trị cấp cao",
     },
     search: {
@@ -493,6 +494,7 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
       "/admin/reports-abuse": "Báo cáo vi phạm",
       "/admin/brand": "Nhận diện thương hiệu",
       "/admin/translations": "Quản lý ngôn ngữ",
+      "/admin/service-setup": "Thiết lập dịch vụ",
       "/admin/system-health": "Tình trạng & Sao lưu",
       "/admin/audit-logs": "Nhật ký kiểm toán",
     },
@@ -529,7 +531,7 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
       demoBanner: "Interactive Demo Mode · Quick switch experience role",
       currentAccount: "Current account:",
       footerCopyright: "Demo environment (simulated data, not live rental listings).",
-      footerMeta: "Version 1.3.0 · Currency: VND · Timezone Asia/Ho_Chi_Minh",
+      footerMeta: `Version ${APP_VERSION} (${APP_RELEASE_LABEL}) · Currency: VND · Timezone Asia/Ho_Chi_Minh`,
       switchLangAria: "Switch language between Vietnamese and English",
     },
     hero: {
@@ -675,7 +677,7 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
       tenantPortalName: "Resident Portal",
       partnerSection: "Partner Portal",
       partnerPortalName: "Partners & Brokers",
-      adminSection: "Admin · V1.3.0",
+      adminSection: `Admin · V${APP_VERSION}`,
       adminPortalName: "Super Admin Console",
     },
     search: {
@@ -771,6 +773,7 @@ export const TRANSLATIONS: Record<Language, AppTranslations> = {
       "/admin/reports-abuse": "Abuse Reports",
       "/admin/brand": "Brand Settings",
       "/admin/translations": "Language & Glossary",
+      "/admin/service-setup": "Service Setup Center",
       "/admin/system-health": "Health & Backups",
       "/admin/audit-logs": "Audit Logs",
     },

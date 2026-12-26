@@ -180,27 +180,66 @@ export function PortalLayout({
     return navItems.filter((item) => item.label.toLowerCase().includes(q) || item.to.toLowerCase().includes(q));
   }, [navItems, searchQuery]);
 
+  const [pinnedRoutes, setPinnedRoutes] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("nestra_pinned_routes_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, 6) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const togglePinRoute = (route: string) => {
+    setPinnedRoutes((prev) => {
+      const next = prev.includes(route) ? prev.filter((r) => r !== route) : [route, ...prev].slice(0, 6);
+      try {
+        localStorage.setItem("nestra_pinned_routes_v1", JSON.stringify(next));
+      } catch {
+        // Ignore storage quota issues for UI convenience
+      }
+      return next;
+    });
+  };
+
+  const quickActions = useMemo(() => {
+    const items = [
+      { id: "qa-map", label: isEn ? "Open Smart Map" : "Mở Bản đồ thông minh", to: "/ban-do" },
+      { id: "qa-util", label: isEn ? "Quick Utility Readings" : "Ghi nhanh điện nước", to: "/host/utilities/quick-entry" },
+      { id: "qa-inv", label: isEn ? "Invoices & Payments" : "Hóa đơn & Thanh toán", to: "/host/invoices" },
+      { id: "qa-setup", label: isEn ? "Service Setup Center" : "Trung tâm thiết lập dịch vụ", to: "/admin/service-setup" },
+    ];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((a) => a.label.toLowerCase().includes(q) || a.to.toLowerCase().includes(q));
+  }, [isEn, searchQuery]);
+
   const liveEntities = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q || q.length < 2) return [];
     const results: Array<{ id: string; label: string; sub: string; to: string }> = [];
+    for (const b of state.buildings.slice(0, 40)) {
+      if (b.name.toLowerCase().includes(q)) {
+        results.push({ id: `b-${b.id}`, label: b.name, sub: isEn ? "Building" : "Tòa nhà", to: "/host/buildings" });
+      }
+    }
     for (const r of state.rooms.slice(0, 80)) {
       if (r.code.toLowerCase().includes(q)) {
-        results.push({ id: `r-${r.id}`, label: `Phòng ${r.code}`, sub: `Tầng ${r.floor} · ${r.status}`, to: "/host/rooms" });
+        results.push({ id: `r-${r.id}`, label: `${isEn ? "Room" : "Phòng"} ${r.code}`, sub: `${isEn ? "Floor" : "Tầng"} ${r.floor} · ${r.status}`, to: "/host/rooms" });
       }
     }
     for (const ten of state.tenants.slice(0, 80)) {
       if (ten.fullName.toLowerCase().includes(q)) {
-        results.push({ id: `t-${ten.id}`, label: ten.fullName, sub: "Khách thuê", to: "/host/contracts" });
+        results.push({ id: `t-${ten.id}`, label: ten.fullName, sub: isEn ? "Tenant" : "Khách thuê", to: "/host/contracts" });
       }
     }
     for (const c of state.contracts.slice(0, 80)) {
       if (c.code.toLowerCase().includes(q)) {
-        results.push({ id: `c-${c.id}`, label: `HĐ ${c.code}`, sub: c.status, to: "/host/contracts" });
+        results.push({ id: `c-${c.id}`, label: `${isEn ? "Contract" : "HĐ"} ${c.code}`, sub: c.status, to: "/host/contracts" });
       }
     }
-    return results.slice(0, 6);
-  }, [searchQuery, state.rooms, state.tenants, state.contracts]);
+    return results.slice(0, 8);
+  }, [isEn, searchQuery, state.buildings, state.rooms, state.tenants, state.contracts]);
 
   const renderSidebar = () => (
     <div className="flex flex-col h-full bg-white dark:bg-[#0F1B2A] border-r border-[#E2E8F0] dark:border-slate-800">
@@ -464,31 +503,103 @@ export function PortalLayout({
               />
               <button onClick={() => setSearchOpen(false)} className="text-xs text-[#64748B]">ESC</button>
             </div>
-            <div className="max-h-72 overflow-y-auto p-2">
+            <div className="max-h-80 overflow-y-auto p-2">
+              {pinnedRoutes.length > 0 && !searchQuery.trim() && (
+                <div className="mb-2 pb-2 border-b border-[#E2E8F0] dark:border-slate-800">
+                  <p className="px-3 pb-1 text-[10px] font-bold uppercase text-[#64748B]">
+                    {isEn ? "Pinned Shortcuts" : "Lối tắt đã ghim"}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 px-2">
+                    {pinnedRoutes.map((route) => {
+                      const matched = navItems.find((i) => i.to === route);
+                      return (
+                        <button
+                          key={route}
+                          type="button"
+                          onClick={() => {
+                            navigate(route);
+                            setSearchOpen(false);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-[#E5F8F2] dark:bg-emerald-950/50 text-[#007F64] dark:text-emerald-300 text-[11px] font-semibold hover:opacity-90"
+                        >
+                          {matched?.label || route}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {quickActions.length > 0 && (
+                <div className="mb-2 pb-2 border-b border-[#E2E8F0] dark:border-slate-800">
+                  <p className="px-3 pb-1 text-[10px] font-bold uppercase text-[#64748B]">
+                    {isEn ? "Quick Actions" : "Thao tác nhanh"}
+                  </p>
+                  {quickActions.map((qa) => (
+                    <button
+                      key={qa.id}
+                      type="button"
+                      onClick={() => {
+                        navigate(qa.to);
+                        setSearchOpen(false);
+                        setSearchQuery("");
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs font-medium hover:bg-[#E5F8F2] dark:hover:bg-slate-800"
+                    >
+                      <span className="text-[#102A43] dark:text-slate-100">{qa.label}</span>
+                      <span className="font-mono text-[10px] text-[#007F64]">{qa.to}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {searchResults.map((item) => {
                 const Icon = item.icon;
+                const isPinned = pinnedRoutes.includes(item.to);
                 return (
-                  <button
+                  <div
                     key={item.to}
-                    onClick={() => {
-                      navigate(item.to);
-                      setSearchOpen(false);
-                      setSearchQuery("");
-                    }}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs font-medium hover:bg-[#E5F8F2] dark:hover:bg-slate-800"
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[#E5F8F2] dark:hover:bg-slate-800"
                   >
-                    <Icon className="w-4 h-4 text-[#00A982]" />
-                    <span>{item.label}</span>
-                    <span className="ml-auto font-mono text-[10px] text-[#64748B]">{item.to}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigate(item.to);
+                        setSearchOpen(false);
+                        setSearchQuery("");
+                      }}
+                      className="flex-1 min-w-0 flex items-center gap-3 text-left text-xs font-medium"
+                    >
+                      <Icon className="w-4 h-4 text-[#00A982] shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                      <span className="ml-auto font-mono text-[10px] text-[#64748B] hidden sm:inline">
+                        {item.to}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => togglePinRoute(item.to)}
+                      title={isPinned ? (isEn ? "Unpin" : "Bỏ ghim") : (isEn ? "Pin shortcut" : "Ghim lối tắt")}
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-semibold shrink-0 ${
+                        isPinned
+                          ? "bg-[#00A982] text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-[#64748B] hover:text-[#102A43]"
+                      }`}
+                    >
+                      {isPinned ? "★" : "☆"}
+                    </button>
+                  </div>
                 );
               })}
               {liveEntities.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-                  <p className="px-3 pb-1 text-[10px] font-bold uppercase text-[#64748B]">Dữ liệu nhanh</p>
+                  <p className="px-3 pb-1 text-[10px] font-bold uppercase text-[#64748B]">
+                    {isEn ? "Live Records" : "Dữ liệu nhanh"}
+                  </p>
                   {liveEntities.map((ent) => (
                     <button
                       key={ent.id}
+                      type="button"
                       onClick={() => {
                         navigate(ent.to);
                         setSearchOpen(false);
@@ -502,7 +613,7 @@ export function PortalLayout({
                   ))}
                 </div>
               )}
-              {searchResults.length === 0 && liveEntities.length === 0 && (
+              {searchResults.length === 0 && liveEntities.length === 0 && quickActions.length === 0 && (
                 <p className="p-4 text-center text-xs text-[#64748B]">{t.portal.noMatches}</p>
               )}
             </div>

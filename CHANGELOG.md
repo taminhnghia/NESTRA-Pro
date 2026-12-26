@@ -1,5 +1,25 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.1.0] — SMP 11 (V2.1-RC1: Unified Release Candidate & Commercial Foundation)
+### Changed & Hardened
+- **Version & Metadata Sync**: Unified `APP_VERSION = "2.1.0"`, `APP_RELEASE_LABEL = "V2.1-RC1"`, `APP_TRANSACTION_ENGINE = "V3.4"` (`41` domains), `APP_MAP_ENGINE = "Smart Map V3.1"` across `package.json`, `shared/appMeta.ts`, `shared/health.ts`, `api/health.ts`, `server.ts`, `translations.ts`, and `AdminPortal.tsx` (removed stale `1.3.0` strings).
+- **Build Hygiene & Security Headers**: Added automatic removal of `dist/assets/aistudio` during `vite build` (`DIST_CLEAN_OK`), updated `api/health.ts` to compute safe boolean env statuses without exposing secrets, and aligned security headers (`X-Content-Type-Options`, `Referrer-Policy`, `X-XSS-Protection`, `Permissions-Policy`, Leaflet-compatible `Content-Security-Policy`) across `vercel.json` and `server.ts`.
+- **Smart Map V3.1**: Added minimum area (`minAreaM2`) and multi-amenity filters inside the collapsible filter drawer of `MapPage.tsx` with full reset support.
+- **Unified UI/UX 2.1**: Added global `ErrorBoundary` wrapping `<Routes>` in `App.tsx`, and upgraded the `Ctrl+K` Command Palette in `PortalLayout.tsx` with pinned shortcuts, quick actions, and live building search.
+
+### Added
+- **One-Time Service Setup Center (`/admin/service-setup`)** backed by `src/services/ServiceSetupRegistry.ts` covering 12 integrations (env var names only, zero secret values stored or displayed).
+- **PayOS & Production Guards**: Added `verifyPayOSWebhookContract`, `validatePayOSOrderAmount`, `buildPayOSIdempotencyKey`, and `assertProductionFailClosed` in `src/services/adapters/ProductionAdapters.ts`.
+- **PostgreSQL/Supabase Schema Upgrade**: Extended `database/schema.sql` with coordinate confirmation fields, `idempotency_keys`, `outbox_events`, org/performance indexes, `CHECK` constraints, `auth_org_id()`, and baseline RLS policies.
+- **Tests & Docs**: Added `src/tests/integration/smp11Certification.test.ts` (6 tests), `RT-06`/`RT-07` in `tests/e2e/runtime-health.spec.ts`, updated `README.md`, and created 10 SMP 11 / commercial readiness docs in `docs/`.
+
+### Verified
+- `npm run typecheck`: `PASS` (0 errors)
+- `npm run test`: `PASS` (18/18 files, 221/221 tests)
+- `npm run build`: `PASS` (`2.43s`, `DIST_CLEAN_OK`)
+- Chromium E2E: `15/15 PASS` (`runtime-health.spec.ts` + `business-e2e.spec.ts`) & `16/16 PASS` (`map-rendering.spec.ts`, includes live OSM `MAP-04`).
+- External/Pending: Vercel live = `LIVE_VERIFICATION_PENDING`; GitHub Actions live = `EXTERNAL_CI_PENDING`; Firefox/WebKit = `NOT_EXECUTED`; NESTRA Connect = `MOCK_ONLY`; commercial backend/auth/PayOS = `PRODUCTION_PENDING`.
+
 ## [2.0.0] — MEGA RELEASE 10 (Unified Property & Living OS — Smart Map V3.0 & Atomic Location Security)
 ### Consolidated & Fixed
 - **Smart Map Engine V3.0 (`useLeafletMap`)**: Extracted shared Leaflet hook reused by both `MapPage.tsx` and `LocationPickerModal.tsx` (~260 lines deduplicated; `MapPage` bundle reduced from `36.69 kB` to `31.99 kB`). Enriched `MapProviderService` with `usagePolicyUrl`, `lastVerifiedDate`, and `availabilityStatus`.

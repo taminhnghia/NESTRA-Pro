@@ -1,39 +1,37 @@
-# NESTRA — Smart Rental & Living Platform
+# NESTRA Pro — Smart Rental & Living Platform
 
 **Tiếng Việt:** Nền tảng tìm thuê và quản lý nhà ở thông minh.  
 **Tagline (VI):** Tổ ấm thông minh. Cuộc sống tốt hơn.  
 **Tagline (EN):** Smarter Homes. Better Living.  
-**Phiên bản:** 1.3.0 (Rental Business, Broker Network & Financial Operations) · **Chế độ mặc định:** Functional Demo (lưu dữ liệu chính trên **IndexedDB** với optimistic concurrency `revision`, migration idempotent từ V1.0/V1.1/V1.2/`nesta_*`, sẵn sàng nâng cấp lên Supabase/PostgreSQL).
+**Phiên bản hiện tại:** `2.1.0` (**V2.1-RC1 / SMP 11**)  
+**Transaction Engine:** `V3.4` (`41` domain giao dịch nguyên tử)  
+**Map Engine:** `Smart Map V3.1` (Leaflet + OSM/HOT/Esri miễn phí, tự động chuyển nguồn dự phòng)  
+**Schema Logic:** `3.0.0` · **IndexedDB:** `v4`  
+**Chế độ mặc định:** `Functional Demo` (không yêu cầu API key trả phí)
 
-## Kiến trúc V1.3
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, Recharts, Lucide Icons, `qrcode`, `exceljs`.
-- **Domain Services Layer (`src/services/`):** Toàn bộ service V1.1/V1.2 (`TenantService`, `OrganizationService`, `PermissionService` **22×16**, `AvailabilityService`, `BookingService`, `ContractService`, `DepositService`, `PricingService`, `UtilityService`, `BillingService`, `PaymentService`, `DebtService`, `OccupancyService`, `AnalyticsService`, `DataQualityService`, `AuditService`, `MarketplaceQueryService`, `PropertyService`, `OperationsService`, `ExcelService`, `QRService` nâng cấp CSPRNG) và 6 service V1.3 (`FinancialPostingService`, `RentalBusinessService`, `BrokerNetworkService`, `CommissionService`, `FinanceEngineService`, `FutureFoundationService` — Group F `ARCHITECTURE_ONLY`).
-- **Modular Host Features (`src/features/host/` — lazy-loaded):** `SmartBuildingPage`, `PropertyOpsPages`, `OperationsWorkflowPages`, `FinanceOpsPages`, `ManagementToolsPages`, `RentalBusinessPages`, `BrokerCommissionPages`, `FinancialEnginePages`.
-- **Contexts:** `AppContext` + `HouseholdContext` (đồng bộ hồ sơ chi phí hộ gia đình trên toàn bộ trang công khai).
-- **Sync & Storage:** `IndexedDBRepository` (`SCHEMA_VERSION = "1.3.0"`, `DATA_VERSION = 3`, `DB_VERSION = 3`, `revision`, `lastPersistedAt`), `DomainEventBus` + `BroadcastChannel("nestra_domain_events_v1")`.
-- **Backend:** Express (`server.ts`) gắn `vite.middlewares` khi dev, cung cấp `/api/health`, `/api/ai/search` và `/api/ai/host-assistant` (tự động fallback sang rule-based khi chưa có `GEMINI_API_KEY`).
+## Kiến trúc tổng quan
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router v7, Recharts, Leaflet, Lucide Icons, `qrcode`, `exceljs`.
+- **Error Boundary & UX 2.1:** Bọc toàn bộ route trong `ErrorBoundary`, bổ sung Command Palette (`Ctrl+K`) có ghim lối tắt, thao tác nhanh và tìm kiếm tòa nhà/phòng/khách/hợp đồng.
+- **Smart Map V3.1:** Hook dùng chung `useLeafletMap.ts` cho cả `/ban-do` và trình chọn vị trí tòa nhà (`LocationPickerModal.tsx`), hỗ trợ clustering, lọc trong vùng bản đồ, lọc giá/loại/diện tích/tiện ích, geoloation có xin quyền, toàn màn hình, dark/light theme, offline fallback và nhập tọa độ thủ công.
+- **Transaction Engine V3.4 (41 domains):** Tập trung chính sách tại `TransactionPolicyRegistry.ts`, bảo đảm RBAC, org membership, resource ownership, period lock, idempotency và audit trail — bao gồm domain `BUILDING_LOCATION_UPDATE`.
+- **Production Foundation:** Schema PostgreSQL/Supabase (`database/schema.sql`) có `idempotency_keys`, `outbox_events`, indexes và RLS policies; adapter hợp đồng PayOS (`verifyPayOSWebhookContract`), fail-closed guards (`assertProductionFailClosed`) và trung tâm thiết lập dịch vụ một lần (`/admin/service-setup`).
+- **Backend Runtime:** Express (`server.ts`) và Vercel Serverless Function (`api/health.ts`) dùng chung hợp đồng `/shared/health.ts` & `/shared/appMeta.ts` kèm bộ security headers tương thích Leaflet.
 
-## Các Portal & Đường dẫn nhanh V1.3
-- **Public Marketplace (`/`):** Trang chủ (`NESTRA Home`), Tìm kiếm nâng cao tích hợp `HouseholdCostCalculator` (`/tim-kiem`), Bản đồ tọa độ ngoại tuyến (`/ban-do`), Chi tiết phòng + `TrueCostCalculatorWidget` (`/phong/:slug`), `NESTRA AI` (`/tim-bang-ai`), Video Reels 9:16 (`/video`), So sánh (`/so-sanh`), Đã lưu (`/da-luu`), `NESTRA Match` (`/o-ghep`), `NESTRA Services` (`/dich-vu`), `NESTRA Insights` (`/bang-gia-thue`), Cẩm nang (`/cam-nang`), `NESTRA Business` (`/bang-gia`), Website mini chủ nhà (`/chu-nha/:slug`), Đăng tin (`/dang-tin`).
-- **Công cụ V1.3:**
-  - **QR Resolver:** `/qr/:token` (opaque CSPRNG token, không PII)
-  - **Rental Business Simulator:** `/tools/rental-business-simulator` (hòa vốn an toàn, mô phỏng kinh doanh thuê)
-- **Owner Portal (`/owner/dashboard`):** Cô lập nghiêm ngặt theo chủ sở hữu, Master Lease, Owner Deposit tách biệt tiền cọc khách, chia sẻ doanh thu (loại trừ tiền cọc).
-- **Broker Portal (`/broker/dashboard`):** Mobile-first, giỏ hàng được giao, đăng ký lead chống trùng bằng `hashContactPII` (24h–30 ngày), tranh chấp & hoa hồng.
-- **Host Portal (`/host/*`):** Toàn bộ tính năng V1.2 cộng thêm `/host/rental-business`, `/host/brokers-commissions`, `/host/accounts-payable`, và `/host/foundation` (`ARCHITECTURE_ONLY` / `DEMO FOUNDATION`).
-- **Tenant Portal (`/tenant/*`):** Cô lập nghiêm ngặt theo tài khoản liên kết, Empty state & gửi yêu cầu liên kết HĐ, bộ chọn đa hợp đồng, biểu đồ điện nước thật, hóa đơn & thanh toán, báo sự cố, chi phí chung, thông báo.
-- **Partner Portal (`/partner/*`):** Đơn dịch vụ & hoa hồng động theo chính sách (`CommissionService`, tách 3 nhóm hoa hồng, không còn cứng `0.12`).
-- **Super Admin (`/admin/*`):** Thống kê nền tảng, **Data Quality Center V2**, Ma trận phân quyền **22×16**, Master Data CRUD, Kiểm duyệt xác thực, Báo cáo vi phạm, Chỉnh nhận diện thương hiệu, System Health, Nhật ký Audit.
+## Cổng làm việc & đường dẫn chính
+- **Public Marketplace:** `/`, `/tim-kiem`, `/ban-do`, `/tim-bang-ai`, `/video`, `/o-ghep`, `/dich-vu`, `/so-sanh`, `/da-luu`, `/bang-gia-thue`, `/tools/rental-business-simulator`, `/demo`, `/qr/:token`.
+- **Host / Operations:** `/host/dashboard`, `/host/buildings`, `/host/rooms`, `/host/contracts`, `/host/invoices`, `/host/utilities/quick-entry`, `/host/cashbook`, `/host/reconciliation`, `/host/data-integrity`, `/host/mini-mart`, `/host/nestra-connect`.
+- **Portals theo vai trò:** `/owner/dashboard`, `/broker/dashboard`, `/tenant/dashboard`, `/partner/dashboard`, `/provider/dashboard`, `/admin/dashboard`.
+- **Admin & Service Setup Center:** `/admin/service-setup`, `/admin/data-quality`, `/admin/permissions`, `/admin/translations`, `/admin/system-health`, `/admin/audit-logs`.
 
-## Kiểm thử & Lệnh hữu ích
-- `npm run typecheck` — Kiểm tra TypeScript (`tsc --noEmit`)
-- `npm run test` — Chạy **82 bài kiểm thử Vitest** (4 files: 50 `coreServices` + 19 `v12Services` + 12 `v13CoreAndBusiness` + 1 `workflows`) — **82/82 passed**
-- `npm run build` — Build production
-- CI: `.github/workflows/ci.yml` (`CONFIGURED_NOT_EXECUTED`)
-- Browser E2E: Playwright chưa chạy (`NOT EXECUTED`)
+## Lệnh kiểm tra & build
+```bash
+npm ci
+npm run typecheck
+npm run test
+npm run build
+npm run test:e2e
+```
 
-## Tài liệu V1.3
-Xem thêm tại `/docs/`: `MASTER_MODULE_TRACKER.md` (M01–M65), `V1.3_PRE_UPGRADE_AUDIT.md`, `V1.3_IMPLEMENTATION_STATUS.md`, `V1.3_TEST_RESULTS.md`, `V1.3_BROWSER_TESTS.md` (`NOT EXECUTED`) và `/CHANGELOG.md`.
-
-## Biến môi trường
-Xem `.env.example`. Ứng dụng chạy hoàn chỉnh ngay trong chế độ Demo mà không bắt buộc bất kỳ API Key nào.
+## Lưu ý trung thực về trạng thái
+- Bản **Functional Demo** lưu dữ liệu cục bộ bằng IndexedDB, sử dụng demo role switcher và mock adapters.
+- **Chưa sẵn sàng thương mại** cho đến khi hoàn tất cấu hình Supabase/PostgreSQL, Server Auth, PayOS webhook thật, và xác minh triển khai Vercel/CI thực tế. Xem chi tiết tại `docs/SMP11_RELEASE_STATUS.md` và `docs/PRODUCTION_SETUP_GUIDE.md`.

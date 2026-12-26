@@ -184,3 +184,127 @@ export function createDemoMockAdapters(): ProductionAdapterRegistry {
     },
   };
 }
+
+// =========================================================================
+// SMP 11 — PayOS Server-Side Contract & Production Fail-Closed Guards
+// =========================================================================
+
+export interface PayOSWebhookPayload {
+  orderCode: number | string;
+  amount: number;
+  reference: string;
+  signature: string;
+  timestampIso?: string;
+}
+
+export interface PayOSValidationResult {
+  ok: boolean;
+  code:
+    | "VALID"
+    | "INVALID_AMOUNT"
+    | "AMOUNT_MISMATCH"
+    | "INVALID_REFERENCE"
+    | "MISSING_SIGNATURE"
+    | "DUPLICATE_REFERENCE"
+    | "PRODUCTION_NOT_CONFIGURED";
+  message: string;
+}
+
+export function buildPayOSIdempotencyKey(organizationId: string, orderCode: string | number, reference: string): string {
+  return `payos:${organizationId.trim()}:${String(orderCode).trim()}:${reference.trim()}`;
+}
+
+export function validatePayOSOrderAmount(expectedVnd: number, actualVnd: number): boolean {
+  if (!Number.isFinite(expectedVnd) || !Number.isFinite(actualVnd)) return false;
+  if (expectedVnd <= 0 || actualVnd <= 0) return false;
+  return Math.round(expectedVnd) === Math.round(actualVnd);
+}
+
+/**
+ * Pure server-side contract validator for PayOS webhooks.
+ * Production must ALSO verify HMAC-SHA256 signature on the backend using PAYOS_CHECKSUM_KEY.
+ * Browser redirect URLs MUST NEVER be trusted as proof of payment.
+ */
+export function verifyPayOSWebhookContract(input: {
+  payload: PayOSWebhookPayload;
+  expectedAmountVnd: number;
+  seenReferences: Set<string>;
+  hasServerChecksumKey: boolean;
+  isProductionStrict: boolean;
+}): PayOSValidationResult {
+  if (input.isProductionStrict && !input.hasServerChecksumKey) {
+    return {
+      ok: false,
+      code: "PRODUCTION_NOT_CONFIGURED",
+      message: "PAYOS_CHECKSUM_KEY chưa được cấu hình — fail closed ở chế độ production.",
+    };
+  }
+  const ref = String(input.payload.reference || "").trim();
+  if (!ref || ref.length < 4) {
+    return {
+      ok: false,
+      code: "INVALID_REFERENCE",
+      message: "Thiếu mã tham chiếu giao dịch PayOS hợp lệ.",
+    };
+  }
+  if (input.seenReferences.has(ref)) {
+    return {
+      ok: false,
+      code: "DUPLICATE_REFERENCE",
+      message: `Giao dịch ${ref} đã được xử lý trước đó (idempotent skip).`,
+    };
+  }
+  if (!Number.isFinite(input.payload.amount) || input.payload.amount <= 0) {
+    return {
+      ok: false,
+      code: "INVALID_AMOUNT",
+      message: "Số tiền thanh toán không hợp lệ.",
+    };
+  }
+  if (!validatePayOSOrderAmount(input.expectedAmountVnd, input.payload.amount)) {
+    return {
+      ok: false,
+      code: "AMOUNT_MISMATCH",
+      message: "Số tiền webhook không khớp giá trị hóa đơn cần thu.",
+    };
+  }
+  if (!String(input.payload.signature || "").trim()) {
+    return {
+      ok: false,
+      code: "MISSING_SIGNATURE",
+      message: "Thiếu chữ ký xác thực webhook (HMAC).",
+    };
+  }
+  return {
+    ok: true,
+    code: "VALID",
+    message: "Hợp đồng webhook PayOS hợp lệ (chờ đối soát chữ ký HMAC phía server).",
+  };
+}
+
+/**
+ * Ensures production strict mode NEVER silently falls back to IndexedDB demo data or demo auth switching.
+ */
+export function assertProductionFailClosed(options: {
+  appMode: string;
+  allowDemoSwitch: boolean;
+  hasDatabaseConfig: boolean;
+  hasServerAuth: boolean;
+}): { ok: boolean; error?: string } {
+  const strictProd = options.appMode === "production" || options.appMode === "production_strict";
+  if (!strictProd) return { ok: true };
+  if (options.allowDemoSwitch) {
+    return {
+      ok: false,
+      error: "Bị chặn: Không được phép bật chuyển tài khoản Demo trong môi trường Production.",
+    };
+  }
+  if (!options.hasDatabaseConfig || !options.hasServerAuth) {
+    return {
+      ok: false,
+      error: "Bị chặn: Thiếu cấu hình Database/Server Auth bắt buộc cho chế độ Production.",
+    };
+  }
+  return { ok: true };
+}
+

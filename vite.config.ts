@@ -25,6 +25,11 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          // Exclude internal prompt/attachment artifacts from public production builds
+          const distInternalAssets = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(distInternalAssets)) {
+            fs.rmSync(distInternalAssets, {recursive: true, force: true});
+          }
         },
       },
     ],

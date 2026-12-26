@@ -1,5 +1,5 @@
 /**
- * NESTRA GEO Engine — Shared Geographic DTO & Future Adapter Contracts (MEGA RELEASE 10).
+ * NESTRA GEO Engine — Shared Geographic DTO & Future Adapter Contracts (SMP 11 / Smart Map V3.1).
  *
  * Prepared for future interoperability with NESTRA Marketplace and optional commercial routing/geocoding APIs.
  * ZERO paid external calls are made in the Functional Demo.

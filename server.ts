@@ -18,11 +18,23 @@ const isProd = process.env.NODE_ENV === "production";
 
 app.use(express.json({ limit: "2mb" }));
 
-const hasGeminiKey = Boolean(
-  process.env.GEMINI_API_KEY &&
-    process.env.GEMINI_API_KEY !== "MY_GEMINI_API_KEY" &&
-    process.env.GEMINI_API_KEY.trim().length > 10
-);
+// Consistent security headers aligned with vercel.json (Leaflet + OSM/HOT/Esri compatible)
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-XSS-Protection", "0");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
+  next();
+});
+
+function isEnvConfigured(name: string, placeholder?: string): boolean {
+  const val = process.env[name]?.trim() || "";
+  if (!val) return false;
+  if (placeholder && val === placeholder) return false;
+  return val.length >= 6;
+}
+
+const hasGeminiKey = isEnvConfigured("GEMINI_API_KEY", "MY_GEMINI_API_KEY");
 
 function getGeminiClient(): GoogleGenAI | null {
   if (!hasGeminiKey) return null;
@@ -35,7 +47,19 @@ function getGeminiClient(): GoogleGenAI | null {
 // Health & integration status endpoint (shared contract, never returns secrets)
 app.get("/api/health", (_req, res) => {
   applyHealthHeaders(res);
-  res.status(200).json(buildHealthPayload({ hasGeminiKey }));
+  res.status(200).json(
+    buildHealthPayload({
+      hasGeminiKey,
+      hasDatabaseConfig: isEnvConfigured("SUPABASE_URL"),
+      hasMapTileUrl: isEnvConfigured("MAP_TILE_URL"),
+      hasPaymentConfig:
+        isEnvConfigured("PAYOS_CHECKSUM_KEY") || isEnvConfigured("PAYMENT_GATEWAY_WEBHOOK_SECRET"),
+      hasEmailConfig: isEnvConfigured("EMAIL_PROVIDER_API_KEY"),
+      hasSmsConfig: isEnvConfigured("SMS_PROVIDER_API_KEY"),
+      hasAutomationConfig: isEnvConfigured("N8N_WEBHOOK_URL"),
+      hasErpConfig: isEnvConfigured("NEXO_ERP_BASE_URL"),
+    })
+  );
 });
 
 // Deterministic rule-based Vietnamese search parser fallback

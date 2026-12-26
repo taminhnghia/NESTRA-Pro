@@ -47,6 +47,15 @@ const ROOM_CATEGORY_OPTIONS = [
 
 const RADIUS_OPTIONS = [1, 3, 5, 10, 20];
 
+const AMENITY_FILTER_OPTIONS = [
+  { code: "air_conditioner", labelVi: "Máy lạnh", labelEn: "A/C" },
+  { code: "balcony", labelVi: "Ban công", labelEn: "Balcony" },
+  { code: "pet_allowed", labelVi: "Thú cưng", labelEn: "Pets" },
+  { code: "kitchen", labelVi: "Bếp", labelEn: "Kitchen" },
+  { code: "elevator", labelVi: "Thang máy", labelEn: "Elevator" },
+  { code: "washing_machine", labelVi: "Máy giặt", labelEn: "Washer" },
+];
+
 function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, "&amp;")
@@ -93,6 +102,8 @@ export function MapPage() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [maxPriceMillion, setMaxPriceMillion] = useState(20);
+  const [minAreaM2, setMinAreaM2] = useState(0);
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
   const [searchInBounds, setSearchInBounds] = useState(false);
   const [boundsBox, setBoundsBox] = useState<{
     south: number;
@@ -150,6 +161,12 @@ export function MapPage() {
         if (availableOnly && l.status !== "AVAILABLE") return false;
         if (categoryFilter !== "ALL" && l.category !== categoryFilter) return false;
         if (l.baseRent > maxPriceMillion * 1_000_000) return false;
+        if (minAreaM2 > 0 && (l.area ?? 0) < minAreaM2) return false;
+        if (selectedAmenities.length > 0) {
+          const listingAmenities = new Set(l.amenities || []);
+          const allMatch = selectedAmenities.every((code) => listingAmenities.has(code));
+          if (!allMatch) return false;
+        }
         if (l.hasValidCoord && l.distanceKm !== null && l.distanceKm > maxRadiusKm) return false;
         if (
           searchInBounds &&
@@ -179,6 +196,8 @@ export function MapPage() {
     availableOnly,
     categoryFilter,
     maxPriceMillion,
+    minAreaM2,
+    selectedAmenities,
     maxRadiusKm,
     searchInBounds,
     boundsBox,
@@ -542,7 +561,12 @@ export function MapPage() {
               type="button"
               onClick={() => setShowFilters((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-medium transition-colors ${
-                showFilters || verifiedOnly || availableOnly || categoryFilter !== "ALL"
+                showFilters ||
+                verifiedOnly ||
+                availableOnly ||
+                categoryFilter !== "ALL" ||
+                minAreaM2 > 0 ||
+                selectedAmenities.length > 0
                   ? "border-[#102A43] text-[#102A43] bg-slate-100 dark:border-emerald-500 dark:text-white dark:bg-slate-800"
                   : "border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#475569] dark:text-slate-300"
               }`}
@@ -597,6 +621,22 @@ export function MapPage() {
               />
             </label>
 
+            <label className="flex items-center gap-2">
+              <span className="text-[#64748B]">
+                {isEn ? `Min area: ${minAreaM2}m²` : `Diện tích từ: ${minAreaM2}m²`}
+              </span>
+              <input
+                aria-label={isEn ? "Minimum area" : "Diện tích tối thiểu"}
+                type="range"
+                min={0}
+                max={60}
+                step={5}
+                value={minAreaM2}
+                onChange={(e) => setMinAreaM2(Number(e.target.value))}
+                className="accent-[#00A982]"
+              />
+            </label>
+
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -617,21 +657,50 @@ export function MapPage() {
               <span>{isEn ? "Available now" : "Còn trống ngay"}</span>
             </label>
 
-            <button
-              type="button"
-              onClick={() => {
-                setCategoryFilter("ALL");
-                setMaxPriceMillion(20);
-                setVerifiedOnly(false);
-                setAvailableOnly(false);
-                setMaxRadiusKm(10);
-                setSearchInBounds(false);
-              }}
-              className="ml-auto inline-flex items-center gap-1 text-[#007F64] font-semibold hover:underline"
-            >
-              <X className="w-3.5 h-3.5" />
-              {isEn ? "Reset" : "Đặt lại"}
-            </button>
+            <div className="w-full flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#F1F5F9] dark:border-slate-800">
+              <span className="text-[#64748B] mr-1">{isEn ? "Amenities:" : "Tiện ích:"}</span>
+              {AMENITY_FILTER_OPTIONS.map((am) => {
+                const active = selectedAmenities.includes(am.code);
+                return (
+                  <button
+                    key={am.code}
+                    type="button"
+                    onClick={() =>
+                      setSelectedAmenities((prev) =>
+                        prev.includes(am.code)
+                          ? prev.filter((x) => x !== am.code)
+                          : [...prev, am.code]
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
+                      active
+                        ? "border-[#00A982] bg-[#E5F8F2] text-[#007F64] dark:bg-emerald-950/40 dark:text-emerald-300"
+                        : "border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#475569] dark:text-slate-300"
+                    }`}
+                  >
+                    {isEn ? am.labelEn : am.labelVi}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoryFilter("ALL");
+                  setMaxPriceMillion(20);
+                  setMinAreaM2(0);
+                  setSelectedAmenities([]);
+                  setVerifiedOnly(false);
+                  setAvailableOnly(false);
+                  setMaxRadiusKm(10);
+                  setSearchInBounds(false);
+                }}
+                className="ml-auto inline-flex items-center gap-1 text-[#007F64] font-semibold hover:underline"
+              >
+                <X className="w-3.5 h-3.5" />
+                {isEn ? "Reset" : "Đặt lại"}
+              </button>
+            </div>
           </div>
         )}
 

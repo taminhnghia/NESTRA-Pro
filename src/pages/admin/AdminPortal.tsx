@@ -16,10 +16,17 @@ import {
   Languages,
   Sparkles,
   RotateCcw,
+  Settings2,
 } from "lucide-react";
 import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayout";
 import { useApp } from "@/src/contexts/AppContext";
 import { FEATURE_FLAG_META, FeatureFlagKey } from "@/src/config/featureFlags";
+import { APP_SCHEMA_VERSION, APP_SEED_VERSION, APP_VERSION } from "@/shared/appMeta";
+import {
+  SERVICE_SETUP_CATALOG,
+  resolveServiceSetupStatus,
+  type ServiceSetupStatus,
+} from "@/src/services/ServiceSetupRegistry";
 import { DataQualityService } from "@/src/services/DataQualityService";
 import { FeatureEntitlementService } from "@/src/services/V2PlatformServices";
 import {
@@ -60,6 +67,7 @@ const ADMIN_NAV: PortalNavItem[] = [
   { to: "/admin/reports-abuse", label: "Báo cáo vi phạm", icon: Flag },
   { to: "/admin/brand", label: "Nhận diện thương hiệu", icon: Palette },
   { to: "/admin/translations", label: "Quản lý ngôn ngữ", icon: Languages },
+  { to: "/admin/service-setup", label: "Thiết lập dịch vụ", icon: Settings2 },
   { to: "/admin/system-health", label: "Tình trạng & Sao lưu", icon: Activity },
   { to: "/admin/audit-logs", label: "Nhật ký kiểm toán", icon: ScrollText },
 ];
@@ -97,6 +105,7 @@ export function AdminPortal() {
   const [address, setAddress] = useState(state.brandConfig.businessAddress);
 
   const [health, setHealth] = useState<{ mode: string; services: Record<string, string> } | null>(null);
+  const [healthCheckedAt, setHealthCheckedAt] = useState<string>("");
   const [dqFilter, setDqFilter] = useState<string>("ALL");
 
   // Master Data form
@@ -119,13 +128,20 @@ export function AdminPortal() {
     });
   }, [language]);
 
-  useEffect(() => {
+  const refreshHealthCheck = () => {
     fetch("/api/health")
       .then((r) => r.json())
       .then((j) => {
-        if (j?.success) setHealth(j.data);
+        if (j?.success) {
+          setHealth(j.data);
+          setHealthCheckedAt(j.data?.timestamp || new Date().toISOString());
+        }
       })
       .catch(() => null);
+  };
+
+  useEffect(() => {
+    refreshHealthCheck();
   }, []);
 
   const resolveOverride = (key: string, fallback: string): string => {
@@ -227,7 +243,7 @@ export function AdminPortal() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `nestra-pro-backup-v1.3-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `nestra-pro-backup-v${APP_VERSION}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     notify(ui.healthExportToast);
@@ -265,7 +281,7 @@ export function AdminPortal() {
               { label: ui.kpiDQ, value: dqIssues.length },
               { label: ui.kpiContracts, value: state.contracts.length },
               { label: ui.kpiTenants, value: state.tenants.length },
-              { label: ui.kpiSchema, value: state.schemaVersion || "1.3.0" },
+              { label: ui.kpiSchema, value: state.schemaVersion || APP_SCHEMA_VERSION },
             ].map((k) => (
               <div
                 key={k.label}
@@ -824,6 +840,92 @@ export function AdminPortal() {
         </div>
       )}
 
+      {/* ONE-TIME SERVICE SETUP CENTER (SMP 11 — Phase 17) */}
+      {section === "service-setup" && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#102A43] dark:text-white">
+                {language === "en" ? "One-Time Service Setup Center" : "Trung tâm thiết lập dịch vụ một lần"}
+              </h2>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                {language === "en"
+                  ? "Displays required environment variable names only — zero secret values are ever exposed or stored in browser storage."
+                  : "Chỉ hiển thị tên biến môi trường cần thiết — tuyệt đối không hiển thị hoặc lưu giá trị bí mật trên trình duyệt."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                refreshHealthCheck();
+                notify(language === "en" ? "Service status refreshed." : "Đã kiểm tra lại trạng thái dịch vụ.");
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#102A43] text-white text-xs font-semibold hover:bg-[#007F64]"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {language === "en" ? "Re-check Status" : "Kiểm tra lại"}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {SERVICE_SETUP_CATALOG.map((svc) => {
+              const status: ServiceSetupStatus = resolveServiceSetupStatus(svc, health?.services);
+              const badgeClass =
+                status === "LIVE_VERIFIED" || status === "CONNECTED"
+                  ? "bg-[#E5F8F2] text-[#007F64] dark:bg-emerald-950/50 dark:text-emerald-300"
+                  : status === "SANDBOX_READY"
+                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
+                    : status === "ERROR"
+                      ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                      : status === "DEMO_ONLY"
+                        ? "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
+              return (
+                <div
+                  key={svc.id}
+                  className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#102A43] dark:text-white truncate">
+                        {language === "en" ? svc.nameEn : svc.nameVi}
+                      </p>
+                      <p className="text-[11px] text-[#64748B]">
+                        {svc.category} · {svc.environmentScope.toUpperCase()}
+                      </p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold shrink-0 ${badgeClass}`}>
+                      {status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#475569] dark:text-slate-300">
+                    {language === "en" ? svc.purposeEn : svc.purposeVi}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {svc.requiredEnvVars.map((envKey) => (
+                      <code
+                        key={envKey}
+                        className="px-1.5 py-0.5 rounded bg-[#F1F5F9] dark:bg-slate-800 font-mono text-[10px] text-[#102A43] dark:text-slate-200"
+                      >
+                        {envKey}
+                      </code>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[#64748B] border-t border-[#F1F5F9] dark:border-slate-800 pt-2">
+                    {language === "en" ? svc.setupGuideEn : svc.setupGuideVi}
+                  </p>
+                  {healthCheckedAt && (
+                    <p className="text-[10px] font-mono text-[#94A3B8]">
+                      {language === "en" ? "Last checked:" : "Kiểm tra gần nhất:"} {formatRelativeTimeVi(healthCheckedAt, language)}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {section === "system-health" && (
         <div className="space-y-6">
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4">
@@ -831,11 +933,11 @@ export function AdminPortal() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">
                 <p className="text-[#64748B]">{ui.healthSchemaLabel}</p>
-                <p className="font-mono font-bold mt-1">{state.schemaVersion || "1.3.0"}</p>
+                <p className="font-mono font-bold mt-1">{state.schemaVersion || APP_SCHEMA_VERSION}</p>
               </div>
               <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">
                 <p className="text-[#64748B]">{ui.healthSeedLabel}</p>
-                <p className="font-mono font-bold mt-1">{state.seedVersion || "1.3.0"}</p>
+                <p className="font-mono font-bold mt-1">{state.seedVersion || APP_SEED_VERSION}</p>
               </div>
               <div className="p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800">
                 <p className="text-[#64748B]">{ui.healthStorageLabel}</p>

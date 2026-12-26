@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import { AppProvider } from "@/src/contexts/AppContext";
 import { HouseholdProvider } from "@/src/contexts/HouseholdContext";
 import { ToastContainer } from "@/src/components/common/ToastContainer";
+import { ErrorBoundary } from "@/src/components/common/ErrorBoundary";
 import { PublicLayout } from "@/src/components/layout/PublicLayout";
 import { PageSkeleton, RouteProgressBar, ScrollToTop } from "@/src/components/common/Motion";
 import { HomePage } from "@/src/pages/public/HomePage";
@@ -57,6 +58,7 @@ export default function App() {
         <BrowserRouter>
           <ScrollToTop />
           <RouteProgressBar />
+          <ErrorBoundary>
           <Suspense fallback={<PageSkeleton />}>
             <Routes>
               {/* Public Marketplace */}
@@ -120,6 +122,7 @@ export default function App() {
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
+          </ErrorBoundary>
           <ToastContainer />
         </BrowserRouter>
       </HouseholdProvider>

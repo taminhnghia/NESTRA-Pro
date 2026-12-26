@@ -1,7 +1,11 @@
 import {
   APP_DB_VERSION,
+  APP_MAP_ENGINE,
+  APP_RELEASE_LABEL,
   APP_SCHEMA_VERSION,
   APP_SERVICE_NAME,
+  APP_TRANSACTION_DOMAINS,
+  APP_TRANSACTION_ENGINE,
   APP_VERSION,
 } from "./appMeta.ts";
 
@@ -23,8 +27,12 @@ export interface HealthPayload {
     mode: "demo";
     service: string;
     version: string;
+    release: string;
     schemaVersion: string;
     dbVersion: number;
+    transactionEngine: string;
+    transactionDomains: number;
+    mapEngine: string;
     timestamp: string;
     services: HealthServiceStatuses;
   };
@@ -42,8 +50,14 @@ export const HEALTH_HEADERS: Readonly<Record<string, string>> = {
  */
 export function buildHealthPayload(options?: {
   hasGeminiKey?: boolean;
+  hasDatabaseConfig?: boolean;
+  hasMapTileUrl?: boolean;
+  hasPaymentConfig?: boolean;
+  hasEmailConfig?: boolean;
+  hasSmsConfig?: boolean;
+  hasAutomationConfig?: boolean;
+  hasErpConfig?: boolean;
 }): HealthPayload {
-  const hasGeminiKey = Boolean(options?.hasGeminiKey);
   return {
     success: true,
     data: {
@@ -51,18 +65,22 @@ export function buildHealthPayload(options?: {
       mode: "demo",
       service: APP_SERVICE_NAME,
       version: APP_VERSION,
+      release: APP_RELEASE_LABEL,
       schemaVersion: APP_SCHEMA_VERSION,
       dbVersion: APP_DB_VERSION,
+      transactionEngine: APP_TRANSACTION_ENGINE,
+      transactionDomains: APP_TRANSACTION_DOMAINS,
+      mapEngine: APP_MAP_ENGINE,
       timestamp: new Date().toISOString(),
       services: {
-        geminiAI: hasGeminiKey ? "connected" : "demo_fallback",
-        database: "demo_local",
-        maps: "demo_map",
-        payments: "demo_simulated",
-        email: "not_configured",
-        sms: "not_configured",
-        automation: "demo_local",
-        erp: "demo_adapter",
+        geminiAI: options?.hasGeminiKey ? "connected" : "demo_fallback",
+        database: options?.hasDatabaseConfig ? "configured" : "demo_local",
+        maps: options?.hasMapTileUrl ? "configured" : "demo_map",
+        payments: options?.hasPaymentConfig ? "configured" : "demo_simulated",
+        email: options?.hasEmailConfig ? "configured" : "not_configured",
+        sms: options?.hasSmsConfig ? "configured" : "not_configured",
+        automation: options?.hasAutomationConfig ? "configured" : "demo_local",
+        erp: options?.hasErpConfig ? "configured" : "demo_adapter",
       },
     },
     error: null,
