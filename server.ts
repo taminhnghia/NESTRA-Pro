@@ -8,6 +8,18 @@ import {
   buildApiNotFoundPayload,
   buildHealthPayload,
 } from "./shared/health.ts";
+import {
+  applyApiHeaders,
+  errorResponse,
+  isEnvConfigured,
+  resolveRuntimeMode,
+} from "./shared/cloudCore.ts";
+import {
+  handleConnectEventIngestion,
+  handleDiagnosticsRequest,
+  handlePayOSWebhook,
+  handleStorageUploadValidation,
+} from "./shared/cloudHandlers.ts";
 
 dotenv.config();
 
@@ -16,7 +28,14 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
 const isProd = process.env.NODE_ENV === "production";
 
-app.use(express.json({ limit: "2mb" }));
+app.use(
+  express.json({
+    limit: "2mb",
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
+    },
+  })
+);
 
 // Consistent security headers aligned with vercel.json (Leaflet + OSM/HOT/Esri compatible)
 app.use((_req, res, next) => {
@@ -26,13 +45,6 @@ app.use((_req, res, next) => {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
   next();
 });
-
-function isEnvConfigured(name: string, placeholder?: string): boolean {
-  const val = process.env[name]?.trim() || "";
-  if (!val) return false;
-  if (placeholder && val === placeholder) return false;
-  return val.length >= 6;
-}
 
 const hasGeminiKey = isEnvConfigured("GEMINI_API_KEY", "MY_GEMINI_API_KEY");
 
@@ -44,11 +56,16 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
-// Health & integration status endpoint (shared contract, never returns secrets)
+// Public minimal health & integration status endpoint (shared contract, zero secrets or env var names)
 app.get("/api/health", (_req, res) => {
   applyHealthHeaders(res);
+  const mode = resolveRuntimeMode(process.env.APP_RUNTIME_MODE || process.env.VITE_APP_MODE).toLowerCase() as
+    | "demo"
+    | "staging"
+    | "production";
   res.status(200).json(
     buildHealthPayload({
+      runtimeMode: mode,
       hasGeminiKey,
       hasDatabaseConfig: isEnvConfigured("SUPABASE_URL"),
       hasMapTileUrl: isEnvConfigured("MAP_TILE_URL"),
@@ -58,8 +75,57 @@ app.get("/api/health", (_req, res) => {
       hasSmsConfig: isEnvConfigured("SMS_PROVIDER_API_KEY"),
       hasAutomationConfig: isEnvConfigured("N8N_WEBHOOK_URL"),
       hasErpConfig: isEnvConfigured("NEXO_ERP_BASE_URL"),
+      hasConnectConfig: isEnvConfigured("NESTRA_CONNECT_BASE_URL") && isEnvConfigured("NESTRA_CONNECT_WEBHOOK_SECRET"),
     })
   );
+});
+
+// Cloud Core v1 — Authenticated detailed diagnostics (fails closed without bearer token)
+app.get("/api/v1/diagnostics", (req, res) => {
+  const result = handleDiagnosticsRequest(req.headers.authorization);
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core v1 — PayOS server-side webhook (HMAC-SHA256 sorted-key verification + idempotency)
+app.post("/api/v1/webhooks/payos", (req, res) => {
+  const result = handlePayOSWebhook({
+    body: req.body,
+    clientIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
+  });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core v1 — NESTRA Connect V2 signed event ingestion
+app.post("/api/v1/connect/events", (req, res) => {
+  const rawBody =
+    (req as express.Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body ?? {});
+  const result = handleConnectEventIngestion({
+    rawBody,
+    body: req.body,
+    signatureHeader: req.headers["x-nestra-signature"],
+    timestampHeader: req.headers["x-nestra-timestamp"],
+    clientIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
+  });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core v1 — Secure upload policy validator
+app.post("/api/v1/storage/validate-upload", (req, res) => {
+  const result = handleStorageUploadValidation(req.body);
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err && typeof err === "object" && "type" in err && (err as { type?: string }).type === "entity.parse.failed") {
+    applyApiHeaders(res);
+    res.status(400).json(errorResponse("INVALID_JSON", "Payload JSON không hợp lệ."));
+    return;
+  }
+  next(err);
 });
 
 // Deterministic rule-based Vietnamese search parser fallback

@@ -26,8 +26,8 @@ describe("SMP 11 — Unified Release Candidate V2.1 Certification", () => {
   it("SMP11-01: keeps package.json, shared/appMeta.ts, and TransactionPolicyRegistry in exact parity", () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
     expect(pkg.version).toBe(APP_VERSION);
-    expect(APP_VERSION).toBe("2.1.0");
-    expect(APP_RELEASE_LABEL).toBe("V2.1-RC1");
+    expect(APP_VERSION).toBe("2.2.0");
+    expect(APP_RELEASE_LABEL).toBe("V2.2-RC1");
     expect(APP_TRANSACTION_ENGINE).toBe("V3.4");
     expect(APP_MAP_ENGINE).toBe("Smart Map V3.1");
     expect(ALL_TRANSACTION_DOMAINS.length).toBe(APP_TRANSACTION_DOMAINS);
@@ -131,14 +131,14 @@ describe("SMP 11 — Unified Release Candidate V2.1 Certification", () => {
     ).toBe(true);
   });
 
-  it("SMP11-04: One-Time Service Setup Center covers all 12 integrations without leaking secrets", () => {
-    expect(SERVICE_SETUP_CATALOG.length).toBe(12);
+  it("SMP11-04: One-Time Service Setup Center covers all 13 integrations without leaking secrets", () => {
+    expect(SERVICE_SETUP_CATALOG.length).toBe(13);
     expect(sanitizeEnvDisplay("")).toBe("NOT_SET");
     expect(sanitizeEnvDisplay("sk-live-very-secret-value")).toBe("CONFIGURED (REDACTED)");
 
     const payos = SERVICE_SETUP_CATALOG.find((s) => s.id === "payos")!;
     expect(resolveServiceSetupStatus(payos, { payments: "demo_simulated" })).toBe("DEMO_ONLY");
-    expect(resolveServiceSetupStatus(payos, { payments: "configured" })).toBe("CONNECTED");
+    expect(resolveServiceSetupStatus(payos, { payments: "configured" })).toBe("CONFIGURED");
 
     for (const entry of SERVICE_SETUP_CATALOG) {
       for (const envVar of entry.requiredEnvVars) {

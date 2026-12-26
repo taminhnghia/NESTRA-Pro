@@ -1,14 +1,29 @@
-# Commercial Go-Live Checklist (`NESTRA PRO V2.1-RC1`)
+# Commercial Go-Live Checklist (V2.2-RC1)
 
-Chỉ đánh dấu **Commercial Production Ready** khi toàn bộ các mục bắt buộc bên dưới hoàn tất và được kiểm chứng trực tiếp:
+## Code & Local Build (Gates A & B — DONE)
+- [x] `npm run typecheck` (`0` errors)
+- [x] `npm run test` (`232/232 PASS`)
+- [x] `npm run build` (`2.23s`, `DIST_CLEAN_OK`, `DIST_SECRET_SCAN_CLEAN`)
+- [x] Chromium E2E (`32/32 PASS` — `RT-01..08`, `BIZ-01..08`, `MAP-01..20`)
+- [x] Shared Express & Vercel serverless handlers (`shared/cloudCore.ts`, `shared/cloudHandlers.ts`)
+- [x] Ordered SQL migrations `001..004.sql` with membership-verified RLS
 
-- [ ] Provision Supabase / PostgreSQL và chạy `database/schema.sql` (kèm RLS & role policies đầy đủ).
-- [ ] Tích hợp Supabase Auth thật, xác minh JWT phía server, bật MFA cho tài khoản quản trị.
-- [ ] Tắt `VITE_ENABLE_DEMO_MODE="false"`, đặt `VITE_APP_MODE="production_strict"`, gỡ toàn bộ demo account switcher ở production (`assertProductionFailClosed`).
-- [ ] Khởi tạo dữ liệu sạch (không chuyển dữ liệu mẫu/hợp đồng demo/công nợ demo sang production).
-- [ ] Cấu hình PayOS server-side (`PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`), bật HMAC-SHA256 webhook verification và kiểm thử sandbox.
-- [ ] Cấu hình Object Storage riêng tư cho hợp đồng, Email SMTP/API xác thực SPF/DKIM, SMS OTP nếu bật.
-- [ ] Chuyển bản đồ sang tile server có SLA thương mại hoặc tự host khi lưu lượng tăng; cấu hình Geocoding/Routing nếu cần dẫn đường thực.
-- [ ] Kết nối backend thật cho `NESTRA Connect` qua `outbox_events` + `DLQ` + HMAC webhook.
-- [ ] Chạy toàn bộ CI (GitHub Actions) xanh trên đúng commit phát hành, xác minh trực tiếp `https://nestra-pro.vercel.app/` (bao gồm `/api/health`, refresh deep-link, CSP & security headers).
-- [ ] Hoàn tất kiểm thử Firefox & WebKit và kiểm thử bảo mật/pentest cơ bản trước khi mở bán.
+## Cloud & CI Verification (Gate C — PENDING)
+- [ ] Push `V2.2-RC1` to GitHub and verify green GitHub Actions workflow
+- [ ] Verify live Vercel deployment (`https://nestra-pro.vercel.app/api/health` returns `version: "2.2.0"`, `release: "V2.2-RC1"`)
+- [ ] Execute Firefox & WebKit cross-browser smoke tests
+
+## Database, Auth & Services (Gates D & E — CONFIGURATION_REQUIRED)
+- [ ] Provision Supabase/PostgreSQL staging & prod, run migrations `001..004.sql`
+- [ ] Replace client demo role switcher with server-side JWT Auth in `PRODUCTION` mode
+- [ ] Run cross-tenant RLS isolation test (User A cannot read/write Org B)
+- [ ] Configure live PayOS webhook + sandbox reconciliation test
+- [ ] Configure Object Storage buckets + signed URLs + malware scanning hook
+- [ ] Configure Email/SMS provider (SPF/DKIM verified)
+- [ ] Configure distributed rate limiter / WAF (Vercel Firewall or Redis)
+- [ ] Confirm commercial SLA for map tiles / geocoding / routing
+
+## Business & Legal Approval (Gate F — PENDING_APPROVAL)
+- [ ] Set final commercial `subscription_plans.monthly_price_vnd` in production DB
+- [ ] Publish Terms of Service, Privacy Policy (PDPD / Decree 13 compliance), and SLA
+- [ ] Obtain formal TIM executive Go-Live sign-off

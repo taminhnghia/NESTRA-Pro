@@ -4,8 +4,9 @@
  * Never store secrets or environment credentials here.
  */
 export const APP_SERVICE_NAME = "NESTRA Pro";
-export const APP_VERSION = "2.1.0";
-export const APP_RELEASE_LABEL = "V2.1-RC1";
+export const APP_VERSION = "2.2.0";
+export const APP_RELEASE_LABEL = "V2.2-RC1";
+export const APP_CLOUD_CORE_VERSION = "1.0.0";
 export const APP_TRANSACTION_ENGINE = "V3.4";
 export const APP_TRANSACTION_DOMAINS = 41;
 export const APP_MAP_ENGINE = "Smart Map V3.1";

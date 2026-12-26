@@ -1,5 +1,25 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.2.0] — SMP 12 (V2.2-RC1: Cloud Core, SaaS & Production Engineering)
+### Added
+- **Shared Cloud Core V1.0**: Created runtime-agnostic `/shared/cloudCore.ts`, `/shared/cloudHandlers.ts`, and `/shared/storagePolicy.ts` shared identically by Express (`server.ts`) and Vercel Serverless Functions (`api/health.ts`, `api/v1/diagnostics.ts`, `api/v1/webhooks/payos.ts`, `api/v1/connect/events.ts`, `api/v1/storage/validate-upload.ts`).
+- **Security & Webhook Contracts**: Official sorted-key HMAC-SHA256 PayOS webhook verification, timestamped HMAC-SHA256 NESTRA Connect V2 event ingestion with replay window, fail-closed admin diagnostics (`NESTRA_ADMIN_DIAGNOSTICS_TOKEN`), SSRF outbound URL validator, recursive sensitive-field redaction, bounded sliding-window rate limiter, and upload policy validator (`PUBLIC_CDN` vs `PRIVATE_SIGNED`, path-traversal & MIME allowlist).
+- **Ordered Production SQL Migrations (`database/migrations/001..004.sql`)**: Clean multi-tenant SaaS schema (`organizations`, `organization_memberships`, `properties..tenants`), integer `BIGINT` VND financial ledger with reversals, IoT/MiniMart/Connect/Outbox/DLQ tables (`stock_qty >= 0`, bans `CAMERA_META` in `ROOM`), and membership-verified RLS (`is_org_member` / `has_org_role`).
+- **SaaS & Notification Foundations**: Added `src/services/SaaSSubscriptionService.ts` (`monthlyPriceVnd: null` un-hardcoded commercial pricing, quota/entitlement checks) and `src/services/NotificationQueueService.ts` (bilingual templates, PII masking, retry → `DLQ`).
+- **One-Time Service Setup Center V2**: Upgraded `src/services/ServiceSetupRegistry.ts` and `src/pages/admin/AdminPortal.tsx` to 13 services with `REQUIRED_FOR_PROD` / `OPTIONAL` filters, official docs links, dependency tags, and strict `CONFIGURED` vs `CONNECTED`/`VERIFIED` status honesty.
+- **Verification & Docs**: Added `src/tests/integration/smp12CloudCore.test.ts` (11 tests), `RT-08` in `tests/e2e/runtime-health.spec.ts`, updated `.env.example`, `README.md`, and created/updated all SMP 12 architecture, security, migration, runbook, and release gate documents.
+
+### Changed
+- Bumped `package.json`, `shared/appMeta.ts` (`APP_CLOUD_CORE_VERSION = "1.0.0"`), `shared/health.ts`, and tests to `2.2.0` (`V2.2-RC1`).
+- Updated `server.ts` to capture `rawBody` for HMAC verification and return structured `INVALID_JSON` errors.
+
+### Verified (Local Container)
+- `npm run typecheck`: `PASS` (0 errors)
+- `npm run test`: `PASS` (19/19 files, 232/232 tests)
+- `npm run build`: `PASS` (`2.23s`, `DIST_CLEAN_OK`, `DIST_SECRET_SCAN_CLEAN`)
+- Chromium E2E: `32/32 PASS` (`8/8` `runtime-health.spec.ts`, `8/8` `business-e2e.spec.ts`, `16/16` `map-rendering.spec.ts` incl. live OSM `MAP-04`).
+- External/Pending: Release Gates C–F (`LIVE_VERIFICATION_PENDING` / `CONFIGURATION_REQUIRED` / `EXTERNAL_CI_PENDING`).
+
 ## [2.1.0] — SMP 11 (V2.1-RC1: Unified Release Candidate & Commercial Foundation)
 ### Changed & Hardened
 - **Version & Metadata Sync**: Unified `APP_VERSION = "2.1.0"`, `APP_RELEASE_LABEL = "V2.1-RC1"`, `APP_TRANSACTION_ENGINE = "V3.4"` (`41` domains), `APP_MAP_ENGINE = "Smart Map V3.1"` across `package.json`, `shared/appMeta.ts`, `shared/health.ts`, `api/health.ts`, `server.ts`, `translations.ts`, and `AdminPortal.tsx` (removed stale `1.3.0` strings).

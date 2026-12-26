@@ -12,8 +12,9 @@ test.describe("NESTRA Pro — Production Runtime & Health API (MEGA 09)", () => 
     expect(body.data?.status).toBe("ok");
     expect(body.data?.mode).toBe("demo");
     expect(body.data?.service).toBe("NESTRA Pro");
-    expect(body.data?.version).toBe("2.1.0");
-    expect(body.data?.release).toBe("V2.1-RC1");
+    expect(body.data?.version).toBe("2.2.0");
+    expect(body.data?.release).toBe("V2.2-RC1");
+    expect(body.data?.cloudCoreVersion).toBe("1.0.0");
     expect(body.data?.transactionDomains).toBe(41);
     expect(body.data?.mapEngine).toBe("Smart Map V3.1");
     expect(body.data?.schemaVersion).toBe("3.0.0");
@@ -64,7 +65,7 @@ test.describe("NESTRA Pro — Production Runtime & Health API (MEGA 09)", () => 
     await expect(page.locator("body")).toContainText(/Trung tâm thiết lập dịch vụ|One-Time Service Setup Center/i, { timeout: 10_000 });
     await expect(page.locator("body")).toContainText("PAYOS_CHECKSUM_KEY");
     await expect(page.locator("body")).toContainText("SUPABASE_SERVICE_ROLE_KEY");
-    await expect(page.locator("body")).toContainText(/DEMO_ONLY|NOT_CONFIGURED|LIVE_VERIFIED|CONNECTED/);
+    await expect(page.locator("body")).toContainText(/DEMO_ONLY|NOT_CONFIGURED|CONFIGURED|VERIFIED|CONNECTED/);
     const text = await page.locator("body").innerText();
     expect(text).not.toMatch(/sk-live-|AIza[A-Za-z0-9_-]{20,}/);
   });
@@ -77,5 +78,55 @@ test.describe("NESTRA Pro — Production Runtime & Health API (MEGA 09)", () => 
     await expect(page.getByRole("button", { name: /Máy lạnh|A\/C/i })).toBeVisible();
     await page.getByRole("button", { name: /Máy lạnh|A\/C/i }).click();
     await page.getByRole("button", { name: /Đặt lại|Reset/i }).click();
+  });
+
+  test("RT-08: /api/v1/* Cloud Core endpoints fail closed when unconfigured and enforce upload policy", async ({ request }) => {
+    const diagRes = await request.get("/api/v1/diagnostics");
+    expect([401, 503]).toContain(diagRes.status());
+    expect(diagRes.headers()["content-type"] || "").toContain("application/json");
+
+    const payosRes = await request.post("/api/v1/webhooks/payos", { data: {} });
+    expect([400, 503]).toContain(payosRes.status());
+    expect(payosRes.headers()["content-type"] || "").toContain("application/json");
+
+    const connectRes = await request.post("/api/v1/connect/events", { data: {} });
+    expect([400, 503]).toContain(connectRes.status());
+    expect(connectRes.headers()["content-type"] || "").toContain("application/json");
+
+    const validUpload = await request.post("/api/v1/storage/validate-upload", {
+      data: {
+        organizationId: "org-demo-1",
+        category: "property_image",
+        fileName: "facade.webp",
+        mimeType: "image/webp",
+        sizeBytes: 245760,
+      },
+    });
+    expect(validUpload.status()).toBe(200);
+    const validBody = await validUpload.json();
+    expect(validBody.success).toBe(true);
+    expect(validBody.data?.bucketVisibility).toBe("PUBLIC_CDN");
+
+    const badExt = await request.post("/api/v1/storage/validate-upload", {
+      data: {
+        organizationId: "org-demo-1",
+        category: "property_image",
+        fileName: "malware.exe",
+        mimeType: "application/x-msdownload",
+        sizeBytes: 1024,
+      },
+    });
+    expect(badExt.status()).toBe(400);
+
+    const traversal = await request.post("/api/v1/storage/validate-upload", {
+      data: {
+        organizationId: "org-demo-1",
+        category: "contract_document",
+        fileName: "../secret.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 2048,
+      },
+    });
+    expect(traversal.status()).toBe(400);
   });
 });

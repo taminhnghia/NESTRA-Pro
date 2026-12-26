@@ -1,16 +1,10 @@
 import { applyHealthHeaders, buildHealthPayload } from "../shared/health.ts";
-
-function isEnvConfigured(name: string, placeholder?: string): boolean {
-  const val = process.env[name]?.trim() || "";
-  if (!val) return false;
-  if (placeholder && val === placeholder) return false;
-  return val.length >= 6;
-}
+import { isEnvConfigured, resolveRuntimeMode } from "../shared/cloudCore.ts";
 
 /**
  * Vercel Serverless Function for GET /api/health.
- * Shares exact response contract and headers with server.ts.
- * Exposes zero secrets or environment variable names.
+ * Shares exact minimal public response contract and headers with server.ts.
+ * Exposes ZERO secrets or environment variable names.
  */
 export default function handler(
   _req: unknown,
@@ -20,8 +14,14 @@ export default function handler(
   }
 ) {
   applyHealthHeaders(res);
+  const mode = resolveRuntimeMode(process.env.APP_RUNTIME_MODE || process.env.VITE_APP_MODE).toLowerCase() as
+    | "demo"
+    | "staging"
+    | "production";
+
   res.status(200).json(
     buildHealthPayload({
+      runtimeMode: mode,
       hasGeminiKey: isEnvConfigured("GEMINI_API_KEY", "MY_GEMINI_API_KEY"),
       hasDatabaseConfig: isEnvConfigured("SUPABASE_URL"),
       hasMapTileUrl: isEnvConfigured("MAP_TILE_URL"),
@@ -30,6 +30,7 @@ export default function handler(
       hasSmsConfig: isEnvConfigured("SMS_PROVIDER_API_KEY"),
       hasAutomationConfig: isEnvConfigured("N8N_WEBHOOK_URL"),
       hasErpConfig: isEnvConfigured("NEXO_ERP_BASE_URL"),
+      hasConnectConfig: isEnvConfigured("NESTRA_CONNECT_BASE_URL") && isEnvConfigured("NESTRA_CONNECT_WEBHOOK_SECRET"),
     }) as unknown as Record<string, unknown>
   );
 }

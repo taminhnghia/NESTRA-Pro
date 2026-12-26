@@ -1,4 +1,5 @@
 import {
+  APP_CLOUD_CORE_VERSION,
   APP_DB_VERSION,
   APP_MAP_ENGINE,
   APP_RELEASE_LABEL,
@@ -10,7 +11,7 @@ import {
 } from "./appMeta.ts";
 
 export interface HealthServiceStatuses {
-  geminiAI: "connected" | "demo_fallback";
+  geminiAI: "configured" | "demo_fallback";
   database: "demo_local" | "configured";
   maps: "demo_map" | "configured";
   payments: "demo_simulated" | "configured";
@@ -18,16 +19,18 @@ export interface HealthServiceStatuses {
   sms: "not_configured" | "configured";
   automation: "demo_local" | "configured";
   erp: "demo_adapter" | "configured";
+  connect: "mock_only" | "configured";
 }
 
 export interface HealthPayload {
   success: true;
   data: {
     status: "ok";
-    mode: "demo";
+    mode: "demo" | "staging" | "production";
     service: string;
     version: string;
     release: string;
+    cloudCoreVersion: string;
     schemaVersion: string;
     dbVersion: number;
     transactionEngine: string;
@@ -45,10 +48,12 @@ export const HEALTH_HEADERS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Shared health contract for Express dev/preview server and Vercel Serverless Function.
- * Deliberately exposes zero secrets, env var names, API keys, or sensitive host details.
+ * Shared minimal public health contract for Express dev/preview server and Vercel Serverless Function.
+ * Deliberately exposes ZERO secrets, env var names, API keys, or sensitive host details.
+ * Note: env var presence reports `configured` — NEVER falsely claims `connected` or `live_verified`.
  */
 export function buildHealthPayload(options?: {
+  runtimeMode?: "demo" | "staging" | "production";
   hasGeminiKey?: boolean;
   hasDatabaseConfig?: boolean;
   hasMapTileUrl?: boolean;
@@ -57,15 +62,17 @@ export function buildHealthPayload(options?: {
   hasSmsConfig?: boolean;
   hasAutomationConfig?: boolean;
   hasErpConfig?: boolean;
+  hasConnectConfig?: boolean;
 }): HealthPayload {
   return {
     success: true,
     data: {
       status: "ok",
-      mode: "demo",
+      mode: options?.runtimeMode || "demo",
       service: APP_SERVICE_NAME,
       version: APP_VERSION,
       release: APP_RELEASE_LABEL,
+      cloudCoreVersion: APP_CLOUD_CORE_VERSION,
       schemaVersion: APP_SCHEMA_VERSION,
       dbVersion: APP_DB_VERSION,
       transactionEngine: APP_TRANSACTION_ENGINE,
@@ -73,7 +80,7 @@ export function buildHealthPayload(options?: {
       mapEngine: APP_MAP_ENGINE,
       timestamp: new Date().toISOString(),
       services: {
-        geminiAI: options?.hasGeminiKey ? "connected" : "demo_fallback",
+        geminiAI: options?.hasGeminiKey ? "configured" : "demo_fallback",
         database: options?.hasDatabaseConfig ? "configured" : "demo_local",
         maps: options?.hasMapTileUrl ? "configured" : "demo_map",
         payments: options?.hasPaymentConfig ? "configured" : "demo_simulated",
@@ -81,6 +88,7 @@ export function buildHealthPayload(options?: {
         sms: options?.hasSmsConfig ? "configured" : "not_configured",
         automation: options?.hasAutomationConfig ? "configured" : "demo_local",
         erp: options?.hasErpConfig ? "configured" : "demo_adapter",
+        connect: options?.hasConnectConfig ? "configured" : "mock_only",
       },
     },
     error: null,

@@ -17,6 +17,7 @@ import {
   Sparkles,
   RotateCcw,
   Settings2,
+  ExternalLink,
 } from "lucide-react";
 import { PortalLayout, PortalNavItem } from "@/src/components/layout/PortalLayout";
 import { useApp } from "@/src/contexts/AppContext";
@@ -119,6 +120,7 @@ export function AdminPortal() {
   const [overrides, setOverrides] = useState<TranslationOverrides>(() => loadTranslationOverrides());
   const [transSearch, setTransSearch] = useState("");
   const [transFilter, setTransFilter] = useState<"ALL" | "MIXED" | "CUSTOM">("ALL");
+  const [setupFilter, setSetupFilter] = useState<"ALL" | "REQUIRED_FOR_PROD" | "OPTIONAL">("ALL");
 
   useEffect(() => {
     setMdGroup((prev) => {
@@ -840,91 +842,156 @@ export function AdminPortal() {
         </div>
       )}
 
-      {/* ONE-TIME SERVICE SETUP CENTER (SMP 11 — Phase 17) */}
-      {section === "service-setup" && (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-[#102A43] dark:text-white">
-                {language === "en" ? "One-Time Service Setup Center" : "Trung tâm thiết lập dịch vụ một lần"}
-              </h2>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                {language === "en"
-                  ? "Displays required environment variable names only — zero secret values are ever exposed or stored in browser storage."
-                  : "Chỉ hiển thị tên biến môi trường cần thiết — tuyệt đối không hiển thị hoặc lưu giá trị bí mật trên trình duyệt."}
-              </p>
+      {/* ONE-TIME SERVICE SETUP CENTER V2 (SMP 12 — Phase 23) */}
+      {section === "service-setup" && (() => {
+        const filteredServices = SERVICE_SETUP_CATALOG.filter((svc) =>
+          setupFilter === "ALL" ? true : svc.classification === setupFilter
+        );
+        const requiredCount = SERVICE_SETUP_CATALOG.filter((s) => s.classification === "REQUIRED_FOR_PROD").length;
+        const optionalCount = SERVICE_SETUP_CATALOG.length - requiredCount;
+        return (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#102A43] dark:text-white">
+                  {language === "en" ? "One-Time Service Setup Center V2" : "Trung tâm thiết lập dịch vụ một lần V2"}
+                </h2>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  {language === "en"
+                    ? "Displays required environment variable names only — zero secret values are ever exposed or stored in browser storage. Env presence yields CONFIGURED only, never CONNECTED or VERIFIED without a live handshake."
+                    : "Chỉ hiển thị tên biến môi trường cần thiết — tuyệt đối không lộ hoặc lưu khóa bí mật trên trình duyệt. Có biến môi trường chỉ đạt CONFIGURED, không tự đánh dấu CONNECTED hoặc VERIFIED khi chưa kiểm chứng trực tiếp."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  refreshHealthCheck();
+                  notify(language === "en" ? "Service status refreshed." : "Đã kiểm tra lại trạng thái dịch vụ.");
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#102A43] text-white text-xs font-semibold hover:bg-[#007F64]"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {language === "en" ? "Re-check Status" : "Kiểm tra lại"}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                refreshHealthCheck();
-                notify(language === "en" ? "Service status refreshed." : "Đã kiểm tra lại trạng thái dịch vụ.");
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#102A43] text-white text-xs font-semibold hover:bg-[#007F64]"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              {language === "en" ? "Re-check Status" : "Kiểm tra lại"}
-            </button>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {SERVICE_SETUP_CATALOG.map((svc) => {
-              const status: ServiceSetupStatus = resolveServiceSetupStatus(svc, health?.services);
-              const badgeClass =
-                status === "LIVE_VERIFIED" || status === "CONNECTED"
-                  ? "bg-[#E5F8F2] text-[#007F64] dark:bg-emerald-950/50 dark:text-emerald-300"
-                  : status === "SANDBOX_READY"
-                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
-                    : status === "ERROR"
-                      ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
-                      : status === "DEMO_ONLY"
-                        ? "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
-              return (
-                <div
-                  key={svc.id}
-                  className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-2.5"
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: "ALL", label: `${language === "en" ? "All" : "Tất cả"} (${SERVICE_SETUP_CATALOG.length})` },
+                  { id: "REQUIRED_FOR_PROD", label: `${language === "en" ? "Required for Prod" : "Bắt buộc Prod"} (${requiredCount})` },
+                  { id: "OPTIONAL", label: `${language === "en" ? "Optional" : "Tùy chọn"} (${optionalCount})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSetupFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    setupFilter === tab.id
+                      ? "bg-[#102A43] text-white"
+                      : "bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-[#475569] dark:text-slate-300 hover:border-[#00A982]"
+                  }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#102A43] dark:text-white truncate">
-                        {language === "en" ? svc.nameEn : svc.nameVi}
-                      </p>
-                      <p className="text-[11px] text-[#64748B]">
-                        {svc.category} · {svc.environmentScope.toUpperCase()}
-                      </p>
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredServices.map((svc) => {
+                const status: ServiceSetupStatus = resolveServiceSetupStatus(svc, health?.services);
+                const badgeClass =
+                  status === "VERIFIED" || status === "CONNECTED"
+                    ? "bg-[#E5F8F2] text-[#007F64] dark:bg-emerald-950/50 dark:text-emerald-300"
+                    : status === "CONFIGURED"
+                      ? "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
+                      : status === "ERROR"
+                        ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                        : status === "DEMO_ONLY"
+                          ? "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
+                return (
+                  <div
+                    key={svc.id}
+                    className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-sm font-bold text-[#102A43] dark:text-white truncate">
+                            {language === "en" ? svc.nameEn : svc.nameVi}
+                          </p>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide ${
+                              svc.classification === "REQUIRED_FOR_PROD"
+                                ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"
+                                : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                            }`}
+                          >
+                            {svc.classification === "REQUIRED_FOR_PROD"
+                              ? language === "en" ? "Required" : "Bắt buộc"
+                              : language === "en" ? "Optional" : "Tùy chọn"}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#64748B] mt-0.5">
+                          {svc.category} · {svc.environmentScope.toUpperCase()}
+                        </p>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold shrink-0 ${badgeClass}`}>
+                        {status}
+                      </span>
                     </div>
-                    <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold shrink-0 ${badgeClass}`}>
-                      {status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#475569] dark:text-slate-300">
-                    {language === "en" ? svc.purposeEn : svc.purposeVi}
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {svc.requiredEnvVars.map((envKey) => (
-                      <code
-                        key={envKey}
-                        className="px-1.5 py-0.5 rounded bg-[#F1F5F9] dark:bg-slate-800 font-mono text-[10px] text-[#102A43] dark:text-slate-200"
-                      >
-                        {envKey}
-                      </code>
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-[#64748B] border-t border-[#F1F5F9] dark:border-slate-800 pt-2">
-                    {language === "en" ? svc.setupGuideEn : svc.setupGuideVi}
-                  </p>
-                  {healthCheckedAt && (
-                    <p className="text-[10px] font-mono text-[#94A3B8]">
-                      {language === "en" ? "Last checked:" : "Kiểm tra gần nhất:"} {formatRelativeTimeVi(healthCheckedAt, language)}
+                    <p className="text-xs text-[#475569] dark:text-slate-300">
+                      {language === "en" ? svc.purposeEn : svc.purposeVi}
                     </p>
-                  )}
-                </div>
-              );
-            })}
+                    <div className="flex flex-wrap gap-1">
+                      {svc.requiredEnvVars.map((envKey) => (
+                        <code
+                          key={envKey}
+                          className="px-1.5 py-0.5 rounded bg-[#F1F5F9] dark:bg-slate-800 font-mono text-[10px] text-[#102A43] dark:text-slate-200"
+                        >
+                          {envKey}
+                        </code>
+                      ))}
+                    </div>
+                    {svc.dependencies.length > 0 && (
+                      <p className="text-[10px] text-[#64748B]">
+                        {language === "en" ? "Depends on:" : "Phụ thuộc:"}{" "}
+                        <span className="font-mono font-semibold text-[#102A43] dark:text-slate-200">
+                          {svc.dependencies.join(", ")}
+                        </span>
+                      </p>
+                    )}
+                    <p className="text-[11px] text-[#64748B] border-t border-[#F1F5F9] dark:border-slate-800 pt-2">
+                      {language === "en" ? svc.setupGuideEn : svc.setupGuideVi}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      {healthCheckedAt ? (
+                        <p className="text-[10px] font-mono text-[#94A3B8]">
+                          {language === "en" ? "Last checked:" : "Kiểm tra gần nhất:"}{" "}
+                          {formatRelativeTimeVi(healthCheckedAt, language)}
+                        </p>
+                      ) : (
+                        <span />
+                      )}
+                      <a
+                        href={svc.registrationUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#007F64] hover:underline"
+                      >
+                        {language === "en" ? "Official Docs / Console" : "Trang đăng ký / Tài liệu"}
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {section === "system-health" && (
         <div className="space-y-6">

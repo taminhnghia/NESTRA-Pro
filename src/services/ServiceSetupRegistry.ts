@@ -1,36 +1,40 @@
 /**
- * NESTRA PRO V2.1 (SMP 11 — Phase 17)
- * One-Time Service Setup Center Registry.
+ * NESTRA PRO V2.2 (SMP 12 — Phase 23)
+ * One-Time Service Setup Center V2 Registry.
  *
- * SECURITY CONTRACT:
+ * SECURITY & HONESTY CONTRACT:
  * - Lists required environment variable NAMES only (NEVER secret values).
  * - NEVER writes secrets to localStorage, sessionStorage, or IndexedDB.
- * - Uses honest statuses reflecting verified Functional Demo vs Production readiness.
+ * - Strictly distinguishes CONFIGURED (env present) from CONNECTED and VERIFIED (live handshake tested).
+ *   Presence of an environment variable ALONE never promotes status to CONNECTED or VERIFIED.
  */
 
 export type ServiceSetupStatus =
   | "NOT_CONFIGURED"
   | "DEMO_ONLY"
-  | "SANDBOX_READY"
+  | "CONFIGURED"
   | "CONNECTED"
-  | "ERROR"
-  | "LIVE_VERIFIED";
+  | "VERIFIED"
+  | "ERROR";
+
+export type ServiceClassification = "REQUIRED_FOR_PROD" | "OPTIONAL";
 
 export interface ServiceSetupEntry {
   id: string;
   nameVi: string;
   nameEn: string;
   category: string;
+  classification: ServiceClassification;
   purposeVi: string;
   purposeEn: string;
+  registrationUrl: string;
   requiredEnvVars: string[];
   environmentScope: "server" | "client" | "hybrid";
   defaultDemoStatus: ServiceSetupStatus;
   healthKey?: string;
+  dependencies: string[];
   setupGuideVi: string;
   setupGuideEn: string;
-  lastCheckedAt?: string;
-  errorNote?: string;
 }
 
 export const SERVICE_SETUP_CATALOG: readonly ServiceSetupEntry[] = [
@@ -39,50 +43,44 @@ export const SERVICE_SETUP_CATALOG: readonly ServiceSetupEntry[] = [
     nameVi: "Supabase / PostgreSQL & Auth",
     nameEn: "Supabase / PostgreSQL & Auth",
     category: "Core Data & Auth",
-    purposeVi: "Cơ sở dữ liệu thương mại, RLS cô lập đa tổ chức và xác thực phía máy chủ.",
-    purposeEn: "Production relational database, multi-tenant RLS, and server-side authentication.",
+    classification: "REQUIRED_FOR_PROD",
+    purposeVi: "Cơ sở dữ liệu thương mại, RLS cô lập đa tổ chức và xác thực JWT phía máy chủ.",
+    purposeEn: "Production PostgreSQL database, membership-verified RLS, and server-side JWT Auth.",
+    registrationUrl: "https://supabase.com/dashboard",
     requiredEnvVars: ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DATABASE_URL"],
     environmentScope: "hybrid",
     defaultDemoStatus: "DEMO_ONLY",
     healthKey: "database",
-    setupGuideVi: "Tạo dự án Supabase, chạy database/schema.sql và khai báo biến môi trường server-side.",
-    setupGuideEn: "Create a Supabase project, run database/schema.sql, and set server-side env vars.",
+    dependencies: [],
+    setupGuideVi: "Chạy migrations 001–004 theo thứ tự trong database/migrations/ và khai báo khóa trên Vercel.",
+    setupGuideEn: "Apply database/migrations/ 001–004 in order and configure server-side env vars on Vercel.",
   },
   {
     id: "payos",
     nameVi: "Cổng thanh toán PayOS",
     nameEn: "PayOS Payment Gateway",
     category: "Payments",
-    purposeVi: "Tạo mã VietQR, xác minh chữ ký webhook HMAC, đối soát và chống ghi nhận trùng.",
-    purposeEn: "VietQR payment creation, HMAC webhook verification, reconciliation, and idempotency.",
+    classification: "REQUIRED_FOR_PROD",
+    purposeVi: "Tạo link VietQR, xác minh chữ ký HMAC-SHA256 webhook, đối soát và chống trùng.",
+    purposeEn: "VietQR link creation, official HMAC-SHA256 webhook verification, and idempotency.",
+    registrationUrl: "https://my.payos.vn/",
     requiredEnvVars: ["PAYOS_CLIENT_ID", "PAYOS_API_KEY", "PAYOS_CHECKSUM_KEY"],
     environmentScope: "server",
     defaultDemoStatus: "DEMO_ONLY",
     healthKey: "payments",
-    setupGuideVi: "Cấu hình khóa PayOS trên Vercel Environment Variables (không gắn tiền tố VITE_).",
-    setupGuideEn: "Set PayOS keys as server-only Vercel env vars (never prefix with VITE_).",
-  },
-  {
-    id: "email",
-    nameVi: "Email SMTP / Email API",
-    nameEn: "Email SMTP / Email API",
-    category: "Messaging",
-    purposeVi: "Gửi hóa đơn, hợp đồng, xác minh email và thông báo nhắc hạn.",
-    purposeEn: "Send invoices, contracts, email verification, and payment reminders.",
-    requiredEnvVars: ["EMAIL_PROVIDER_API_KEY", "EMAIL_FROM_ADDRESS"],
-    environmentScope: "server",
-    defaultDemoStatus: "NOT_CONFIGURED",
-    healthKey: "email",
-    setupGuideVi: "Khai báo API key dịch vụ email và địa chỉ người gửi đã xác thực tên miền.",
-    setupGuideEn: "Configure email API key and domain-verified sender address.",
+    dependencies: ["supabase"],
+    setupGuideVi: "Đăng ký webhook HTTPS tới /api/v1/webhooks/payos và tuyệt đối không gắn tiền tố VITE_.",
+    setupGuideEn: "Point PayOS HTTPS webhook to /api/v1/webhooks/payos; keep all keys server-only.",
   },
   {
     id: "storage",
-    nameVi: "Object Storage (Ảnh / Hợp đồng)",
-    nameEn: "Object Storage (Media / Contracts)",
+    nameVi: "Object Storage (Ảnh / Hợp đồng / eKYC)",
+    nameEn: "Object Storage (Media / Contracts / eKYC)",
     category: "Storage",
-    purposeVi: "Lưu trữ ảnh phòng, video ngắn và tài liệu hợp đồng có kiểm soát quyền.",
-    purposeEn: "Store listing photos, short videos, and access-controlled contract documents.",
+    classification: "REQUIRED_FOR_PROD",
+    purposeVi: "Bucket riêng tư có signed URL cho hợp đồng/giấy tờ và bucket công khai cho ảnh tin đăng.",
+    purposeEn: "Private signed-URL buckets for contracts/ID docs and public CDN bucket for listing photos.",
+    registrationUrl: "https://supabase.com/docs/guides/storage",
     requiredEnvVars: [
       "OBJECT_STORAGE_ENDPOINT",
       "OBJECT_STORAGE_BUCKET",
@@ -91,119 +89,182 @@ export const SERVICE_SETUP_CATALOG: readonly ServiceSetupEntry[] = [
     ],
     environmentScope: "server",
     defaultDemoStatus: "NOT_CONFIGURED",
-    setupGuideVi: "Thiết lập bucket riêng tư cho hợp đồng và bucket công khai có giới hạn cho ảnh tin đăng.",
-    setupGuideEn: "Create a private bucket for contracts and a public CDN bucket for listing media.",
+    dependencies: ["supabase"],
+    setupGuideVi: "Dùng endpoint /api/v1/storage/validate-upload để kiểm duyệt MIME, dung lượng và tên tệp.",
+    setupGuideEn: "Enforce MIME, size, and path-traversal checks via /api/v1/storage/validate-upload.",
   },
   {
-    id: "gemini",
-    nameVi: "NESTRA AI (Gemini Interactions API)",
-    nameEn: "NESTRA AI (Gemini Interactions API)",
-    category: "AI Intelligence",
-    purposeVi: "Phân tích nhu cầu tìm phòng và hỗ trợ chủ nhà từ số liệu thật.",
-    purposeEn: "Structured room search parsing and host insights grounded on real metrics.",
-    requiredEnvVars: ["GEMINI_API_KEY"],
+    id: "email",
+    nameVi: "Email SMTP / Email API",
+    nameEn: "Email SMTP / Email API",
+    category: "Messaging",
+    classification: "REQUIRED_FOR_PROD",
+    purposeVi: "Gửi xác nhận đăng ký, đặt lại mật khẩu, hóa đơn và thông báo hợp đồng.",
+    purposeEn: "Send verification emails, password resets, invoices, and contract notices.",
+    registrationUrl: "https://resend.com/",
+    requiredEnvVars: ["EMAIL_PROVIDER_API_KEY", "EMAIL_FROM_ADDRESS"],
     environmentScope: "server",
-    defaultDemoStatus: "DEMO_ONLY",
-    healthKey: "geminiAI",
-    setupGuideVi: "Thiết lập GEMINI_API_KEY phía server; khi chưa có, app tự dùng rule-based fallback.",
-    setupGuideEn: "Set server-side GEMINI_API_KEY; falls back cleanly to local deterministic rules.",
+    defaultDemoStatus: "NOT_CONFIGURED",
+    healthKey: "email",
+    dependencies: [],
+    setupGuideVi: "Xác thực SPF/DKIM cho tên miền gửi. Demo tự giữ bản xem trước trong outbox cục bộ.",
+    setupGuideEn: "Verify SPF/DKIM on sender domain. Demo stores previews safely in local outbox.",
+  },
+  {
+    id: "sms",
+    nameVi: "SMS OTP Gateway",
+    nameEn: "SMS OTP Gateway",
+    category: "Messaging",
+    classification: "OPTIONAL",
+    purposeVi: "Gửi mã xác thực OTP và nhắc lịch xem phòng khẩn cấp.",
+    purposeEn: "Deliver OTP codes and urgent viewing/maintenance alerts.",
+    registrationUrl: "https://www.twilio.com/",
+    requiredEnvVars: ["SMS_PROVIDER_API_KEY"],
+    environmentScope: "server",
+    defaultDemoStatus: "NOT_CONFIGURED",
+    healthKey: "sms",
+    dependencies: [],
+    setupGuideVi: "Tùy chọn: chỉ bật khi có ngân sách SMS và chính sách chống spam OTP.",
+    setupGuideEn: "Optional: enable alongside OTP rate limits and SMS budget controls.",
   },
   {
     id: "map-tiles",
     nameVi: "Nhà cung cấp bản đồ nền (Tile Map)",
     nameEn: "Map Tile Provider",
     category: "GEO & Maps",
-    purposeVi: "Hiển thị bản đồ đường phố tương tác với Smart Map V3.1 và cơ chế failover.",
-    purposeEn: "Interactive street maps powered by Smart Map V3.1 with bounded provider failover.",
+    classification: "REQUIRED_FOR_PROD",
+    purposeVi: "Smart Map V3.1 với failover OSM/HOT/Esri (demo) hoặc tile server thương mại có SLA.",
+    purposeEn: "Smart Map V3.1 with OSM/HOT/Esri demo failover or licensed commercial tile SLA.",
+    registrationUrl: "https://www.maptiler.com/",
     requiredEnvVars: ["MAP_TILE_URL"],
     environmentScope: "client",
-    defaultDemoStatus: "LIVE_VERIFIED",
+    defaultDemoStatus: "VERIFIED",
     healthKey: "maps",
-    setupGuideVi: "Demo dùng OSM/HOT/Esri miễn phí. Thương mại lưu lượng lớn cần provider trả phí/self-host.",
-    setupGuideEn: "Demo uses free OSM/HOT/Esri tiles. High-traffic commercial use requires SLA tile hosting.",
+    dependencies: [],
+    setupGuideVi: "Demo dùng nguồn công cộng miễn phí đã kiểm chứng; lưu lượng thương mại lớn cần SLA riêng.",
+    setupGuideEn: "Demo uses verified free public tiles; high-volume commercial traffic requires licensed SLA.",
   },
   {
     id: "geocoding",
     nameVi: "Geocoding & Reverse Geocoding",
     nameEn: "Geocoding & Reverse Geocoding",
     category: "GEO & Maps",
+    classification: "OPTIONAL",
     purposeVi: "Chuyển đổi địa chỉ ↔ tọa độ chuẩn xác khi thêm tòa nhà mới.",
     purposeEn: "Convert street addresses to verified coordinates and back.",
+    registrationUrl: "https://developers.google.com/maps/documentation/geocoding",
     requiredEnvVars: ["MAP_GEOCODING_URL", "MAP_PROVIDER_API_KEY"],
     environmentScope: "server",
     defaultDemoStatus: "NOT_CONFIGURED",
-    setupGuideVi: "Khai báo endpoint geocoding được phép dùng thương mại và khóa server-side.",
-    setupGuideEn: "Configure a commercially licensed geocoding endpoint and server-side key.",
+    dependencies: ["map-tiles"],
+    setupGuideVi: "Không tự bịa tọa độ khi chưa cấu hình; người vận hành nhập/kéo ghim thủ công.",
+    setupGuideEn: "Never fabricates coordinates when unconfigured; operators drag/enter pins manually.",
   },
   {
     id: "routing",
     nameVi: "Routing & Distance Matrix",
     nameEn: "Routing & Distance Matrix",
     category: "GEO & Maps",
-    purposeVi: "Tính quãng đường và thời gian di chuyển thực tế thay vì đường chim bay.",
-    purposeEn: "Real road travel distance and duration instead of straight-line estimates.",
+    classification: "OPTIONAL",
+    purposeVi: "Tính khoảng cách và thời gian di chuyển theo đường bộ thực tế.",
+    purposeEn: "Calculate real road distance and travel duration.",
+    registrationUrl: "https://openrouteservice.org/",
     requiredEnvVars: ["MAP_ROUTING_URL", "MAP_PROVIDER_API_KEY"],
     environmentScope: "server",
     defaultDemoStatus: "NOT_CONFIGURED",
-    setupGuideVi: "Chưa cấu hình: hệ thống chỉ hiển thị khoảng cách Haversine (đường chim bay) rõ ràng.",
-    setupGuideEn: "Unconfigured: UI explicitly displays straight-line Haversine distance only.",
+    dependencies: ["map-tiles"],
+    setupGuideVi: "Khi chưa cấu hình, giao diện chỉ ghi rõ khoảng cách đường chim bay (Haversine).",
+    setupGuideEn: "While unconfigured, UI explicitly discloses straight-line Haversine distance only.",
+  },
+  {
+    id: "gemini",
+    nameVi: "NESTRA AI (Gemini Interactions API)",
+    nameEn: "NESTRA AI (Gemini Interactions API)",
+    category: "AI Intelligence",
+    classification: "OPTIONAL",
+    purposeVi: "Tìm phòng bằng ngôn ngữ tự nhiên và hỗ trợ chủ nhà từ số liệu thật.",
+    purposeEn: "Natural-language room search and host insights grounded on real portfolio data.",
+    registrationUrl: "https://aistudio.google.com/apikey",
+    requiredEnvVars: ["GEMINI_API_KEY"],
+    environmentScope: "server",
+    defaultDemoStatus: "DEMO_ONLY",
+    healthKey: "geminiAI",
+    dependencies: [],
+    setupGuideVi: "Chạy phía server (/api/ai/*); khi chưa đặt khóa, hệ thống dùng bộ quy tắc nội bộ.",
+    setupGuideEn: "Runs server-side (/api/ai/*); gracefully falls back to deterministic rules when unset.",
+  },
+  {
+    id: "nestra-connect",
+    nameVi: "NESTRA Connect V2 (Marketplace Sync)",
+    nameEn: "NESTRA Connect V2 (Marketplace Sync)",
+    category: "Ecosystem",
+    classification: "OPTIONAL",
+    purposeVi: "Đồng bộ phòng trống, giá thuê, tọa độ công khai và lead qua chữ ký HMAC.",
+    purposeEn: "Sync availability, rent, public coordinates, and leads via HMAC-signed events.",
+    registrationUrl: "https://github.com/taminhnghia/NESTRA",
+    requiredEnvVars: ["NESTRA_CONNECT_BASE_URL", "NESTRA_CONNECT_API_KEY", "NESTRA_CONNECT_WEBHOOK_SECRET"],
+    environmentScope: "server",
+    defaultDemoStatus: "DEMO_ONLY",
+    healthKey: "connect",
+    dependencies: ["supabase"],
+    setupGuideVi: "Endpoint nhận sự kiện: /api/v1/connect/events (yêu cầu header X-Nestra-Signature & Timestamp).",
+    setupGuideEn: "Ingestion endpoint: /api/v1/connect/events (requires X-Nestra-Signature & Timestamp headers).",
   },
   {
     id: "n8n",
     nameVi: "Tự động hóa n8n",
     nameEn: "n8n Automation",
     category: "Automation",
-    purposeVi: "Nhắc lịch xem phòng, nhắc nợ và cảnh báo hợp đồng sắp hết hạn.",
-    purposeEn: "Viewing reminders, invoice alerts, and expiring lease workflows.",
-    requiredEnvVars: ["N8N_WEBHOOK_URL"],
+    classification: "OPTIONAL",
+    purposeVi: "Tự động nhắc lịch xem phòng, nhắc hạn hóa đơn và báo cáo định kỳ.",
+    purposeEn: "Automated viewing reminders, rent alerts, and scheduled reports.",
+    registrationUrl: "https://n8n.io/",
+    requiredEnvVars: ["N8N_WEBHOOK_URL", "N8N_WEBHOOK_SECRET"],
     environmentScope: "server",
     defaultDemoStatus: "DEMO_ONLY",
     healthKey: "automation",
-    setupGuideVi: "Cấu hình webhook HTTPS có chữ ký xác thực và giới hạn retry.",
-    setupGuideEn: "Set an authenticated HTTPS webhook URL with bounded retries.",
+    dependencies: [],
+    setupGuideVi: "Sử dụng HTTPS webhook có chữ ký xác thực và giới hạn retry.",
+    setupGuideEn: "Use signed HTTPS webhooks with bounded retry policies.",
   },
   {
     id: "nexo-erp",
     nameVi: "NEXO ERP / Kế toán",
     nameEn: "NEXO ERP / Accounting",
     category: "Ecosystem",
-    purposeVi: "Đồng bộ sổ cái, hóa đơn và công nợ AP/AR hai chiều có kiểm soát.",
-    purposeEn: "Controlled two-way ledger, invoice, and AP/AR synchronization.",
-    requiredEnvVars: ["NEXO_ERP_BASE_URL"],
+    classification: "OPTIONAL",
+    purposeVi: "Đồng bộ sổ cái, hóa đơn, công nợ và quyết toán chủ sở hữu.",
+    purposeEn: "Synchronize ledger postings, invoices, receivables, and owner settlements.",
+    registrationUrl: "https://nestra-pro.vercel.app/",
+    requiredEnvVars: ["NEXO_ERP_BASE_URL", "NEXO_ERP_WEBHOOK_SECRET"],
     environmentScope: "server",
     defaultDemoStatus: "DEMO_ONLY",
     healthKey: "erp",
-    setupGuideVi: "Áp dụng outbox pattern và idempotency key trước khi bật đồng bộ thật.",
-    setupGuideEn: "Enable outbox pattern and idempotency keys before activating live sync.",
+    dependencies: ["supabase"],
+    setupGuideVi: "Không truyền dữ liệu cá nhân cư dân không cần thiết qua ERP webhook.",
+    setupGuideEn: "Never transmit unnecessary resident PII over ERP webhook payloads.",
   },
   {
     id: "smart-building",
     nameVi: "Smart Building & IoT Gateway",
     nameEn: "Smart Building & IoT Gateway",
     category: "IoT & Access",
-    purposeVi: "Khóa thông minh, công tơ điện nước, kiểm soát bãi xe (không lưu sinh trắc học thô).",
+    classification: "OPTIONAL",
+    purposeVi: "Khóa thông minh, công tơ điện nước, bãi xe (tuyệt đối không lưu sinh trắc học thô).",
     purposeEn: "Smart locks, utility meters, parking access (zero raw biometrics stored).",
+    registrationUrl: "https://nestra-pro.vercel.app/",
     requiredEnvVars: ["SMART_BUILDING_GATEWAY_URL"],
     environmentScope: "server",
     defaultDemoStatus: "DEMO_ONLY",
-    setupGuideVi: "Tuân thủ quy tắc an toàn: tuyệt đối không tự động khóa cửa/cắt điện nước do quá hạn.",
-    setupGuideEn: "Safety rule enforced: never auto-lock doors or cut utilities for overdue rent.",
-  },
-  {
-    id: "nestra-connect",
-    nameVi: "NESTRA Connect (Marketplace Sync)",
-    nameEn: "NESTRA Connect (Marketplace Sync)",
-    category: "Ecosystem",
-    purposeVi: "Đồng bộ tòa nhà, phòng trống, giá thuê và tọa độ công khai giữa PRO và Marketplace.",
-    purposeEn: "Sync buildings, availability, rent, and public coordinates between PRO and Marketplace.",
-    requiredEnvVars: ["NESTRA_CONNECT_BASE_URL", "NESTRA_CONNECT_WEBHOOK_SECRET"],
-    environmentScope: "server",
-    defaultDemoStatus: "DEMO_ONLY",
-    setupGuideVi: "Chỉ chia sẻ DTO công khai — không bao giờ xuất hợp đồng, công nợ hoặc PII cư dân.",
-    setupGuideEn: "Shares public DTOs only — never exports contracts, debt, or resident PII.",
+    dependencies: ["supabase"],
+    setupGuideVi: "Khóa cứng chính sách an toàn: không tự động khóa cửa hoặc cắt điện/nước vì quá hạn.",
+    setupGuideEn: "Hard safety rule: never auto-lock doors or cut utilities due to overdue rent.",
   },
 ];
 
+/**
+ * Env var presence yields CONFIGURED ONLY — never CONNECTED or VERIFIED without a live handshake.
+ */
 export function resolveServiceSetupStatus(
   entry: ServiceSetupEntry,
   healthServices?: Record<string, string> | null
@@ -212,15 +273,12 @@ export function resolveServiceSetupStatus(
     return entry.defaultDemoStatus;
   }
   const value = healthServices[entry.healthKey];
-  if (value === "connected" || value === "configured") {
-    return "CONNECTED";
-  }
-  if (value === "error") {
-    return "ERROR";
-  }
-  if (value === "not_configured") {
-    return "NOT_CONFIGURED";
-  }
+  if (value === "verified") return "VERIFIED";
+  if (value === "connected") return "CONNECTED";
+  if (value === "configured") return "CONFIGURED";
+  if (value === "error") return "ERROR";
+  if (value === "not_configured") return "NOT_CONFIGURED";
+  if (value === "mock_only") return "DEMO_ONLY";
   return entry.defaultDemoStatus;
 }
 
