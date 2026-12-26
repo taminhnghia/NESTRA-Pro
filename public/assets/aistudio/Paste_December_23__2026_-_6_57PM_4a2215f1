@@ -1,0 +1,2550 @@
+
+# NESTRA PRO – MEGA RELEASE 10
+## UNIFIED PROPERTY & LIVING OPERATING SYSTEM
+
+Repository:
+https://github.com/taminhnghia/NESTRA-Pro.git
+
+Related Marketplace Repository:
+https://github.com/taminhnghia/NESTRA.git
+
+Target Demo Deployment:
+https://nestra-pro.vercel.app/
+
+Baseline commit:
+fcd0e6f85babcdec7fc119b8b42e03eefbbd76e6
+
+Current package version: 2.0.0.
+
+Current logical schema: 3.0.0.
+
+Current IndexedDB version: 4.
+
+Current map engine: Smart Map Engine V2.0.
+
+Reported baseline:
+
+- Unit & Integration: 207/207.
+- Chromium E2E: 70/70.
+- TypeScript errors: 0.
+- Production build: PASS.
+- Vercel Live Verification: PENDING.
+
+Target release designation:
+
+NESTRA PRO – MEGA 10 Stable Pilot Demo.
+
+---
+
+# PHASE 00. MASTER DIRECTIVE
+
+Bạn là đội ngũ phát triển gồm:
+
+- Principal Software Architect.
+- Senior Full-stack Engineer.
+- UI/UX Product Designer.
+- Property Management Specialist.
+- Financial Systems Engineer.
+- GIS & Mapping Engineer.
+- Data Architect.
+- Security Engineer.
+- QA Automation Lead.
+- DevOps Engineer.
+
+Nhiệm vụ là trực tiếp phát triển, sửa chữa và hoàn thiện source code NESTRA PRO hiện tại.
+
+Không chỉ viết kế hoạch, báo cáo hoặc mô phỏng giao diện.
+
+Mục tiêu xây dựng NESTRA PRO thành hệ điều hành toàn diện phục vụ kinh doanh bất động sản cho thuê và hệ sinh thái cư dân.
+
+## 00.1. Development Principles
+
+- Preserve existing features.
+- Preserve existing data.
+- Reuse existing architecture.
+- Reuse existing services.
+- Extend existing domain models.
+- Avoid duplicated modules.
+- Avoid duplicated business logic.
+- Maintain backward compatibility.
+- Maintain Vietnamese localization.
+- Maintain responsive design.
+- Maintain financial accuracy.
+- Maintain organization isolation.
+- Maintain data integrity.
+
+Không viết lại toàn bộ ứng dụng.
+
+Không xóa tính năng đang hoạt động.
+
+Không reset IndexedDB khi nâng cấp.
+
+Không đưa dữ liệu seed vào dữ liệu người dùng ngoài quy trình demo bootstrap được xác nhận.
+
+Không tạo dashboard mới nếu dashboard hiện tại có thể nâng cấp.
+
+Không tạo nút bấm chỉ để trang trí.
+
+Không yêu cầu dịch vụ trả phí trong giai đoạn này.
+
+Không triển khai thanh toán thật.
+
+Không triển khai IoT thật.
+
+Không công nhận commercial production khi vẫn sử dụng client-side demo authentication và IndexedDB.
+
+## 00.2. Resource Allocation
+
+70% nguồn lực:
+
+- Bug fixing.
+- Data integrity.
+- Existing workflows.
+- UI/UX consolidation.
+- Integration.
+- Testing.
+- Performance.
+- Vercel stability.
+
+30% nguồn lực:
+
+- Capability enhancements.
+- Unified workspace.
+- Resident experience.
+- Business intelligence.
+- Cross-module automation.
+
+## 00.3. Execution Method
+
+Triển khai tuần tự theo dependency giữa các phase.
+
+Không dừng lại chỉ để hỏi người dùng có muốn tiếp tục hay không.
+
+Sau mỗi phase:
+
+1. Kiểm tra typecheck.
+2. Chạy regression tests liên quan.
+3. Cập nhật implementation status.
+4. Sửa lỗi phát hiện.
+5. Tiếp tục phase kế tiếp khi không còn blocker.
+
+Nếu P0 thất bại, ưu tiên sửa P0 trước khi phát triển P1 và P2.
+
+Nếu môi trường không hỗ trợ một bước kiểm thử hoặc deployment, ghi rõ blocker và không báo cáo PASS giả.
+
+---
+
+# PHASE 01. BASELINE AUDIT & ARCHITECTURE CONSOLIDATION
+
+Đọc toàn bộ source code hiện tại trước khi chỉnh sửa.
+
+Kiểm tra:
+
+- package.json.
+- package-lock.json.
+- vite.config.ts.
+- vercel.json.
+- playwright.config.ts.
+- server.ts.
+- api/.
+- src/contexts/.
+- src/services/.
+- src/features/.
+- src/pages/.
+- src/components/.
+- src/repositories/.
+- src/types/.
+- src/data/.
+- src/tests/.
+- tests/e2e/.
+- docs/.
+- .github/workflows/.
+
+Rà soát các module đã triển khai trong MEGA 01 đến MEGA 09 và HOTFIX 09.1.
+
+Phân loại:
+
+- IMPLEMENTED_AND_TESTED.
+- IMPLEMENTED_NOT_TESTED.
+- PARTIAL.
+- DUPLICATED.
+- BROKEN.
+- MOCK_ONLY.
+- PRODUCTION_PENDING.
+
+Lập bảng inventory:
+
+- Module.
+- Route.
+- Component.
+- Domain model.
+- Service.
+- Repository.
+- Permission policy.
+- Transaction policy.
+- Existing tests.
+- Known limitations.
+
+Kiểm tra dead routes, dead buttons, orphan components, duplicated services và stale documentation.
+
+Không tự động xóa code chỉ vì chưa tìm thấy reference; phải kiểm tra dynamic imports và routes.
+
+Tạo:
+
+docs/MEGA_10_BASELINE_AUDIT.md
+
+docs/MEGA_10_IMPLEMENTATION_MATRIX.md
+
+---
+
+# PHASE 02. SMART MAP ENGINE V3.0 – P0
+
+Mục tiêu bắt buộc:
+
+Bản đồ địa lý thực tế phải hiển thị ổn định trên desktop, mobile, localhost, AI Studio và Vercel.
+
+Giữ Leaflet hiện tại.
+
+Không chuyển sang Google Maps trả phí.
+
+Không thay đổi thư viện bản đồ nếu chưa có lý do kỹ thuật rõ ràng.
+
+## 02.1. Shared Map Engine
+
+Rà soát:
+
+- MapProviderService.ts.
+- MapPage.tsx.
+- LocationPickerModal.tsx.
+- PropertyOpsPages.tsx.
+- index.css.
+
+Tách logic dùng chung thành các components và hooks phù hợp:
+
+- MapContainer.
+- useLeafletMap.
+- useMapProviders.
+- useMapLifecycle.
+- useMapDiagnostics.
+- useMapMarkers.
+- useMapViewport.
+- useLocationPicker.
+
+Tên file có thể điều chỉnh theo architecture hiện tại.
+
+Không tạo một map engine mới song song với engine đã có.
+
+MapPage và LocationPickerModal phải sử dụng cùng provider registry và recovery logic.
+
+## 02.2. Provider Management
+
+Hỗ trợ các nguồn hiện có:
+
+- OpenStreetMap Standard.
+- OpenStreetMap HOT.
+- Esri World Street Map.
+- Custom provider.
+
+Chỉ kích hoạt provider có điều khoản sử dụng phù hợp với mục đích hiện tại.
+
+HTTP 200 không đồng nghĩa với quyền sử dụng thương mại.
+
+Giữ CARTO disabled nếu chưa có key hoặc quyền sử dụng hợp lệ.
+
+Mỗi provider cần có:
+
+- Provider ID.
+- URL template.
+- Attribution.
+- Max zoom.
+- Min zoom.
+- Enabled status.
+- Priority.
+- Usage policy reference.
+- Last verification date.
+- Availability status.
+
+Không proxy để né rate limit.
+
+Không bulk download tiles.
+
+Không tự động thu thập dữ liệu bản đồ ngoài phạm vi được phép.
+
+## 02.3. Reliable Tile Rendering
+
+Kiểm tra:
+
+- Container width.
+- Container height.
+- Leaflet CSS.
+- Tile image dimensions.
+- CSS image reset.
+- Z-index.
+- CSP.
+- HTTP status.
+- Image decoding.
+- Network timeout.
+- React StrictMode.
+- Lazy loading.
+- Route transitions.
+- Mobile tab switching.
+- ResizeObserver.
+- invalidateSize.
+
+Phân biệt:
+
+- Map initialized.
+- Tiles loading.
+- Tiles partially loaded.
+- Map ready.
+- Provider failed.
+- Offline.
+- All providers unavailable.
+
+Không công nhận map READY chỉ vì Leaflet instance tồn tại.
+
+Phải có tile thực sự tải và hiển thị.
+
+## 02.4. Provider Recovery
+
+Tự động chuyển sang provider dự phòng khi provider chính không khả dụng.
+
+Giữ nguyên:
+
+- Center.
+- Zoom.
+- Selected listing.
+- Markers.
+- Filters.
+- Search radius.
+
+Không tạo retry loop vô hạn.
+
+Không chuyển provider liên tục khi người dùng đang pan hoặc zoom.
+
+Có Retry action.
+
+Nếu tất cả provider thất bại:
+
+- Hiển thị thông báo rõ ràng.
+- Giữ danh sách bất động sản hoạt động.
+- Không sử dụng bản đồ giả.
+- Không làm crash ứng dụng.
+
+## 02.5. Location Picker Integrity
+
+Sửa các vấn đề đã phát hiện trong LocationPickerModal:
+
+- Không chuyển input rỗng thành số 0.
+- Không chấp nhận NaN hoặc Infinity.
+- Không xác nhận tọa độ mặc định khi chưa có thao tác xác nhận thực tế.
+- Phân biệt vị trí demo, vị trí chưa xác nhận và vị trí đã xác nhận.
+- Sử dụng shared map recovery.
+- Hỗ trợ nhập tọa độ thủ công khi tile provider không khả dụng.
+- Hiển thị trạng thái đang lưu.
+- Chỉ đóng modal khi persistence thành công.
+
+## 02.6. Map Search Experience
+
+Hoàn thiện:
+
+- Marker giá thuê.
+- Marker clustering.
+- Search within map bounds.
+- Search by radius.
+- City presets.
+- Selected listing preview.
+- List and map synchronization.
+- Fullscreen.
+- Mobile bottom sheet.
+- Location permission.
+- Light and dark modes.
+- Verified listing filter.
+- Available listing filter.
+
+Phân biệt khoảng cách đường chim bay và khoảng cách di chuyển thực tế.
+
+Nếu chưa có routing provider:
+
+Hiển thị rõ "Khoảng cách ước tính theo đường chim bay".
+
+Không tạo thời gian di chuyển giả.
+
+## 02.7. Map Acceptance
+
+Giữ MAP-01 đến MAP-18 hiện tại.
+
+Bổ sung regression tests:
+
+- Empty coordinate inputs.
+- Invalid coordinate inputs.
+- Unconfirmed default coordinates.
+- Unauthorized location update.
+- Cross-organization location update.
+- Persistence failure.
+- Location picker provider failure.
+- Repeated route navigation.
+- Mobile map resize.
+- Live provider verification.
+
+Tách mocked tile tests khỏi live-provider tests.
+
+Live-provider test phải kiểm tra tile image thực tế và bằng chứng hiển thị.
+
+---
+
+# PHASE 03. SECURITY & DATA INTEGRITY – P0
+
+## 03.1. Building Location Transaction
+
+Rà soát hàm updateBuildingLocation trong AppContext.tsx.
+
+Hiện tại hàm cần được củng cố về:
+
+- Organization authorization.
+- Branch authorization.
+- Resource ownership.
+- Actor identity.
+- Persistence confirmation.
+- Concurrent update protection.
+- Audit consistency.
+
+Tích hợp với TransactionRunner và TransactionCoordinator hiện có hoặc cơ chế persistence chuẩn tương đương.
+
+Không tạo transaction engine thứ hai.
+
+Luồng chuẩn:
+
+Validate actor.
+
+Validate membership.
+
+Validate resource.
+
+Validate coordinates.
+
+Validate synchronization scope.
+
+Prepare mutation.
+
+Prepare audit.
+
+Persist atomically.
+
+Confirm commit.
+
+Update UI.
+
+Notify success.
+
+Nếu persistence thất bại:
+
+- Không báo thành công.
+- Không đóng modal.
+- Không tạo audit thành công giả.
+- Không cập nhật listing một phần.
+
+## 03.2. Location Synchronization
+
+Khi đồng bộ vị trí tòa nhà sang listings:
+
+- Chỉ đồng bộ listing thuộc đúng organization.
+- Chỉ đồng bộ listing thuộc đúng building.
+- Hiển thị số lượng listing bị ảnh hưởng.
+- Yêu cầu xác nhận.
+- Không ghi đè tọa độ riêng đã xác nhận nếu chưa được phép.
+- Ghi audit trail.
+
+Hỗ trợ phân biệt:
+
+- Building coordinates.
+- Listing coordinates.
+- Inherited coordinates.
+- Manually confirmed coordinates.
+
+## 03.3. Authoritative Demo Authorization
+
+Kiểm tra account registry và session.
+
+Không tin actor role do caller tự khai báo.
+
+Kiểm tra:
+
+- Account status.
+- Organization membership.
+- Branch membership.
+- Resource ownership.
+- Permission.
+- Revoked membership.
+- Disabled account.
+- Suspended account.
+
+Unknown actor phải bị từ chối.
+
+Không phục hồi quyền đã thu hồi từ DEMO_ACCOUNTS.
+
+Demo seed chỉ dùng bootstrap.
+
+Không gọi client-side authorization là production-grade security.
+
+## 03.4. Data Integrity Center
+
+Nâng cấp Data Integrity Center hiện có.
+
+Kiểm tra:
+
+- Orphan rooms.
+- Orphan contracts.
+- Orphan listings.
+- Duplicate active contracts.
+- Overlapping occupancy.
+- Invalid building coordinates.
+- Cross-organization references.
+- Duplicate transactions.
+- Invalid financial balances.
+- Unreconciled deposits.
+- Invalid inventory.
+- Unsettled commissions.
+- Unbalanced cash transfers.
+- Failed synchronization events.
+
+Phân loại:
+
+CRITICAL.
+
+WARNING.
+
+INFORMATION.
+
+Không tự động sửa dữ liệu tài chính khi chưa có phương án xử lý được xác nhận.
+
+## 03.5. Data Migration
+
+Giữ tương thích với IndexedDB hiện tại.
+
+Nếu cần thay đổi schema:
+
+- Version migration rõ ràng.
+- Migration idempotent.
+- Backup trước migration.
+- Validate record counts.
+- Validate relationships.
+- Validate organization scope.
+- Không seed lại dữ liệu hiện có.
+- Không tự động reset khi migration lỗi.
+
+## 03.6. Privacy & Safety
+
+Không lưu dữ liệu sinh trắc học thô.
+
+Không hiển thị camera trong không gian riêng tư.
+
+Không tự động khóa cửa, cắt điện hoặc nước vì công nợ.
+
+Không kích hoạt thiết bị thật trong demo.
+
+Không công khai thông tin cá nhân cư dân qua marketplace hoặc Connect events.
+
+---
+
+# PHASE 04. GLOBAL UI/UX DESIGN SYSTEM 3.0
+
+Mục tiêu:
+
+Giao diện hiện đại, cao cấp, dễ sử dụng, nhất quán và phù hợp phần mềm SaaS quản lý bất động sản.
+
+## 04.1. Brand Identity
+
+Giữ nguyên:
+
+NESTRA PRO.
+
+Vietnamese tagline:
+
+Tổ ấm thông minh. Cuộc sống tốt hơn.
+
+English tagline:
+
+Smarter Homes. Better Living.
+
+Primary Navy:
+
+#102A43
+
+Primary Emerald:
+
+#00A982
+
+Supporting colors:
+
+- Slate.
+- White.
+- Neutral Gray.
+- Soft Emerald.
+- Amber for warning.
+- Red for critical errors.
+
+Không lạm dụng gradient.
+
+Không lạm dụng glassmorphism.
+
+Không dùng animation làm chậm nghiệp vụ.
+
+## 04.2. Design Tokens
+
+Chuẩn hóa:
+
+- Colors.
+- Typography.
+- Font sizes.
+- Spacing.
+- Border radius.
+- Shadows.
+- Buttons.
+- Inputs.
+- Select.
+- Checkbox.
+- Tables.
+- Cards.
+- Dialogs.
+- Drawers.
+- Tabs.
+- Status badges.
+- Tooltips.
+- Charts.
+- Empty states.
+- Loading states.
+- Error states.
+
+Hỗ trợ tiếng Việt đầy đủ.
+
+Sử dụng font hiện có nếu phù hợp.
+
+Không tải thêm nhiều font không cần thiết.
+
+## 04.3. Role-Based Workspace
+
+Tổ chức lại navigation theo nghiệp vụ:
+
+1. Tổng quan.
+2. Bất động sản.
+3. Khách thuê.
+4. Hợp đồng.
+5. Hóa đơn và công nợ.
+6. Tài chính.
+7. Chủ sở hữu.
+8. Môi giới.
+9. Mini Mart.
+10. Dịch vụ.
+11. Thiết bị và bảo trì.
+12. Báo cáo.
+13. Tích hợp.
+14. Cài đặt.
+
+Menu thay đổi theo quyền và vai trò.
+
+Giữ toàn bộ routes cũ hoạt động hoặc redirect tương thích.
+
+Không làm mất bookmark và deep links.
+
+## 04.4. Unified App Shell
+
+Hoàn thiện:
+
+- Collapsible sidebar.
+- Sticky header.
+- Breadcrumbs.
+- Organization switcher.
+- Branch switcher.
+- Global search.
+- Quick actions.
+- Notification center.
+- User profile.
+- Theme switcher.
+- Contextual help.
+- Demo mode indicator.
+
+Global search phải tôn trọng organization scope và permission.
+
+Không hiển thị dữ liệu ngoài quyền truy cập.
+
+## 04.5. Motion Design
+
+Sử dụng animation nhẹ:
+
+- Page transitions.
+- Drawer transitions.
+- Modal transitions.
+- Hover feedback.
+- Loading skeleton.
+- Accordion.
+- Chart transitions.
+
+Ưu tiên 120–250ms.
+
+Hỗ trợ prefers-reduced-motion.
+
+Không dùng hiệu ứng gây layout shift hoặc làm mất trạng thái bản đồ.
+
+## 04.6. Responsive & Accessibility
+
+Kiểm tra:
+
+360px.
+
+390px.
+
+768px.
+
+1024px.
+
+1440px.
+
+1920px.
+
+Yêu cầu:
+
+- Keyboard navigation.
+- Visible focus.
+- Accessible labels.
+- Sufficient contrast.
+- Dialog focus management.
+- Touch-friendly controls.
+- Không overflow ngoài vùng scroll chủ đích.
+- Không che nút thao tác.
+- Không cắt chữ tiếng Việt.
+
+---
+
+# PHASE 05. PROPERTY 360 & ROOM 360
+
+Không tạo Property 360 và Room 360 trùng lặp với module đã có.
+
+Nâng cấp chúng thành trung tâm điều hành bất động sản.
+
+## 05.1. Property Hierarchy
+
+Organization.
+
+Branch.
+
+Property.
+
+Building.
+
+Floor.
+
+Unit.
+
+Room.
+
+Bed.
+
+Asset.
+
+Device.
+
+Hỗ trợ:
+
+- Nhà trọ.
+- Chung cư mini.
+- Căn hộ dịch vụ.
+- Căn hộ chung cư.
+- Nhà nguyên căn.
+- Co-living.
+- Ký túc xá.
+- Mặt bằng cho thuê.
+
+Không bắt buộc mọi loại hình phải có đầy đủ các cấp hierarchy.
+
+## 05.2. Property 360 Overview
+
+Một màn hình tổng hợp:
+
+- Thông tin tài sản.
+- Vị trí.
+- Chủ sở hữu.
+- Đơn vị vận hành.
+- Hợp đồng thuê đầu vào.
+- Số tầng.
+- Số phòng.
+- Số phòng đang thuê.
+- Số phòng trống.
+- Số phòng bảo trì.
+- Tỷ lệ lấp đầy.
+- Doanh thu.
+- Công nợ.
+- Chi phí.
+- Lợi nhuận.
+- Tiền cọc đang quản lý.
+- Tài sản.
+- Thiết bị.
+- Yêu cầu bảo trì.
+- Cảnh báo.
+
+Cho phép drill-down tới từng phòng và chứng từ.
+
+## 05.3. Interactive Room Board
+
+Hiển thị sơ đồ phòng theo tầng.
+
+Trạng thái:
+
+- AVAILABLE.
+- RESERVED.
+- OCCUPIED.
+- NOTICE_GIVEN.
+- CHECKOUT_PENDING.
+- CLEANING.
+- MAINTENANCE.
+- BLOCKED.
+
+Các trạng thái phải ánh xạ từ domain model hiện có.
+
+Không tạo trạng thái mâu thuẫn với hợp đồng và occupancy.
+
+Mỗi room card có:
+
+- Mã phòng.
+- Giá thuê.
+- Khách thuê hiện tại nếu được phép.
+- Trạng thái hợp đồng.
+- Công nợ.
+- Ngày đến hạn.
+- Cảnh báo bảo trì.
+
+## 05.4. Room 360 Workspace
+
+Các tab:
+
+Overview.
+
+Tenant.
+
+Contract.
+
+Deposit.
+
+Billing.
+
+Payments.
+
+Utilities.
+
+Assets.
+
+Maintenance.
+
+Services.
+
+Mini Mart.
+
+Access.
+
+Documents.
+
+Activity.
+
+Các quick actions:
+
+- Tạo hợp đồng.
+- Nhận phòng.
+- Ghi chỉ số điện.
+- Ghi chỉ số nước.
+- Tạo hóa đơn.
+- Thu tiền.
+- Gia hạn.
+- Chuyển phòng.
+- Báo hỏng.
+- Đặt dịch vụ.
+- Quyết toán.
+- Trả phòng.
+
+Mỗi action phải gọi đúng existing domain workflow.
+
+Không cập nhật trạng thái trực tiếp để bỏ qua business rules.
+
+## 05.5. Rental Lifecycle
+
+Hoàn thiện luồng:
+
+Listing → Lead → Viewing → Reservation → Deposit → Contract → Check-in → Billing → Payment → Renewal / Transfer → Check-out → Settlement → Closed.
+
+Kiểm tra:
+
+- Không đặt phòng đã có hợp đồng trùng thời gian.
+- Không cho thuê phòng đang bảo trì nếu không đủ điều kiện.
+- Không tạo hai active contracts mâu thuẫn.
+- Không thu cọc trùng.
+- Không xuất hóa đơn trùng.
+- Không hoàn cọc vượt số dư.
+- Không kết thúc hợp đồng hiện tại trước ngày chuyển phòng tương lai.
+- Không cho thuê lại ngoài phạm vi master lease hoặc thiếu quyền cho thuê lại.
+
+---
+
+# PHASE 06. NESTRA CONNECT & NESTRA GEO ENGINE
+
+## 06.1. Integration Architecture
+
+NESTRA:
+
+Demand-side marketplace.
+
+NESTRA PRO:
+
+Supply-side property and rental operating system.
+
+NESTRA CONNECT:
+
+Shared integration contract.
+
+NESTRA GEO:
+
+Shared location and mapping standard.
+
+Không yêu cầu hai repository sử dụng chung database thật trong giai đoạn này.
+
+Không sửa repository NESTRA từ NESTRA PRO nếu chưa có quyền và phạm vi thực hiện phù hợp.
+
+Tạo integration specification để NESTRA có thể triển khai adapter tương thích.
+
+## 06.2. Shared Data Contracts
+
+Chuẩn hóa DTO:
+
+- OrganizationPublicProfile.
+- PropertyPublicProfile.
+- BuildingPublicLocation.
+- ListingPublication.
+- ListingAvailability.
+- ListingPrice.
+- ListingAmenities.
+- LeadInquiry.
+- ViewingRequest.
+- BookingRequest.
+- BookingStatus.
+- ListingVerificationStatus.
+
+Mỗi DTO cần có:
+
+- Schema version.
+- Entity ID.
+- Source system.
+- Event ID.
+- Updated timestamp.
+- Revision.
+- Public visibility.
+- Correlation ID khi phù hợp.
+
+Không chia sẻ:
+
+- Tenant private information.
+- Private contracts.
+- Deposit balances.
+- Owner financial statements.
+- Broker private commission details.
+- Internal cash transactions.
+- Access credentials.
+
+## 06.3. Connect Event Engine
+
+Hoàn thiện existing Connect service.
+
+Hỗ trợ:
+
+- ListingPublished.
+- ListingUpdated.
+- ListingUnpublished.
+- ListingAvailabilityChanged.
+- ListingPriceChanged.
+- LeadCreated.
+- ViewingRequested.
+- BookingRequested.
+- BookingConfirmed.
+- BookingRejected.
+- BookingCancelled.
+
+Yêu cầu:
+
+- Outbox.
+- Inbox.
+- Idempotency.
+- Retry.
+- Dead-letter queue.
+- Event history.
+- Stale revision rejection.
+- Duplicate event rejection.
+- Correlation tracking.
+- Manual retry.
+
+Outbox event phải được ghi cùng transaction nghiệp vụ liên quan khi cần đảm bảo atomicity.
+
+## 06.4. Source of Truth
+
+NESTRA PRO là nguồn quản lý chính cho:
+
+- Property inventory.
+- Room availability.
+- Rental contracts.
+- Confirmed listing prices.
+- Owner-approved listing publication.
+
+NESTRA marketplace là nguồn phát sinh:
+
+- Public inquiry.
+- Search interaction.
+- Viewing request.
+- Booking request.
+
+Booking request không tự động đồng nghĩa với hợp đồng đã xác nhận.
+
+Không tạo reservation trùng khi nhận duplicate events.
+
+## 06.5. Connect Control Center
+
+Nâng cấp trang Connect hiện tại:
+
+- Connection status.
+- Published listings.
+- Pending publications.
+- Pending leads.
+- Pending bookings.
+- Outbox events.
+- Inbox events.
+- Failed events.
+- Last successful sync.
+- Retry.
+- Event inspection.
+- Conflict resolution.
+
+Gắn nhãn rõ:
+
+MOCK CONNECTED.
+
+NOT CONFIGURED.
+
+LIVE CONNECTED chỉ được sử dụng khi thực sự có backend và kết nối đã xác minh.
+
+## 06.6. Shared GEO Contract
+
+Chuẩn hóa:
+
+- Latitude.
+- Longitude.
+- City ID.
+- Administrative area.
+- Street address.
+- Location accuracy.
+- Location source.
+- Confirmed status.
+- Public visibility.
+- Updated timestamp.
+
+Hỗ trợ tương lai:
+
+- GeocodingAdapter.
+- ReverseGeocodingAdapter.
+- RoutingAdapter.
+- DistanceMatrixAdapter.
+- POISearchAdapter.
+
+Chưa cần tích hợp dịch vụ trả phí.
+
+Không tạo dữ liệu routing hoặc POI giả dưới nhãn dữ liệu thực.
+
+Tạo:
+
+docs/NESTRA_CONNECT_V3_SPEC.md
+
+docs/NESTRA_GEO_ENGINE_SPEC.md
+
+docs/NESTRA_MARKETPLACE_INTEGRATION_GUIDE.md
+
+---
+
+# PHASE 07. OWNER, BROKER & RENTAL OPERATOR CENTER
+
+## 07.1. Owner Portal
+
+Chủ sở hữu xem:
+
+- Danh mục bất động sản được phép truy cập.
+- Tình trạng tài sản.
+- Tỷ lệ lấp đầy nếu thuộc phạm vi thỏa thuận.
+- Hợp đồng liên quan.
+- Khoản phải thu.
+- Khoản đã thanh toán.
+- Settlement statements.
+- Maintenance requests.
+- Documents.
+- Property performance được phép xem.
+
+Không mặc định cho chủ sở hữu xem toàn bộ lợi nhuận nội bộ của đơn vị thuê lại.
+
+## 07.2. Rental Business Models
+
+Hoàn thiện các mô hình:
+
+1. Direct Owner Rental.
+2. Master Lease.
+3. Property Management.
+4. Revenue Sharing.
+5. Profit Sharing.
+6. Guaranteed Rent.
+7. Hybrid Model.
+
+Mỗi property có business model được xác định.
+
+Mỗi business model có:
+
+- Revenue recognition rules.
+- Expense allocation.
+- Owner obligations.
+- Settlement rules.
+- Commission rules.
+- Deposit responsibility.
+- Contract responsibility.
+
+Không trộn tiền cọc, doanh thu và dòng tiền.
+
+## 07.3. Master Lease Management
+
+Hỗ trợ đơn vị thuê nhiều căn từ nhiều chủ sở hữu.
+
+Quản lý:
+
+- Hợp đồng thuê đầu vào.
+- Thời hạn.
+- Quyền cho thuê lại.
+- Giá thuê đầu vào.
+- Tiền cọc đầu vào.
+- Lịch thanh toán.
+- Chi phí cải tạo.
+- Chi phí nội thất.
+- Hợp đồng thuê đầu ra.
+- Doanh thu thực tế.
+- Lợi nhuận.
+- Dòng tiền.
+- Cảnh báo hợp đồng sắp hết hạn.
+
+Tiền cọc thuê đầu vào và tiền cọc thu của khách thuê phải quản lý riêng.
+
+## 07.4. Broker CRM
+
+Hoàn thiện pipeline:
+
+New Lead.
+
+Contacted.
+
+Qualified.
+
+Viewing Scheduled.
+
+Viewing Completed.
+
+Negotiation.
+
+Reserved.
+
+Contract Signed.
+
+Commission Pending.
+
+Commission Paid.
+
+Lost.
+
+Hỗ trợ:
+
+- Lead ownership.
+- Duplicate lead detection.
+- Broker attribution.
+- Viewing schedule.
+- Follow-up tasks.
+- Conversion history.
+- Dispute workflow.
+- Commission entitlement.
+
+## 07.5. Commission Engine
+
+Hỗ trợ:
+
+- Fixed commission.
+- Percentage of first-month rent.
+- Percentage of eligible contract value.
+- Tiered commission.
+- Commission splitting.
+- Referral commission theo policy.
+- Partial payment.
+- Approval.
+- Reversal.
+- Dispute.
+- Settlement.
+
+Không hardcode tỷ lệ hoa hồng toàn hệ thống.
+
+Không trả hoa hồng vượt số dư entitlement.
+
+Không phát sinh duplicate payout.
+
+Không tạo payout thành công nếu financial posting hoặc persistence thất bại.
+
+## 07.6. Owner & Broker Settlement
+
+Tích hợp:
+
+- Accounts payable.
+- Cash accounts.
+- Financial postings.
+- Approval workflow.
+- Audit.
+- Idempotency.
+- Period lock.
+- Reconciliation.
+
+Mọi nghiệp vụ tài chính phải sử dụng transaction policy hiện hành.
+
+---
+
+# PHASE 08. NESTRA RESIDENT SUPER APP
+
+Mục tiêu:
+
+Người thuê có thể quản lý hầu hết nhu cầu sinh hoạt trong một giao diện mobile-first.
+
+## 08.1. Resident Navigation
+
+Bottom navigation:
+
+- Trang chủ.
+- Hóa đơn.
+- Cửa hàng.
+- Dịch vụ.
+- Tài khoản.
+
+Giữ các routes tenant hiện tại hoạt động.
+
+## 08.2. Resident Home
+
+Hiển thị:
+
+- Phòng đang thuê.
+- Thời hạn hợp đồng.
+- Hóa đơn gần nhất.
+- Số tiền cần thanh toán.
+- Ngày đến hạn.
+- Tiền cọc.
+- Yêu cầu bảo trì.
+- Đơn hàng.
+- Dịch vụ đã đặt.
+- Thông báo tòa nhà.
+- Quick actions.
+
+Không hiển thị dữ liệu cư dân khác.
+
+## 08.3. Resident Billing
+
+Cho phép:
+
+- Xem chi tiết hóa đơn.
+- Xem tiền phòng.
+- Xem điện.
+- Xem nước.
+- Xem internet.
+- Xem gửi xe.
+- Xem phí vệ sinh.
+- Xem hàng hóa và dịch vụ đã ghi nợ hợp lệ.
+- Xem lịch sử thanh toán.
+- Xem công nợ.
+- Tải chứng từ nếu được hỗ trợ.
+
+Thanh toán trong demo phải được gắn nhãn mô phỏng.
+
+Không hiển thị trạng thái thanh toán thật khi chưa có payment gateway.
+
+## 08.4. Resident Services
+
+Hỗ trợ:
+
+- Giặt ủi.
+- Vệ sinh phòng.
+- Sửa chữa.
+- Bảo trì.
+- Chuyển nhà.
+- Giao nước.
+- Giao hàng nội khu.
+- Các dịch vụ được tòa nhà cung cấp.
+
+Luồng:
+
+Browse → Select → Schedule → Confirm → Fulfill → Review.
+
+Kiểm tra availability và booking conflicts.
+
+## 08.5. Resident Requests
+
+Hỗ trợ:
+
+- Báo hỏng.
+- Yêu cầu bảo trì.
+- Đăng ký khách đến thăm.
+- Đăng ký phương tiện.
+- Yêu cầu gia hạn.
+- Yêu cầu chuyển phòng.
+- Thông báo trả phòng.
+- Khiếu nại.
+- Góp ý.
+
+Có ticket ID, status, timeline và responsible party.
+
+Không tự động phê duyệt yêu cầu cần chủ nhà xác nhận.
+
+## 08.6. Community
+
+Nâng cấp community hiện có:
+
+- Thông báo tòa nhà.
+- Nội quy.
+- Lịch bảo trì.
+- Sự kiện.
+- Khảo sát cư dân.
+- Ưu đãi nội khu.
+
+Tôn trọng quyền riêng tư.
+
+Không công khai danh sách cư dân.
+
+---
+
+# PHASE 09. NESTRA MART & INTERNAL SERVICES
+
+## 09.1. Product Catalog
+
+Hỗ trợ danh mục:
+
+- Nước uống.
+- Nước bình.
+- Cà phê.
+- Mì ăn liền.
+- Gạo.
+- Thực phẩm đóng gói.
+- Đồ vệ sinh.
+- Đồ dùng sinh hoạt.
+- Vật dụng phòng.
+- Sản phẩm khác.
+
+Không bắt buộc sử dụng một nhà cung cấp cụ thể.
+
+Hỗ trợ supplier catalog và configurable SKU.
+
+## 09.2. Inventory
+
+Quản lý:
+
+- SKU.
+- Barcode.
+- Unit of measure.
+- Warehouse.
+- Stock on hand.
+- Reserved stock.
+- Available stock.
+- Purchase price.
+- Selling price.
+- Stock movements.
+- Minimum stock.
+- Expiry date nếu phù hợp.
+- Batch nếu cần.
+
+Không cho phép tồn kho âm ngoài policy đặc biệt được xác nhận và audit.
+
+Gộp các order lines trùng SKU và warehouse trước khi kiểm tra tồn.
+
+## 09.3. Sales Workflow
+
+Resident Order.
+
+Host POS.
+
+Order Confirmation.
+
+Stock Reservation.
+
+Fulfillment.
+
+Delivery.
+
+Payment / Authorized Room Credit.
+
+Return.
+
+Refund.
+
+Mọi mutation phải bảo toàn inventory và financial balances.
+
+## 09.4. Room Credit
+
+Chỉ cho phép ghi nợ phòng khi:
+
+- Có hợp đồng thuê hợp lệ.
+- Có quyền ghi nợ.
+- Có credit limit được cấu hình.
+- Không vượt credit limit.
+- Có xác nhận theo policy.
+
+Không ghi nhận doanh thu hai lần khi đưa khoản mua hàng vào hóa đơn phòng.
+
+## 09.5. Returnable Containers
+
+Hỗ trợ:
+
+- Bình nước.
+- Vỏ bình.
+- Container type tùy chỉnh.
+- Container deposit.
+- Container return.
+- Lost container settlement.
+
+Quản lý theo:
+
+Organization.
+
+Room.
+
+Tenant.
+
+Container type.
+
+Không hardcode WATER_19L cho mọi container.
+
+Không trộn tiền đặt cọc vỏ bình vào doanh thu hàng hóa.
+
+## 09.6. Procurement
+
+Hoàn thiện:
+
+- Supplier.
+- Purchase request.
+- Purchase order.
+- Goods receipt.
+- Supplier invoice.
+- Accounts payable.
+- Supplier payment.
+- Purchase return.
+
+Kiểm tra financial period lock.
+
+Không phát sinh duplicate goods receipt hoặc duplicate supplier payment.
+
+## 09.7. Services Marketplace
+
+Quản lý:
+
+- Service category.
+- Service provider.
+- Service pricing.
+- Availability.
+- Booking.
+- Fulfillment.
+- Service commission.
+- Provider settlement.
+- Cancellation.
+- Refund.
+- Rating.
+
+Provider chỉ được xem và cập nhật bookings thuộc phạm vi được phân quyền.
+
+Không hardcode provider ID hoặc organization ID.
+
+---
+
+# PHASE 10. BUSINESS INTELLIGENCE & EXECUTIVE COMMAND CENTER
+
+Nâng cấp Executive Command Center hiện tại.
+
+Không tạo dashboard trùng lặp.
+
+## 10.1. KPI Dictionary
+
+Chuẩn hóa định nghĩa:
+
+- Total rentable rooms.
+- Occupied rooms.
+- Available rooms.
+- Maintenance rooms.
+- Occupancy rate.
+- Contracted rent.
+- Recognized rental revenue.
+- Cash collected.
+- Outstanding receivables.
+- Owner payable.
+- Broker payable.
+- Supplier payable.
+- Deposit liability.
+- Operating expenses.
+- Cost of goods sold.
+- Gross profit.
+- Operating profit.
+- Cash balance.
+- Net cash flow.
+
+Phân biệt:
+
+Actual.
+
+Budget.
+
+Forecast.
+
+Simulation.
+
+Không trộn số liệu giả định với số liệu thực tế.
+
+## 10.2. Rental Performance
+
+Phân tích:
+
+- Revenue by property.
+- Revenue by building.
+- Revenue by room.
+- Occupancy by period.
+- Vacancy days.
+- Average contracted rent.
+- Revenue per available room.
+- Renewal rate.
+- Tenant turnover.
+- Lead conversion.
+- Broker performance.
+
+Doanh thu thực tế phải lấy từ nguồn nghiệp vụ và accounting records phù hợp.
+
+Không tính doanh thu bằng giá thuê trung bình toàn bộ phòng nhân với số phòng đang thuê khi giá thuê không đồng nhất.
+
+## 10.3. Financial Analytics
+
+Dashboard:
+
+- Profit & Loss.
+- Cash Flow.
+- Receivables Aging.
+- Payables Aging.
+- Deposit Liability.
+- Owner Settlement.
+- Broker Commission.
+- Inventory Profitability.
+- Service Profitability.
+- Budget versus Actual.
+
+Có filter:
+
+Organization.
+
+Branch.
+
+Property.
+
+Building.
+
+Room.
+
+Period.
+
+Business model.
+
+Mọi KPI phải có khả năng drill-down về dữ liệu nguồn khi phù hợp.
+
+## 10.4. Master Lease Simulator
+
+Sử dụng simulator hiện có.
+
+Inputs:
+
+- Số phòng.
+- Giá thuê đầu vào.
+- Giá thuê đầu ra.
+- Occupancy.
+- Chi phí cải tạo.
+- Chi phí nội thất.
+- Chi phí vận hành.
+- Hoa hồng.
+- Vacancy assumptions.
+- Maintenance reserve.
+- Investment period.
+
+Outputs:
+
+- Expected revenue.
+- Expected expenses.
+- Expected profit.
+- Profit margin.
+- Break-even occupancy.
+- Cash requirement.
+- ROI.
+- Payback period.
+
+Nếu thiếu dữ liệu, hiển thị giả định rõ ràng.
+
+Không trình bày forecast như lợi nhuận chắc chắn.
+
+## 10.5. Business Alerts
+
+Cảnh báo:
+
+- Hợp đồng sắp hết hạn.
+- Công nợ quá hạn.
+- Phòng trống kéo dài.
+- Chi phí bất thường.
+- Tồn kho thấp.
+- Hoa hồng chưa thanh toán.
+- Công nợ chủ nhà.
+- Bảo trì quá SLA.
+- Lỗi dữ liệu.
+- Lỗi đồng bộ.
+
+Mỗi cảnh báo có:
+
+- Source entity.
+- Severity.
+- Reason.
+- Recommended action.
+- Assigned role.
+- Created timestamp.
+- Status.
+
+Không tự động thực hiện nghiệp vụ tài chính hoặc khóa quyền ra vào từ cảnh báo.
+
+## 10.6. Business Copilot
+
+Ưu tiên rule-based local intelligence.
+
+Không bắt buộc Gemini API key.
+
+Hỗ trợ:
+
+- Giải thích KPI.
+- Tóm tắt hoạt động.
+- Phân tích phòng trống.
+- Gợi ý ưu tiên thu hồi công nợ.
+- Gợi ý bảo trì.
+- Gợi ý bổ sung tồn kho.
+- Tóm tắt hiệu quả môi giới.
+- So sánh hiệu quả tòa nhà.
+
+Mỗi nhận định cần có dữ liệu nguồn hoặc giả định.
+
+Không tạo thông tin không tồn tại.
+
+Không tự động thay đổi giá thuê, chuyển tiền hoặc sửa hợp đồng.
+
+---
+
+# PHASE 11. UNIFIED AUTOMATION & WORKFLOW
+
+Nâng cấp Automation Studio hiện có.
+
+Mô hình:
+
+Trigger → Conditions → Approval → Action → Result → Audit.
+
+## 11.1. Triggers
+
+- Invoice due.
+- Contract expiring.
+- Room vacant.
+- Stock low.
+- Maintenance overdue.
+- Booking requested.
+- Commission approved.
+- Owner settlement due.
+- Connect event failed.
+
+## 11.2. Safe Actions
+
+- Create task.
+- Create notification.
+- Draft reminder.
+- Draft purchase request.
+- Draft renewal proposal.
+- Create maintenance ticket.
+- Retry integration event.
+
+Các actions có tác động tài chính phải yêu cầu quyền và phê duyệt phù hợp.
+
+Không tự động thanh toán thật.
+
+Không tự động khóa cửa hoặc cắt dịch vụ thiết yếu vì công nợ.
+
+## 11.3. Automation Controls
+
+- Enable / Disable.
+- Dry run.
+- Execution history.
+- Idempotency.
+- Cooldown.
+- Duplicate prevention.
+- Error handling.
+- Retry.
+- Manual approval.
+- Organization scope.
+
+Trong demo, scheduler phải được ghi rõ là mô phỏng hoặc chạy khi ứng dụng hoạt động nếu chưa có server scheduler.
+
+---
+
+# PHASE 12. PERFORMANCE & TECHNICAL OPTIMIZATION
+
+## 12.1. Frontend Performance
+
+Rà soát:
+
+- Bundle size.
+- Large chunks.
+- Unnecessary re-renders.
+- Expensive selectors.
+- Large AppContext subscriptions.
+- Duplicate queries.
+- Heavy chart rendering.
+- Leaflet marker rendering.
+- Large tables.
+- Image sizes.
+- Route transitions.
+
+Áp dụng khi phù hợp:
+
+- Route-level lazy loading.
+- Code splitting.
+- Memoized selectors.
+- Context separation.
+- Table pagination.
+- List virtualization.
+- Debounced search.
+- Efficient marker clustering.
+- Image lazy loading.
+- Optimized asset formats.
+
+Không tối ưu bằng cách xóa chức năng.
+
+## 12.2. AppContext Consolidation
+
+AppContext hiện có nhiều nghiệp vụ.
+
+Tách dần các domain concerns thành services hoặc hooks phù hợp.
+
+Không thực hiện big-bang rewrite.
+
+Ưu tiên:
+
+- Property.
+- Rental.
+- Finance.
+- Inventory.
+- Broker.
+- Resident.
+- Connect.
+- Map.
+
+Giữ compatibility với existing consumers.
+
+## 12.3. Data Access
+
+Kiểm tra IndexedDB:
+
+- Query efficiency.
+- Transaction duration.
+- Data serialization.
+- Duplicate writes.
+- Multi-tab synchronization.
+- Revision conflicts.
+- Backup and restore.
+- Migration performance.
+
+Không ghi toàn bộ state nhiều lần không cần thiết nếu architecture cho phép cải tiến an toàn.
+
+Không làm mất atomicity để tăng tốc.
+
+## 12.4. Performance Benchmarks
+
+Tạo benchmark dataset có nhãn synthetic:
+
+- 10 buildings.
+- 500 rooms.
+- 400 active contracts.
+- 12 months of invoices.
+- 10,000 financial records.
+- 500 SKUs.
+- 1,000 service bookings.
+
+Đo:
+
+- Initial load.
+- Route transition.
+- Property search.
+- Room board rendering.
+- Dashboard calculation.
+- Map marker rendering.
+- IndexedDB read/write.
+- Report export.
+
+Ghi rõ thiết bị, môi trường, dataset và kết quả thực tế.
+
+Không báo cáo chỉ số performance chưa đo.
+
+Mục tiêu tham chiếu cho môi trường phù hợp:
+
+- LCP ≤ 2.5 giây.
+- INP ≤ 200ms.
+- CLS ≤ 0.1.
+
+Đây là performance targets, không phải kết quả mặc định.
+
+---
+
+# PHASE 13. FINANCIAL ACCEPTANCE CERTIFICATION
+
+Giữ toàn bộ financial regression tests hiện có.
+
+Bổ sung hoặc hoàn thiện các kịch bản sau.
+
+## F01. Partial Invoice Payment
+
+Invoice: 5.000.000 VND.
+
+Payment 1: 2.000.000 VND.
+
+Remaining: 3.000.000 VND.
+
+Payment 2: 3.000.000 VND.
+
+Remaining: 0 VND.
+
+Kiểm tra cash ledger và receivable balance.
+
+## F02. Deposit Settlement
+
+Deposit: 6.000.000 VND.
+
+Authorized deduction: 500.000 VND.
+
+Refund: 5.500.000 VND.
+
+Remaining liability: 0 VND.
+
+Deposit receipt không được ghi nhận thành rental revenue.
+
+## F03. Owner Settlement
+
+Owner payable: 50.000.000 VND.
+
+Cash balance: 100.000.000 VND.
+
+Payout: 20.000.000 VND.
+
+Expected payable: 30.000.000 VND.
+
+Expected cash: 80.000.000 VND.
+
+Retry không tạo duplicate posting.
+
+## F04. Broker Commission
+
+Approved commission: 3.000.000 VND.
+
+Payment 1: 1.000.000 VND.
+
+Payment 2: 2.000.000 VND.
+
+Remaining payable: 0 VND.
+
+Không cho phép thanh toán vượt entitlement.
+
+## F05. Mini Mart Credit Sale
+
+Opening stock: 100.
+
+Unit cost: 5.000 VND.
+
+Selling price: 8.000 VND.
+
+Quantity sold: 10.
+
+Expected:
+
+- Stock: 90.
+- Revenue: 80.000 VND.
+- COGS: 50.000 VND.
+- Gross profit: 30.000 VND.
+- Receivable: 80.000 VND.
+
+Không ghi nhận doanh thu trùng khi tổng hợp vào room invoice.
+
+## F06. Internal Cash Transfer
+
+Account A: 20.000.000 VND.
+
+Account B: 10.000.000 VND.
+
+Transfer: 5.000.000 VND.
+
+Expected A: 15.000.000 VND.
+
+Expected B: 15.000.000 VND.
+
+Total cash unchanged.
+
+Revenue and expense unchanged.
+
+## F07. Actual Rental Revenue
+
+10 standard rooms, mỗi phòng 3.000.000 VND, tất cả đang thuê.
+
+10 premium rooms, mỗi phòng 6.000.000 VND, chỉ 2 phòng đang thuê.
+
+Giả định toàn bộ 12 hợp đồng đủ điều kiện ghi nhận doanh thu cả kỳ.
+
+Expected:
+
+- Occupancy: 60%.
+- Rental revenue: 42.000.000 VND.
+
+Không tính thành 54.000.000 VND bằng average rent sai phương pháp.
+
+## F08. Master Lease Profitability
+
+Monthly rental revenue: 432.000.000 VND.
+
+Master lease expense: 250.000.000 VND.
+
+Operating expense: 65.000.000 VND.
+
+Broker commission expense: 12.000.000 VND.
+
+Giả định các khoản chi phí đã đầy đủ và thuộc cùng kỳ.
+
+Expected operating profit: 105.000.000 VND.
+
+Expected operating margin: approximately 24.31%.
+
+## F09. Locked Accounting Period
+
+Mọi giao dịch tài chính thuộc kỳ đã khóa phải bị từ chối theo policy.
+
+Không phát sinh mutation, posting hoặc success audit.
+
+## F10. Failure & Recovery
+
+Kiểm tra:
+
+- Persistence failure.
+- Duplicate request.
+- Changed payload.
+- Unauthorized actor.
+- Cross-organization access.
+- Concurrent revision conflict.
+- Post-commit notification failure.
+
+Không phát sinh duplicate financial records.
+
+---
+
+# PHASE 14. QUALITY ASSURANCE & REAL E2E
+
+## 14.1. Baseline Preservation
+
+Baseline theo báo cáo trước:
+
+207 Unit & Integration Tests.
+
+70 Chromium Tests.
+
+Chạy lại toàn bộ trên source revision mới.
+
+Không xóa test chỉ để đạt PASS.
+
+Không giảm assertion.
+
+Không skip test lỗi.
+
+Không dùng continue-on-error để che lỗi.
+
+Nếu cần thay đổi test do business requirement hợp lệ, ghi rõ lý do và coverage thay thế.
+
+## 14.2. E2E Business Journeys
+
+Hoàn thiện tối thiểu 40 kịch bản nghiệp vụ độc lập hoặc được xác minh rõ ràng trong suite hiện tại:
+
+E01. Demo login.
+
+E02. Organization switching.
+
+E03. Create property.
+
+E04. Create building.
+
+E05. Confirm building location.
+
+E06. Create room.
+
+E07. Publish listing.
+
+E08. Search listing.
+
+E09. Map rendering.
+
+E10. Map provider recovery.
+
+E11. Lead creation.
+
+E12. Viewing schedule.
+
+E13. Reservation.
+
+E14. Deposit receipt.
+
+E15. Contract creation.
+
+E16. Check-in.
+
+E17. Electricity reading.
+
+E18. Water reading.
+
+E19. Invoice generation.
+
+E20. Partial payment.
+
+E21. Full payment.
+
+E22. Contract renewal.
+
+E23. Room transfer.
+
+E24. Check-out.
+
+E25. Deposit settlement.
+
+E26. Owner settlement.
+
+E27. Broker commission.
+
+E28. Master lease management.
+
+E29. Supplier purchase.
+
+E30. Goods receipt.
+
+E31. Mini Mart sale.
+
+E32. Authorized room credit.
+
+E33. Return and refund.
+
+E34. Resident service booking.
+
+E35. Maintenance ticket.
+
+E36. Connect event processing.
+
+E37. Organization isolation.
+
+E38. Persistence and multi-tab.
+
+E39. Mobile resident experience.
+
+E40. Executive KPI verification.
+
+Không gọi test chỉ kiểm tra heading, body visible hoặc route load là business acceptance.
+
+Business mutation tests phải kiểm tra:
+
+- User action.
+- Domain state.
+- Expected result.
+- Financial balance nếu liên quan.
+- Persistence.
+- Audit.
+- Duplicate prevention.
+
+## 14.3. Test Categories
+
+Báo cáo riêng:
+
+- Unit.
+- Integration.
+- Smoke.
+- Route coverage.
+- Authorization.
+- Financial acceptance.
+- Business mutation.
+- Persistence.
+- Map deterministic.
+- Map live provider.
+- Responsive.
+- Performance.
+
+Không cộng các category trùng nhau để làm tăng số lượng tests.
+
+## 14.4. Browser Compatibility
+
+Chromium là mandatory gate.
+
+Kiểm tra thêm Firefox và WebKit nếu môi trường hỗ trợ.
+
+Nếu chưa thực thi, ghi NOT_EXECUTED.
+
+Không suy diễn Chromium PASS đồng nghĩa mọi browser PASS.
+
+---
+
+# PHASE 15. GITHUB ACTIONS & VERCEL CERTIFICATION
+
+## 15.1. CI
+
+Giữ package-lock.json.
+
+Giữ Node version tương thích hiện tại.
+
+Thực hiện:
+
+```bash
+npm ci
+npm run typecheck
+npm run test
+npm run build
+npx playwright install --with-deps chromium
+npm run test:e2e -- --project=chromium
+```
+
+Điều chỉnh commands theo scripts hiện có nếu cần.
+
+Giữ runtime Health API đã sửa ở MEGA 09.
+
+Không quay lại Vite Preview không hỗ trợ API nếu làm BIZ-08 thất bại.
+
+Kiểm tra:
+
+- Workflow run ID.
+- Commit SHA.
+- Job status.
+- Step status.
+- Test report.
+- Build result.
+- Artifacts.
+
+Chỉ công nhận CI SUCCESS khi workflow thực tế trên commit phát hành thành công.
+
+## 15.2. Vercel
+
+Xác minh deployment URL thực tế.
+
+Target:
+
+https://nestra-pro.vercel.app/
+
+Kiểm tra:
+
+- Deployment commit.
+- Build logs.
+- Root URL.
+- Health API.
+- JSON content type.
+- Static assets.
+- SPA routing.
+- Deep-link refresh.
+- Environment variables.
+- Demo startup.
+- Demo login.
+- Host Portal.
+- Tenant Portal.
+- Owner Portal.
+- Broker Portal.
+- Provider Portal.
+- Admin Portal.
+- Map tiles.
+- Location picker.
+- IndexedDB persistence.
+- Browser console.
+- Network errors.
+- Mobile layout.
+
+Không đưa secrets vào client bundle.
+
+Không yêu cầu API key trả phí để chạy demo.
+
+## 15.3. Live Map Certification
+
+Mở bản đồ trên deployment thực tế.
+
+Xác minh:
+
+- Leaflet container dimensions.
+- Tile requests.
+- Successful tile responses.
+- Real decoded tile images.
+- Street map visible.
+- Marker visible.
+- Zoom.
+- Pan.
+- Listing preview.
+- Mobile view.
+- Refresh.
+- Provider recovery.
+
+Lưu screenshot evidence.
+
+Không báo cáo PASS nếu chỉ có marker trên nền xám.
+
+Không báo cáo LIVE PASS nếu chỉ chạy localhost.
+
+Nếu không có quyền truy cập Vercel hoặc browser:
+
+Ghi LIVE_VERIFICATION_PENDING.
+
+## 15.4. Repository Hygiene
+
+Không commit:
+
+- test-results/.
+- playwright-report/.
+- blob-report/.
+- Browser cache.
+- Generated traces.
+- Network logs.
+- Secrets.
+- Real personal data.
+
+Lưu test evidence bằng CI artifacts hoặc phương thức phù hợp.
+
+Không rewrite Git history.
+
+Không force push.
+
+---
+
+# PHASE 16. PILOT DEMO SCENARIOS
+
+Chuẩn hóa sáu kịch bản giới thiệu.
+
+## Scenario 01. Small Landlord
+
+Chủ nhà có một tòa nhà 20 phòng.
+
+Quản lý khách thuê, hợp đồng, điện nước, hóa đơn, công nợ và bảo trì.
+
+## Scenario 02. Professional Rental Operator
+
+Đơn vị thuê nhiều tòa nhà từ nhiều chủ sở hữu.
+
+Quản lý master lease, hợp đồng đầu ra, chi phí, dòng tiền và lợi nhuận.
+
+## Scenario 03. Broker
+
+Tìm khách, dẫn khách xem phòng, chuyển đổi lead thành hợp đồng và theo dõi hoa hồng.
+
+## Scenario 04. Resident
+
+Xem hóa đơn, mua nước uống, mua hàng sinh hoạt, đặt giặt ủi, báo hỏng và gia hạn hợp đồng.
+
+## Scenario 05. Owner
+
+Theo dõi tài sản, nghĩa vụ thanh toán, settlement và hiệu quả thuộc phạm vi được phép.
+
+## Scenario 06. Executive
+
+Xem tỷ lệ lấp đầy, doanh thu, công nợ, chi phí, lợi nhuận, dòng tiền và hiệu suất từng tòa nhà.
+
+Tất cả dữ liệu phải là synthetic demo data.
+
+Không sử dụng dữ liệu cá nhân thật.
+
+Có Demo Guide và Quick Start.
+
+Có backup, restore và reset demo với xác nhận.
+
+---
+
+# PHASE 17. COMMERCIAL FOUNDATION – PREPARATION ONLY
+
+Giữ architecture adapters cho tương lai:
+
+- PostgreSQL / Supabase.
+- Server-side authentication.
+- Organization membership service.
+- Object storage.
+- Payment gateway.
+- Email.
+- SMS.
+- Zalo.
+- E-invoice.
+- Gemini.
+- Smart lock.
+- Camera.
+- IoT gateway.
+- Routing provider.
+- Cloud scheduler.
+- Monitoring.
+- Cloud backup.
+- NEXO ERP.
+- VinaOffice.
+- NTrip.
+- ROAR Coffee.
+- n8n.
+
+Không triển khai dịch vụ trả phí trong MEGA 10.
+
+Không tạo trạng thái CONNECTED giả.
+
+Mỗi adapter phải ghi rõ:
+
+MOCK.
+
+NOT_CONFIGURED.
+
+IMPLEMENTED_NOT_TESTED.
+
+LIVE_VERIFIED.
+
+PRODUCTION_PENDING.
+
+Không coi IndexedDB là hệ thống lưu trữ đa người dùng production.
+
+Không coi client-side demo authorization là bảo mật server-side.
+
+---
+
+# PHASE 18. DOCUMENTATION & RELEASE GATES
+
+Cập nhật:
+
+- README.md.
+- CHANGELOG.md.
+- docs/MEGA_10_BASELINE_AUDIT.md.
+- docs/MEGA_10_STATUS.md.
+- docs/MEGA_10_IMPLEMENTATION_MATRIX.md.
+- docs/MAP_ENGINE_V3_REPORT.md.
+- docs/DATA_INTEGRITY_REPORT.md.
+- docs/TRANSACTION_ADOPTION_MATRIX.md.
+- docs/DESIGN_SYSTEM_V3.md.
+- docs/PROPERTY_360_GUIDE.md.
+- docs/ROOM_360_GUIDE.md.
+- docs/NESTRA_CONNECT_V3_SPEC.md.
+- docs/NESTRA_GEO_ENGINE_SPEC.md.
+- docs/NESTRA_MARKETPLACE_INTEGRATION_GUIDE.md.
+- docs/RESIDENT_SUPER_APP_GUIDE.md.
+- docs/BUSINESS_INTELLIGENCE_KPI_DICTIONARY.md.
+- docs/FINANCIAL_CERTIFICATION_REPORT.md.
+- docs/PERFORMANCE_REPORT.md.
+- docs/REAL_BUSINESS_E2E_REPORT.md.
+- docs/VERCEL_VERIFICATION_REPORT.md.
+- docs/PILOT_DEMO_GUIDE.md.
+- docs/RELEASE_GATE_REPORT.md.
+- docs/KNOWN_LIMITATIONS.md.
+- docs/IMPLEMENTATION_RESUME.md.
+
+Tái sử dụng và cập nhật tài liệu hiện có nếu nội dung tương đương.
+
+Không tạo nhiều tài liệu mâu thuẫn.
+
+## RELEASE GATE A – SOURCE INTEGRITY
+
+- No data loss.
+- No broken existing routes.
+- No duplicated critical services.
+- Compatible migration.
+
+## RELEASE GATE B – MAP
+
+- Real map tiles.
+- Shared provider recovery.
+- Location picker.
+- Coordinate integrity.
+- Desktop and mobile.
+
+## RELEASE GATE C – SECURITY
+
+- Actor authorization.
+- Organization isolation.
+- Resource ownership.
+- Permission policies.
+
+## RELEASE GATE D – TRANSACTION
+
+- Atomic persistence.
+- Idempotency.
+- Revision control.
+- Audit.
+- Failure recovery.
+
+## RELEASE GATE E – FINANCE
+
+- Financial acceptance.
+- Reconciliation.
+- Period lock.
+- Deposit integrity.
+- Inventory integrity.
+
+## RELEASE GATE F – EXPERIENCE
+
+- UI/UX.
+- Property 360.
+- Room 360.
+- Resident Super App.
+- Responsive design.
+- Accessibility.
+
+## RELEASE GATE G – INTEGRATION
+
+- Connect contracts.
+- GEO contracts.
+- Mock event processing.
+- Retry and deduplication.
+- Privacy boundaries.
+
+## RELEASE GATE H – QUALITY
+
+- Typecheck.
+- Unit tests.
+- Integration tests.
+- Chromium E2E.
+- Business acceptance.
+- Performance measurements.
+
+## RELEASE GATE I – DEPLOYMENT
+
+- GitHub Actions SUCCESS.
+- Vercel deployment verified.
+- Health API.
+- Live map.
+- Deep links.
+- Browser verification.
+
+## RELEASE GATE J – PILOT
+
+- Six pilot scenarios.
+- Demo guide.
+- Backup and restore.
+- Known limitations.
+- No commercial production misrepresentation.
+
+Chỉ công nhận MEGA 10 STABLE PILOT DEMO khi toàn bộ mandatory gates đạt yêu cầu.
+
+Không tự động nâng package version khi chưa hoàn thành nghiệm thu.
+
+---
+
+# FINAL IMPLEMENTATION REPORT
+
+Báo cáo bằng tiếng Việt.
+
+1. Baseline commit.
+2. Source revision cuối cùng.
+3. Tổng số files thay đổi.
+4. Modules reused.
+5. Modules consolidated.
+6. New capabilities.
+7. Fixed bugs.
+8. Smart Map Engine results.
+9. Live tile provider results.
+10. Location picker results.
+11. Authorization results.
+12. Transaction integrity results.
+13. UI/UX improvements.
+14. Property 360 results.
+15. Room 360 results.
+16. NESTRA CONNECT results.
+17. NESTRA GEO results.
+18. Owner and Broker results.
+19. Resident Super App results.
+20. Mini Mart results.
+21. Services results.
+22. Business Intelligence results.
+23. Financial acceptance results.
+24. Unit and Integration results.
+25. Chromium E2E results.
+26. Performance measurements.
+27. GitHub Actions run ID and conclusion.
+28. Vercel deployment URL and commit.
+29. Release gates.
+30. Remaining blockers and next steps.
+
+Phân biệt rõ:
+
+PASS.
+
+FAIL.
+
+NOT_EXECUTED.
+
+BLOCKED_ENVIRONMENT.
+
+IMPLEMENTED_NOT_TESTED.
+
+EXTERNAL_CI_PENDING.
+
+LIVE_VERIFICATION_PENDING.
+
+DEMO_READY.
+
+PRODUCTION_PENDING.
+
+Không báo cáo số liệu kiểm thử giả.
+
+Không báo cáo deployment thành công khi chưa xác minh.
+
+Không tuyên bố đã kết nối NESTRA thật khi mới sử dụng mock adapter.
+
+Không tuyên bố hoàn thành production.
+
+---
+
+# EXECUTION PRIORITY
+
+P0:
+
+- Smart Map stability.
+- Location integrity.
+- Authorization.
+- Persistence.
+- Financial integrity.
+- Existing CI failures.
+- Vercel stability.
+
+P1:
+
+- Global UI/UX.
+- Property 360.
+- Room 360.
+- NESTRA CONNECT.
+- NESTRA GEO.
+- Owner.
+- Broker.
+- Rental Operator.
+- Resident Super App.
+- Mini Mart.
+- Services.
+
+P2:
+
+- Business Intelligence.
+- Automation.
+- Performance optimization.
+- Documentation.
+- Pilot experience.
+
+BẮT ĐẦU TRIỂN KHAI TRỰC TIẾP SOURCE CODE NGAY.
+
+TIẾP TỤC TUẦN TỰ QUA CÁC PHASE.
+
+GIỮ ỔN ĐỊNH TẤT CẢ TÍNH NĂNG HIỆN CÓ.
+
+KHÔNG TẠO MODULE TRÙNG LẶP.
+
+KHÔNG LÀM MẤT DỮ LIỆU.
+
+KHÔNG YÊU CẦU DỊCH VỤ TRẢ PHÍ.
+
+KHÔNG BÁO CÁO PASS GIẢ.
+
+HOÀN THIỆN NESTRA PRO THÀNH UNIFIED PROPERTY & LIVING OPERATING SYSTEM.
+
+ƯU TIÊN BẢN DEMO ỔN ĐỊNH TRÊN VERCEL TRƯỚC KHI THƯƠNG MẠI HÓA.

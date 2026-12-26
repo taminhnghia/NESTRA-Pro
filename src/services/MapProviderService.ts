@@ -21,6 +21,12 @@ export interface MapProviderConfig {
   priority: number;
   theme: "light" | "dark" | "any";
   termsNote: string;
+  /** Policy / terms URL reference for fair-use compliance. */
+  usagePolicyUrl?: string;
+  /** ISO date when live HTTP response & tile content were last checked. */
+  lastVerifiedDate?: string;
+  /** Explicit availability classification separate from HTTP 200. */
+  availabilityStatus: "AVAILABLE" | "DISABLED_POLICY" | "CUSTOM";
   /** Optional CSS filter applied cleanly on dark mode for light base maps. */
   darkModeFilter?: boolean;
 }
@@ -49,6 +55,9 @@ export const MAP_PROVIDERS: ReadonlyArray<MapProviderConfig> = [
     priority: 1,
     theme: "any",
     darkModeFilter: true,
+    usagePolicyUrl: "https://operations.osmfoundation.org/policies/tiles/",
+    lastVerifiedDate: "2026-12-23",
+    availabilityStatus: "AVAILABLE",
     termsNote: "Miễn phí theo chính sách sử dụng hợp lý của OSMF (không tải hàng loạt).",
   },
   {
@@ -64,6 +73,9 @@ export const MAP_PROVIDERS: ReadonlyArray<MapProviderConfig> = [
     priority: 2,
     theme: "any",
     darkModeFilter: true,
+    usagePolicyUrl: "https://www.hotosm.org/",
+    lastVerifiedDate: "2026-12-23",
+    availabilityStatus: "AVAILABLE",
     termsNote: "Dự phòng #1 từ OSM France (dùng công bằng, ghi nhận bản quyền).",
   },
   {
@@ -78,6 +90,9 @@ export const MAP_PROVIDERS: ReadonlyArray<MapProviderConfig> = [
     priority: 3,
     theme: "any",
     darkModeFilter: true,
+    usagePolicyUrl: "https://www.esri.com/en-us/legal/terms/full-master-agreement",
+    lastVerifiedDate: "2026-12-23",
+    availabilityStatus: "AVAILABLE",
     termsNote: "Dự phòng #2 ArcGIS World Street Map (miễn phí demo với attribution đầy đủ).",
   },
   {
@@ -92,6 +107,9 @@ export const MAP_PROVIDERS: ReadonlyArray<MapProviderConfig> = [
     priority: 90,
     theme: "light",
     darkModeFilter: false,
+    usagePolicyUrl: "https://carto.com/legal/",
+    lastVerifiedDate: "2026-12-23",
+    availabilityStatus: "DISABLED_POLICY",
     termsNote: "Tạm tắt: tile trả về 2KB watermark 'API KEY REQUIRED' nếu không có key đăng ký.",
   },
   {
@@ -106,6 +124,9 @@ export const MAP_PROVIDERS: ReadonlyArray<MapProviderConfig> = [
     priority: 91,
     theme: "dark",
     darkModeFilter: false,
+    usagePolicyUrl: "https://carto.com/legal/",
+    lastVerifiedDate: "2026-12-23",
+    availabilityStatus: "DISABLED_POLICY",
     termsNote: "Tạm tắt: yêu cầu API key CARTO để bỏ watermark.",
   },
 ];
@@ -193,6 +214,7 @@ export const MapProviderService = {
         enabled: true,
         priority: 0,
         theme: customProvider.theme || "any",
+        availabilityStatus: "CUSTOM",
         termsNote: customProvider.termsNote || "Custom configured provider.",
         darkModeFilter: customProvider.darkModeFilter ?? true,
       };
@@ -212,6 +234,19 @@ export const MapProviderService = {
   ): MapProviderConfig | null {
     const candidates = this.getEnabledProviders(customProvider);
     return candidates.find((p) => !failedIds.has(p.id)) ?? null;
+  },
+
+  /**
+   * Strict coordinate string parser: rejects empty/whitespace strings (never coerces "" to 0),
+   * rejects NaN, Infinity, and malformed numbers.
+   */
+  parseStrictCoordinateInput(raw: string | null | undefined): number | null {
+    if (typeof raw !== "string") return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
   },
 
   isValidCoordinate(lat: unknown, lng: unknown): lat is number {

@@ -41,6 +41,7 @@ import { QRService } from "@/src/services/QRService";
 import { CommissionCoordinator, buildCommissionRequestId } from "@/src/services/CommissionCoordinator";
 import { OwnerPayoutCoordinator, buildOwnerPayoutRequestId } from "@/src/services/OwnerPayoutCoordinator";
 import { runAppTransaction } from "@/src/services/TransactionRunner";
+import { applyBuildingLocationMutation } from "@/src/services/BuildingLocationService";
 import { resolveAccountingPeriodVN } from "@/src/services/TransactionPolicyRegistry";
 import { buildMasterDemoV2State } from "@/src/data/seed/masterDemoV2";
 import { IndexedDBRepository } from "@/src/repositories/indexeddb/IndexedDBRepository";
@@ -225,8 +226,18 @@ interface AppContextValue {
     buildingId: string,
     lat: number,
     lng: number,
-    options?: { syncListings?: boolean; confirmed?: boolean }
-  ) => { ok: boolean; updatedListings?: number; error?: string };
+    options?: {
+      syncListings?: boolean;
+      overwriteConfirmedListings?: boolean;
+      confirmed?: boolean;
+      requestId?: string;
+    }
+  ) => Promise<{
+    ok: boolean;
+    updatedListings?: number;
+    skippedConfirmedListings?: number;
+    error?: string;
+  }>;
   createFloor: (input: Omit<FloorRecord, "id">) => void;
   copyFloorStructure: (sourceFloorId: string, targetFloorNumber: number, targetFloorName: string) => { ok: boolean; createdCount?: number; error?: string };
   bulkCreateRooms: (rooms: Room[]) => number;
@@ -2016,63 +2027,93 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     notify(`Đã thêm bất động sản ${prop.name}.`);
   };
 
-  const updateBuildingLocation = (
+  const updateBuildingLocation = async (
     buildingId: string,
     lat: number,
     lng: number,
-    options?: { syncListings?: boolean; confirmed?: boolean }
-  ): { ok: boolean; updatedListings?: number; error?: string } => {
-    if (
-      typeof lat !== "number" ||
-      typeof lng !== "number" ||
-      !Number.isFinite(lat) ||
-      !Number.isFinite(lng) ||
-      lat < -90 ||
-      lat > 90 ||
-      lng < -180 ||
-      lng > 180
-    ) {
-      return { ok: false, error: "Tọa độ không hợp lệ (lat: -90..90, lng: -180..180)." };
+    options?: {
+      syncListings?: boolean;
+      overwriteConfirmedListings?: boolean;
+      confirmed?: boolean;
+      requestId?: string;
     }
-    const existing = state.buildings.find((b) => b.id === buildingId);
-    if (!existing) {
-      return { ok: false, error: "Không tìm thấy tòa nhà." };
+  ): Promise<{
+    ok: boolean;
+    updatedListings?: number;
+    skippedConfirmedListings?: number;
+    error?: string;
+  }> => {
+    const activeOrgId = activeOrganization?.id || state.organizations[0]?.id || "";
+    const requestId =
+      options?.requestId ||
+      `bld-loc-${buildingId}-${Math.round(lat * 1e6)}-${Math.round(lng * 1e6)}-${options?.syncListings ? "s" : "n"}`;
+
+    let mutationCounts: { updatedListings?: number; skippedConfirmedListings?: number } = {};
+    let buildingLabel = buildingId;
+
+    const txRes = await runAppTransaction({
+      requestId,
+      domain: "BUILDING_LOCATION_UPDATE",
+      account: currentAccount,
+      organizationId: activeOrgId,
+      requireResourceOwnership: true,
+      resolveResourceOrgId: (auth) =>
+        (auth.buildings || []).find((b) => b.id === buildingId)?.organizationId,
+      payload: {
+        buildingId,
+        lat,
+        lng,
+        confirmed: options?.confirmed ?? true,
+        syncListings: Boolean(options?.syncListings),
+        overwriteConfirmedListings: Boolean(options?.overwriteConfirmedListings),
+      },
+      fallbackState: state,
+      execute: (auth) => {
+        const res = applyBuildingLocationMutation(auth, {
+          buildingId,
+          organizationId: activeOrgId,
+          lat,
+          lng,
+          confirmed: options?.confirmed ?? true,
+          syncListings: Boolean(options?.syncListings),
+          overwriteConfirmedListings: Boolean(options?.overwriteConfirmedListings),
+        });
+        if (!res.ok || !res.nextState || !res.building) {
+          return { ok: false, error: res.error || "Không thể cập nhật vị trí tòa nhà." };
+        }
+        mutationCounts = {
+          updatedListings: res.updatedListings,
+          skippedConfirmedListings: res.skippedConfirmedListings,
+        };
+        buildingLabel = res.building.name;
+        return {
+          ok: true,
+          nextState: res.nextState,
+          resultRef: res.building.id,
+          summary: res.summary,
+        };
+      },
+      onCommitted: ({ nextState }) => {
+        setState(nextState);
+      },
+      onSyncRecovery: (reloaded) => {
+        setState(reloaded);
+      },
+    });
+
+    if (!txRes.ok) {
+      return { ok: false, error: txRes.error || "Không thể lưu vị trí tòa nhà xuống dữ liệu bền vững." };
     }
-    const roundedLat = Number(lat.toFixed(6));
-    const roundedLng = Number(lng.toFixed(6));
-    const shouldSync = Boolean(options?.syncListings);
-    const affectedCount = shouldSync
-      ? state.listings.filter((l) => l.buildingId === buildingId).length
-      : 0;
-    setState((prev) => ({
-      ...prev,
-      buildings: prev.buildings.map((b) =>
-        b.id === buildingId
-          ? {
-              ...b,
-              lat: roundedLat,
-              lng: roundedLng,
-              locationConfirmed: options?.confirmed ?? true,
-              locationUpdatedAt: new Date().toISOString(),
-            }
-          : b
-      ),
-      listings: shouldSync
-        ? prev.listings.map((l) =>
-            l.buildingId === buildingId ? { ...l, lat: roundedLat, lng: roundedLng } : l
-          )
-        : prev.listings,
-      ...withAudit(
-        prev,
-        "Cập nhật vị trí tòa nhà",
-        `${existing.name} (${roundedLat}, ${roundedLng})${shouldSync ? ` · đồng bộ ${affectedCount} tin` : ""}`,
-        { organizationId: existing.organizationId, entityType: "building", entityId: existing.id }
-      ),
-    }));
+    if (txRes.duplicate) {
+      return { ok: true, ...mutationCounts };
+    }
     notify(
-      `Đã lưu tọa độ tòa nhà ${existing.name}${shouldSync ? ` và đồng bộ ${affectedCount} tin đăng.` : "."}`
+      `Đã lưu tọa độ tòa nhà ${buildingLabel}` +
+        (options?.syncListings
+          ? ` và đồng bộ ${mutationCounts.updatedListings ?? 0} tin đăng.`
+          : ".")
     );
-    return { ok: true, updatedListings: affectedCount };
+    return { ok: true, ...mutationCounts };
   };
 
   const createFloor = (input: Omit<FloorRecord, "id">) => {

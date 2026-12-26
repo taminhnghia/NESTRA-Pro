@@ -50,8 +50,9 @@ function makeAccount(overrides?: Partial<DemoAccount>, orgId?: string): DemoAcco
 }
 
 describe("MEGA 06 Certification — TransactionRunner V3.1 & Policy Registry", () => {
-  it("V31-01: Policy registry covers all 40 transaction domains with strict defaults", () => {
-    expect(ALL_TRANSACTION_DOMAINS.length).toBe(40);
+  it("V31-01: Policy registry covers all 41 transaction domains (incl. MEGA 10 BUILDING_LOCATION_UPDATE) with strict defaults", () => {
+    expect(ALL_TRANSACTION_DOMAINS.length).toBe(41);
+    expect(ALL_TRANSACTION_DOMAINS).toContain("BUILDING_LOCATION_UPDATE");
     for (const domain of ALL_TRANSACTION_DOMAINS) {
       const policy = getDomainPolicy(domain);
       expect(policy).toBeDefined();

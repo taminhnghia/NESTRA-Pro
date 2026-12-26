@@ -129,18 +129,33 @@ export function PropertiesPage() {
         </div>
       </section>
 
-      {editingBuilding && (
-        <LocationPickerModal
-          title={editingBuilding.name}
-          initialLat={editingBuilding.lat}
-          initialLng={editingBuilding.lng}
-          relatedListingCount={(state.listings || []).filter((l) => l.buildingId === editingBuilding.id).length}
-          onClose={() => setEditingBuilding(null)}
-          onSave={(lat, lng, syncListings) =>
-            updateBuildingLocation(editingBuilding.id, lat, lng, { syncListings, confirmed: true })
-          }
-        />
-      )}
+      {editingBuilding && (() => {
+        const relatedListings = (state.listings || []).filter(
+          (l) => l.buildingId === editingBuilding.id && l.organizationId === editingBuilding.organizationId
+        );
+        const confirmedCount = relatedListings.filter(
+          (l) => l.locationSource === "MANUAL_CONFIRMED" || Boolean(l.locationConfirmed)
+        ).length;
+        return (
+          <LocationPickerModal
+            title={editingBuilding.name}
+            initialLat={editingBuilding.lat}
+            initialLng={editingBuilding.lng}
+            isCurrentlyConfirmed={Boolean(editingBuilding.locationConfirmed)}
+            relatedListingCount={relatedListings.length}
+            confirmedListingCount={confirmedCount}
+            onClose={() => setEditingBuilding(null)}
+            onSave={(lat, lng, opts) =>
+              updateBuildingLocation(editingBuilding.id, lat, lng, {
+                syncListings: opts.syncListings,
+                overwriteConfirmedListings: opts.overwriteConfirmedListings,
+                confirmed: opts.confirmed,
+                requestId: opts.requestId,
+              })
+            }
+          />
+        );
+      })()}
     </div>
   );
 }

@@ -48,6 +48,7 @@ export const ALL_TRANSACTION_DOMAINS = [
   "PERIOD_CLOSE",
   "POST_LOCK_ADJUSTMENT",
   "POSTING_REVERSAL",
+  "BUILDING_LOCATION_UPDATE",
 ] as const;
 
 export type RegisteredTransactionDomain = (typeof ALL_TRANSACTION_DOMAINS)[number];
@@ -147,6 +148,7 @@ export const TRANSACTION_DOMAIN_POLICIES: Record<RegisteredTransactionDomain, Do
   PERIOD_CLOSE: { domain: "PERIOD_CLOSE", allowedRoles: EXECUTIVE_ROLES, requiredPermission: "PERIOD_CLOSE", isFinancial: true, requiresMembership: true, requireResourceOwnership: true, requiresAccountingPeriod: true, requiresAudit: true, requiresIdempotency: true },
   POST_LOCK_ADJUSTMENT: { domain: "POST_LOCK_ADJUSTMENT", allowedRoles: REOPEN_ROLES, requiredPermission: "PERIOD_REOPEN", isFinancial: true, requiresMembership: true, requireResourceOwnership: true, requiresAccountingPeriod: true, requiresAudit: true, requiresIdempotency: true },
   POSTING_REVERSAL: { domain: "POSTING_REVERSAL", allowedRoles: EXECUTIVE_ROLES, requiredPermission: "FINANCE_REVERSE", isFinancial: true, requiresMembership: true, requireResourceOwnership: true, requiresAccountingPeriod: true, requiresAudit: true, requiresIdempotency: true },
+  BUILDING_LOCATION_UPDATE: { domain: "BUILDING_LOCATION_UPDATE", allowedRoles: OPS_ROLES, requiredPermission: "PROPERTY_UPDATE", isFinancial: false, requiresMembership: true, requireResourceOwnership: true, requiresAccountingPeriod: false, requiresAudit: true, requiresIdempotency: true },
 };
 
 export function getDomainPolicy(domain: RegisteredTransactionDomain): DomainPolicy {

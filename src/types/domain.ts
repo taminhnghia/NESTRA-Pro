@@ -470,6 +470,9 @@ export interface Listing {
   publicAddress: string;
   lat: number;
   lng: number;
+  locationConfirmed?: boolean;
+  locationSource?: "DEMO" | "BUILDING_INHERITED" | "MANUAL_CONFIRMED";
+  locationUpdatedAt?: string;
   baseRent: number;
   depositAmount: number;
   area: number;

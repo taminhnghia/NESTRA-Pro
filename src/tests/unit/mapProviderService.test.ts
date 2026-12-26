@@ -81,4 +81,15 @@ describe("MapProviderService (Smart Map Engine V2.0)", () => {
     expect(unclustered.every((c) => c.type === "single")).toBe(true);
     expect(unclustered.length).toBe(4);
   });
+
+  it("strictly rejects empty, whitespace, NaN, Infinity, and malformed coordinate strings without coercing to 0", () => {
+    expect(MapProviderService.parseStrictCoordinateInput("")).toBeNull();
+    expect(MapProviderService.parseStrictCoordinateInput("   ")).toBeNull();
+    expect(MapProviderService.parseStrictCoordinateInput("NaN")).toBeNull();
+    expect(MapProviderService.parseStrictCoordinateInput("Infinity")).toBeNull();
+    expect(MapProviderService.parseStrictCoordinateInput("10.7abc")).toBeNull();
+    expect(MapProviderService.parseStrictCoordinateInput("10.779800")).toBe(10.7798);
+    expect(MapProviderService.parseStrictCoordinateInput("-106.6953")).toBe(-106.6953);
+    expect(MapProviderService.parseStrictCoordinateInput("0")).toBe(0);
+  });
 });

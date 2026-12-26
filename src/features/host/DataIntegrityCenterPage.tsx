@@ -49,6 +49,34 @@ export function DataIntegrityCenterPage() {
 
     const recon = ReconciliationService.runAll(state, orgId, selectedPeriod);
 
+    const invalidBuildingCoords = buildings.filter(
+      (b) =>
+        typeof b.lat !== "number" ||
+        typeof b.lng !== "number" ||
+        !Number.isFinite(b.lat) ||
+        !Number.isFinite(b.lng) ||
+        b.lat < -90 ||
+        b.lat > 90 ||
+        b.lng < -180 ||
+        b.lng > 180
+    );
+    const listings = (state.listings || []).filter((l) => l.organizationId === orgId);
+    const invalidListingCoords = listings.filter(
+      (l) =>
+        typeof l.lat !== "number" ||
+        typeof l.lng !== "number" ||
+        !Number.isFinite(l.lat) ||
+        !Number.isFinite(l.lng) ||
+        l.lat < -90 ||
+        l.lat > 90 ||
+        l.lng < -180 ||
+        l.lng > 180
+    );
+    const crossOrgListingRefs = listings.filter((l) => {
+      const b = (state.buildings || []).find((x) => x.id === l.buildingId);
+      return Boolean(b && b.organizationId !== l.organizationId);
+    });
+
     const checks = [
       {
         label: "Tồn kho âm (StoreProduct)",
@@ -84,6 +112,21 @@ export function DataIntegrityCenterPage() {
         label: "Trùng idempotencyKey trong FinancialPosting",
         count: duplicatePostings.length,
         detail: duplicatePostings.length ? duplicatePostings.join(", ") : "Không phát hiện bút toán trùng",
+      },
+      {
+        label: "Tọa độ tòa nhà không hợp lệ (lat/lng)",
+        count: invalidBuildingCoords.length,
+        detail: invalidBuildingCoords.length ? invalidBuildingCoords.map((b) => b.name).join(", ") : "100% tòa nhà có tọa độ hợp lệ",
+      },
+      {
+        label: "Tọa độ tin đăng không hợp lệ (lat/lng)",
+        count: invalidListingCoords.length,
+        detail: invalidListingCoords.length ? invalidListingCoords.map((l) => l.id).join(", ") : "100% tin đăng có tọa độ hợp lệ",
+      },
+      {
+        label: "Tin đăng tham chiếu tòa nhà khác tổ chức",
+        count: crossOrgListingRefs.length,
+        detail: crossOrgListingRefs.length ? crossOrgListingRefs.map((l) => l.id).join(", ") : "Toàn vẹn phân tách tổ chức",
       },
     ];
 

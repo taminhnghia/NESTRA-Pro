@@ -1,5 +1,25 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.0.0] — MEGA RELEASE 10 (Unified Property & Living OS — Smart Map V3.0 & Atomic Location Security)
+### Consolidated & Fixed
+- **Smart Map Engine V3.0 (`useLeafletMap`)**: Extracted shared Leaflet hook reused by both `MapPage.tsx` and `LocationPickerModal.tsx` (~260 lines deduplicated; `MapPage` bundle reduced from `36.69 kB` to `31.99 kB`). Enriched `MapProviderService` with `usagePolicyUrl`, `lastVerifiedDate`, and `availabilityStatus`.
+- **Location Picker Integrity**: Added `parseStrictCoordinateInput` (never coerces empty `""` to `0`), rejected `NaN`/`Infinity`/out-of-range inputs, guarded unconfirmed demo defaults, supported manual entry when tile providers are offline/unavailable, showed saving state, and only closed modal after persistence confirmation.
+- **Atomic Building Location Security (`BUILDING_LOCATION_UPDATE`)**: Registered 41st transaction domain in `TransactionPolicyRegistry.ts`, created `BuildingLocationService.ts`, and routed `AppContext.updateBuildingLocation` through `TransactionRunner` with authoritative actor validation, org isolation, idempotency, audit logging, and protection of manually confirmed listing coordinates.
+- **Data Quality & Integrity Center**: Added checks `BLD_INVALID_COORD`, `LST_INVALID_COORD`, and `LST_CROSS_ORG` to both `DataQualityService` and read-only `DataIntegrityCenterPage`.
+
+### Added
+- `src/components/map/useLeafletMap.ts`, `src/services/BuildingLocationService.ts`, `src/services/NestraGeoContract.ts`.
+- `src/tests/integration/mega10Certification.test.ts` (`SEC-LOC-01..04`, `DQ-GEO-01`, `GEO-CONTRACT-01`, `FIN-F01..F08`).
+- `MAP-19` & `MAP-20` in `tests/e2e/map-rendering.spec.ts`.
+- `docs/MEGA_10_BASELINE_AUDIT.md`, `docs/MEGA_10_IMPLEMENTATION_MATRIX.md`, `docs/MAP_ENGINE_V3_REPORT.md`, `docs/NESTRA_GEO_ENGINE_SPEC.md`, `docs/MEGA_10_STATUS.md`.
+
+### Verified
+- `npm run typecheck`: `PASS` (0 errors)
+- `npm run test`: `PASS` (17/17 files, 215/215 tests)
+- `npm run build`: `PASS` (`1.71s`)
+- Chromium E2E (`preview:e2e`): `72/72 PASS` (`3.4m`, includes live OSM `MAP-04`, mocked failover/offline `MAP-12`/`MAP-18`/`MAP-20`, picker guards `MAP-19`).
+- Live Vercel: `LIVE_VERIFICATION_PENDING`; GitHub Actions live CI: `EXTERNAL_CI_PENDING`.
+
 ## [2.0.0] — HOTFIX 09.1 (Smart Map Engine V2.0)
 ### Fixed
 - **CARTO Watermark Removal & Free Tile Failover**: Disabled CARTO light/dark providers (returned 2 KB `"API KEY REQUIRED"` watermark) and implemented `/src/services/MapProviderService.ts` with verified free OpenStreetMap Standard (primary), OSM HOT (backup #1), and Esri World Street Map (backup #2), complete with watchdog and zero-loop auto-failover.

@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import L from "leaflet";
-import "leaflet/dist/leaflet.css";
 import {
   MapPin,
   Layers,
@@ -33,12 +32,9 @@ import {
   DEMO_REFERENCE_POIS,
   MapProviderService,
   type CanonicalCityId,
-  type MapDiagnosticsSnapshot,
-  type MapEngineStatus,
-  type MapProviderConfig,
 } from "@/src/services/MapProviderService";
+import { useLeafletMap } from "@/src/components/map/useLeafletMap";
 import { localizeAddress, localizeListingTitle } from "@/src/i18n/contentLocalizer";
-import { APP_VERSION } from "@/shared/appMeta";
 
 const ROOM_CATEGORY_OPTIONS = [
   { value: "ALL", labelVi: "Tất cả loại", labelEn: "All types" },
@@ -50,8 +46,6 @@ const ROOM_CATEGORY_OPTIONS = [
 ];
 
 const RADIUS_OPTIONS = [1, 3, 5, 10, 20];
-const TILE_WATCHDOG_MS = 5500;
-const MAX_ERRORS_BEFORE_FALLBACK = 3;
 
 function escapeHtml(raw: string): string {
   return raw
@@ -119,49 +113,12 @@ export function MapPage() {
     searchParams.get("mapDebug") === "1";
   const [showDiagnostics, setShowDiagnostics] = useState(searchParams.get("mapDebug") === "1");
 
-  // Map Engine V2.0 state machine & provider recovery
-  const enabledProviders = useMemo(() => MapProviderService.getEnabledProviders(), []);
-  const [engineStatus, setEngineStatus] = useState<MapEngineStatus>(
-    typeof navigator !== "undefined" && !navigator.onLine ? "OFFLINE" : "INITIALIZING"
-  );
-  const [activeProvider, setActiveProvider] = useState<MapProviderConfig>(enabledProviders[0]);
-  const [providerRetryNonce, setProviderRetryNonce] = useState(0);
-  const [diag, setDiag] = useState<MapDiagnosticsSnapshot>({
-    status: "INITIALIZING",
-    activeProviderId: enabledProviders[0].id,
-    activeProviderName: enabledProviders[0].name,
-    attemptedProviders: [enabledProviders[0].id],
-    containerWidth: 0,
-    containerHeight: 0,
-    tileRequests: 0,
-    loadedTiles: 0,
-    failedTiles: 0,
-    lastTileError: null,
-    markerCount: 0,
-    invalidCoordinateCount: 0,
-    zoom: 13,
-    centerLat: CITY_PRESETS[0].center.lat,
-    centerLng: CITY_PRESETS[0].center.lng,
-    online: typeof navigator !== "undefined" ? navigator.onLine : true,
-    appVersion: APP_VERSION,
-  });
-
-  // Refs for strict Leaflet StrictMode lifecycle safety
+  // Refs for overlays managed by MapPage on top of shared useLeafletMap instance
   const mapCardRef = useRef<HTMLDivElement>(null);
-  const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const radiusLayerRef = useRef<L.Circle | null>(null);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
-  const failedProvidersRef = useRef<Set<string>>(new Set());
-  const watchdogRef = useRef<number | null>(null);
-  const resizeTimerRef = useRef<number | null>(null);
   const lastCityFittedRef = useRef<string>("");
-  const tileStatsRef = useRef({ requests: 0, loaded: 0, failed: 0, lastError: null as string | null });
-  const syncDiagnosticsRef = useRef<(patch?: Partial<MapDiagnosticsSnapshot>) => void>(() => {});
-  const mapDarkRef = useRef(mapDark);
-  mapDarkRef.current = mapDark;
 
   const cityPois = useMemo(
     () => DEMO_REFERENCE_POIS.filter((p) => p.cityId === cityId),
@@ -232,267 +189,42 @@ export function MapPage() {
     [allCityListings, selectedId]
   );
 
-  const syncDiagnostics = useCallback(
-    (patch?: Partial<MapDiagnosticsSnapshot>) => {
-      const container = mapContainerRef.current;
-      const map = mapRef.current;
-      const center = map ? map.getCenter() : null;
-      setDiag((prev) => ({
-        ...prev,
-        containerWidth: container ? Math.round(container.clientWidth) : prev.containerWidth,
-        containerHeight: container ? Math.round(container.clientHeight) : prev.containerHeight,
-        tileRequests: tileStatsRef.current.requests,
-        loadedTiles: tileStatsRef.current.loaded,
-        failedTiles: tileStatsRef.current.failed,
-        lastTileError: tileStatsRef.current.lastError,
-        markerCount: validMapListings.length,
-        invalidCoordinateCount: invalidCoordCount,
-        zoom: map ? map.getZoom() : prev.zoom,
-        centerLat: center ? Number(center.lat.toFixed(5)) : prev.centerLat,
-        centerLng: center ? Number(center.lng.toFixed(5)) : prev.centerLng,
-        online: typeof navigator !== "undefined" ? navigator.onLine : true,
-        ...patch,
-      }));
+  // Shared Smart Map Engine V3.0 hook (reused with LocationPickerModal)
+  const initialCityPreset = useMemo(() => MapProviderService.getCityPreset("HO_CHI_MINH"), []);
+  const {
+    containerRef: mapContainerRef,
+    mapRef,
+    mapInstance,
+    engineStatus,
+    activeProvider,
+    diagnostics: diag,
+    retry: handleRetryMap,
+    invalidateSize,
+  } = useLeafletMap({
+    initialCenter: [initialCityPreset.center.lat, initialCityPreset.center.lng],
+    initialZoom: initialCityPreset.zoom,
+    zoomControlPosition: "topright",
+    darkMode: mapDark,
+    markerCount: validMapListings.length,
+    invalidCoordinateCount: invalidCoordCount,
+    onMoveEnd: (bounds, zoom) => {
+      setBoundsBox(bounds);
+      setMapZoom(zoom);
     },
-    [validMapListings.length, invalidCoordCount]
-  );
-  syncDiagnosticsRef.current = syncDiagnostics;
-
-  // Listen to online/offline transitions
-  useEffect(() => {
-    const handleOnline = () => {
-      syncDiagnostics({ online: true });
-      if (engineStatus === "OFFLINE" || engineStatus === "ERROR") {
-        failedProvidersRef.current.clear();
-        setActiveProvider(enabledProviders[0]);
-        setProviderRetryNonce((n) => n + 1);
-      }
-    };
-    const handleOffline = () => {
-      setEngineStatus("OFFLINE");
-      syncDiagnostics({ status: "OFFLINE", online: false });
-    };
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, [engineStatus, enabledProviders, syncDiagnostics]);
-
-  // StrictMode-safe Leaflet map lifecycle + ResizeObserver
-  useEffect(() => {
-    const container = mapContainerRef.current;
-    if (!container) return;
-    if (mapRef.current) return;
-
-    const preset = MapProviderService.getCityPreset(cityId);
-    const map = L.map(container, {
-      center: [preset.center.lat, preset.center.lng],
-      zoom: preset.zoom,
-      zoomControl: false,
-      attributionControl: true,
-      preferCanvas: false,
-    });
-    L.control.zoom({ position: "topright" }).addTo(map);
-    markersLayerRef.current = L.layerGroup().addTo(map);
-    mapRef.current = map;
-
-    const handleMoveEnd = () => {
-      const b = map.getBounds();
-      setBoundsBox({
-        south: b.getSouth(),
-        west: b.getWest(),
-        north: b.getNorth(),
-        east: b.getEast(),
-      });
-      setMapZoom(map.getZoom());
-      syncDiagnostics();
-    };
-    map.on("moveend zoomend", handleMoveEnd);
-
-    // Debounced ResizeObserver guarantees invalidateSize() on route/sidebar/mobile/fullscreen changes
-    const scheduleInvalidate = () => {
-      if (resizeTimerRef.current !== null) window.clearTimeout(resizeTimerRef.current);
-      resizeTimerRef.current = window.setTimeout(() => {
-        const current = mapRef.current;
-        if (!current) return;
-        if (container.clientWidth > 0 && container.clientHeight > 0) {
-          current.invalidateSize({ animate: false });
-          syncDiagnostics();
-        }
-      }, 120);
-    };
-
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(scheduleInvalidate);
-      ro.observe(container);
-    }
-    window.addEventListener("resize", scheduleInvalidate);
-    scheduleInvalidate();
-
-    return () => {
-      if (watchdogRef.current !== null) {
-        window.clearTimeout(watchdogRef.current);
-        watchdogRef.current = null;
-      }
-      if (resizeTimerRef.current !== null) {
-        window.clearTimeout(resizeTimerRef.current);
-        resizeTimerRef.current = null;
-      }
-      window.removeEventListener("resize", scheduleInvalidate);
-      if (ro) ro.disconnect();
-      map.off("moveend zoomend", handleMoveEnd);
-      map.remove();
-      mapRef.current = null;
-      tileLayerRef.current = null;
-      markersLayerRef.current = null;
-      radiusLayerRef.current = null;
-      userMarkerRef.current = null;
-    };
-  }, []);
+    onMapReady: (map) => {
+      markersLayerRef.current = L.layerGroup().addTo(map);
+    },
+  });
 
   // Re-run invalidateSize whenever mobile tab or fullscreen toggles
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      const map = mapRef.current;
-      const el = mapContainerRef.current;
-      if (map && el && el.clientWidth > 0 && el.clientHeight > 0) {
-        map.invalidateSize({ animate: false });
-        syncDiagnostics();
-      }
-    }, 150);
+    const t = window.setTimeout(invalidateSize, 150);
     return () => window.clearTimeout(t);
-  }, [mobileMode, isFullscreen, syncDiagnostics]);
+  }, [mobileMode, isFullscreen, invalidateSize]);
 
-  // Attach tile layer with automatic watchdog + zero-loop failover
+  // Fit bounds when city changes or map initializes
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setEngineStatus("OFFLINE");
-      syncDiagnostics({ status: "OFFLINE", online: false });
-      return;
-    }
-
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
-      tileLayerRef.current = null;
-    }
-    if (watchdogRef.current !== null) {
-      window.clearTimeout(watchdogRef.current);
-      watchdogRef.current = null;
-    }
-
-    const provider = activeProvider;
-    let loadedForLayer = 0;
-    let failedForLayer = 0;
-    let switched = false;
-
-    setEngineStatus(failedProvidersRef.current.size > 0 ? "SWITCHING_PROVIDER" : "LOADING");
-    setDiag((prev) => ({
-      ...prev,
-      status: failedProvidersRef.current.size > 0 ? "SWITCHING_PROVIDER" : "LOADING",
-      activeProviderId: provider.id,
-      activeProviderName: provider.name,
-      attemptedProviders: Array.from(new Set([...prev.attemptedProviders, provider.id])),
-    }));
-
-    const triggerFailover = (reason: string) => {
-      if (switched) return;
-      switched = true;
-      if (watchdogRef.current !== null) {
-        window.clearTimeout(watchdogRef.current);
-        watchdogRef.current = null;
-      }
-      tileStatsRef.current.lastError = reason;
-      failedProvidersRef.current.add(provider.id);
-
-      const next = MapProviderService.getNextProvider(failedProvidersRef.current);
-      if (next) {
-        setActiveProvider(next);
-        setEngineStatus("SWITCHING_PROVIDER");
-        syncDiagnosticsRef.current({
-          status: "SWITCHING_PROVIDER",
-          lastTileError: reason,
-        });
-      } else {
-        setEngineStatus("ERROR");
-        syncDiagnosticsRef.current({
-          status: "ERROR",
-          lastTileError: reason,
-        });
-      }
-    };
-
-    const layer = L.tileLayer(provider.url, {
-      attribution: provider.attribution,
-      subdomains: provider.subdomains ?? "abc",
-      maxZoom: provider.maxZoom,
-      minZoom: provider.minZoom ?? 3,
-      className: mapDarkRef.current && provider.darkModeFilter ? "nestra-tiles-dark" : "nestra-tiles-light",
-    });
-
-    layer.on("tileloadstart", () => {
-      tileStatsRef.current.requests += 1;
-    });
-    layer.on("tileload", () => {
-      loadedForLayer += 1;
-      tileStatsRef.current.loaded += 1;
-      if (watchdogRef.current !== null) {
-        window.clearTimeout(watchdogRef.current);
-        watchdogRef.current = null;
-      }
-      const nextStatus: MapEngineStatus = failedForLayer >= 2 ? "DEGRADED" : "READY";
-      setEngineStatus(nextStatus);
-      syncDiagnosticsRef.current({ status: nextStatus });
-    });
-    layer.on("tileerror", (ev: L.TileErrorEvent) => {
-      failedForLayer += 1;
-      tileStatsRef.current.failed += 1;
-      const errUrl = ev?.tile?.src || provider.name;
-      tileStatsRef.current.lastError = `Tile error (${provider.id}): ${errUrl}`;
-      syncDiagnosticsRef.current({ lastTileError: tileStatsRef.current.lastError });
-
-      if (loadedForLayer === 0 && failedForLayer >= MAX_ERRORS_BEFORE_FALLBACK) {
-        triggerFailover(`Provider ${provider.id} failed ${failedForLayer} tiles`);
-      } else if (loadedForLayer > 0 && failedForLayer >= 2) {
-        setEngineStatus("DEGRADED");
-        syncDiagnosticsRef.current({ status: "DEGRADED" });
-      }
-    });
-
-    layer.addTo(map);
-    tileLayerRef.current = layer;
-
-    watchdogRef.current = window.setTimeout(() => {
-      if (loadedForLayer === 0) {
-        triggerFailover(`Timeout after ${TILE_WATCHDOG_MS}ms waiting for ${provider.id}`);
-      }
-    }, TILE_WATCHDOG_MS);
-
-    return () => {
-      if (watchdogRef.current !== null) {
-        window.clearTimeout(watchdogRef.current);
-        watchdogRef.current = null;
-      }
-    };
-  }, [activeProvider, providerRetryNonce]);
-
-  // Apply light/dark tile filter in place without destroying & reloading tile layer
-  useEffect(() => {
-    const container = tileLayerRef.current?.getContainer();
-    if (!container) return;
-    const useDarkFilter = mapDark && activeProvider.darkModeFilter;
-    container.classList.toggle("nestra-tiles-dark", Boolean(useDarkFilter));
-    container.classList.toggle("nestra-tiles-light", !useDarkFilter);
-  }, [mapDark, activeProvider, providerRetryNonce]);
-
-  // Fit bounds when city changes
-  useEffect(() => {
-    const map = mapRef.current;
+    const map = mapInstance;
     if (!map) return;
     if (lastCityFittedRef.current === cityId) return;
     lastCityFittedRef.current = cityId;
@@ -507,12 +239,11 @@ export function MapPage() {
       map.setView([preset.center.lat, preset.center.lng], preset.zoom);
     }
     setMapZoom(map.getZoom());
-    syncDiagnostics();
-  }, [cityId, validMapListings, cityPois, showPois, syncDiagnostics]);
+  }, [mapInstance, cityId, validMapListings, cityPois, showPois]);
 
   // Render search radius ring around active POI
   useEffect(() => {
-    const map = mapRef.current;
+    const map = mapInstance;
     if (!map) return;
     if (radiusLayerRef.current) {
       map.removeLayer(radiusLayerRef.current);
@@ -530,11 +261,11 @@ export function MapPage() {
         interactive: false,
       }).addTo(map);
     }
-  }, [anchorPoi, maxRadiusKm]);
+  }, [mapInstance, anchorPoi, maxRadiusKm]);
 
   // Render user location marker (permission-gated only)
   useEffect(() => {
-    const map = mapRef.current;
+    const map = mapInstance;
     if (!map) return;
     if (userMarkerRef.current) {
       map.removeLayer(userMarkerRef.current);
@@ -551,7 +282,7 @@ export function MapPage() {
         .bindTooltip(isEn ? "Your location" : "Vị trí của bạn")
         .addTo(map);
     }
-  }, [userLocation, isEn]);
+  }, [mapInstance, userLocation, isEn]);
 
   // Render clustered price markers & POI markers
   useEffect(() => {
@@ -634,8 +365,8 @@ export function MapPage() {
         m.addTo(group);
       }
     }
-    syncDiagnostics({ markerCount: validMapListings.length, invalidCoordinateCount: invalidCoordCount });
   }, [
+    mapInstance,
     validMapListings,
     cityPois,
     anchorPoi,
@@ -645,8 +376,6 @@ export function MapPage() {
     hoveredId,
     isEn,
     language,
-    invalidCoordCount,
-    syncDiagnostics,
   ]);
 
   const handleSelectCard = (id: string, lat: number, lng: number, hasValidCoord: boolean) => {
@@ -668,13 +397,6 @@ export function MapPage() {
       const preset = MapProviderService.getCityPreset(cityId);
       map.setView([preset.center.lat, preset.center.lng], preset.zoom);
     }
-  };
-
-  const handleRetryMap = () => {
-    failedProvidersRef.current.clear();
-    tileStatsRef.current = { requests: 0, loaded: 0, failed: 0, lastError: null };
-    setActiveProvider(enabledProviders[0]);
-    setProviderRetryNonce((n) => n + 1);
   };
 
   const handleLocateMe = () => {

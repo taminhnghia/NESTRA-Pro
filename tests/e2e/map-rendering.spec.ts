@@ -316,7 +316,7 @@ test.describe("HOTFIX 09.1 — Smart Map Engine V2.0 (MAP-01..MAP-18)", () => {
     expect(severeConsoleErrors.filter((e) => e.toLowerCase().includes("already initialized"))).toEqual([]);
   });
 
-  test("MAP-17: Host building location picker edits coordinates and persists after reload", async ({ page }) => {
+  test("MAP-17: Host building location picker edits coordinates and persists atomically after reload", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await switchDemoAccount(page, "acc-landlord", "/host/properties");
 
@@ -328,11 +328,9 @@ test.describe("HOTFIX 09.1 — Smart Map Engine V2.0 (MAP-01..MAP-18)", () => {
     await pickBtn.click();
     await expect(page.getByText(/Chọn vị trí tòa nhà:/i)).toBeVisible();
 
-    const latInput = page.locator('input[type="number"]').nth(0);
-    const lngInput = page.locator('input[type="number"]').nth(1);
-    await latInput.fill("10.781234");
-    await lngInput.fill("106.702345");
-    await page.getByRole("button", { name: /Lưu tọa độ/i }).click();
+    await page.getByTestId("picker-lat-input").fill("10.781234");
+    await page.getByTestId("picker-lng-input").fill("106.702345");
+    await page.getByTestId("picker-save-button").click();
 
     await expect(page.getByTestId(`building-coords-${buildingId}`)).toContainText("10.781234, 106.702345");
     await expect(page.getByTestId(`building-location-card-${buildingId}`)).toContainText("Đã xác nhận");
@@ -361,5 +359,59 @@ test.describe("HOTFIX 09.1 — Smart Map Engine V2.0 (MAP-01..MAP-18)", () => {
 
     await expect(page.getByRole("button", { name: /Thử lại|Retry/i })).toBeVisible();
     await expect(page.locator("button").filter({ hasText: /\/tháng|\/mo/i }).first()).toBeVisible();
+  });
+
+  test("MAP-19: LocationPicker rejects empty/invalid coordinates and guards unconfirmed demo defaults", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await switchDemoAccount(page, "acc-landlord", "/host/properties");
+
+    const pickBtn = page.locator('[data-testid^="pick-location-"]').first();
+    await expect(pickBtn).toBeVisible({ timeout: 15_000 });
+    await pickBtn.click();
+    await expect(page.getByTestId("picker-map-host")).toBeVisible();
+
+    // Unconfirmed default cannot be blindly saved
+    await page.getByTestId("picker-save-button").click();
+    await expect(page.getByTestId("picker-error")).toBeVisible();
+
+    // Empty input must NEVER coerce to 0
+    await page.getByTestId("picker-lat-input").fill("");
+    await page.getByTestId("picker-lng-input").fill("");
+    await page.getByTestId("picker-save-button").click();
+    await expect(page.getByTestId("picker-error")).toContainText(/không để trống/i);
+
+    // Out-of-range coordinate rejected
+    await page.getByTestId("picker-lat-input").fill("95");
+    await page.getByTestId("picker-lng-input").fill("106.7");
+    await page.getByTestId("picker-save-button").click();
+    await expect(page.getByTestId("picker-error")).toContainText(/không hợp lệ/i);
+  });
+
+  test("MAP-20 [MOCKED]: LocationPicker allows manual coordinate entry & save even when all tile providers fail", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route("**/*", (route) => {
+      if (isTileUrl(route.request().url())) {
+        return route.abort("failed");
+      }
+      return route.continue();
+    });
+
+    await switchDemoAccount(page, "acc-landlord", "/host/properties");
+    const pickBtn = page.locator('[data-testid^="pick-location-"]').first();
+    await expect(pickBtn).toBeVisible({ timeout: 15_000 });
+    const buildingId = (await pickBtn.getAttribute("data-testid"))!.replace("pick-location-", "");
+
+    await pickBtn.click();
+    await expect
+      .poll(async () => page.getByTestId("picker-map-host").getAttribute("data-map-status"), {
+        timeout: 22_000,
+      })
+      .toBe("ERROR");
+
+    // Manual coordinate save still succeeds cleanly
+    await page.getByTestId("picker-lat-input").fill("10.785555");
+    await page.getByTestId("picker-lng-input").fill("106.705555");
+    await page.getByTestId("picker-save-button").click();
+    await expect(page.getByTestId(`building-coords-${buildingId}`)).toContainText("10.785555, 106.705555");
   });
 });

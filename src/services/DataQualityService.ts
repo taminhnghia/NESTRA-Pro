@@ -2,6 +2,7 @@ import { AppStateData } from "@/src/types/domain";
 import { hoursSince, halfOpenRangesOverlap } from "@/src/utils/format";
 import { DepositService } from "./DepositService";
 import { BillingService } from "./BillingService";
+import { MapProviderService } from "./MapProviderService";
 
 export type DataQualitySeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
 
@@ -408,6 +409,59 @@ export const DataQualityService = {
         description: `${overCap.length} phòng có số người vượt maxOccupants.`,
         affectedIds: overCap.map((t) => t.fullName),
         suggestedAction: "Kiểm tra lại đăng ký tạm trú hoặc điều chỉnh sức chứa phòng.",
+      });
+    }
+
+    // 21. Invalid building coordinates (MEGA 10 — Phase 03)
+    const badBuildings = state.buildings.filter(
+      (b) => !MapProviderService.isValidCoordinate(b.lat, b.lng)
+    );
+    if (badBuildings.length > 0) {
+      issues.push({
+        id: "dq-bad-building-coords",
+        code: "BLD_INVALID_COORD",
+        severity: "CRITICAL",
+        category: "Vị trí / Bản đồ",
+        title: "Tòa nhà có tọa độ không hợp lệ",
+        description: `${badBuildings.length} tòa nhà có lat/lng thiếu, NaN hoặc ngoài phạm vi.`,
+        affectedIds: badBuildings.map((b) => b.name),
+        suggestedAction: "Mở Bất động sản → Chọn vị trí trên bản đồ để xác nhận tọa độ đúng.",
+      });
+    }
+
+    // 22. Invalid listing coordinates
+    const badListings = state.listings.filter(
+      (l) => !MapProviderService.isValidCoordinate(l.lat, l.lng)
+    );
+    if (badListings.length > 0) {
+      issues.push({
+        id: "dq-bad-listing-coords",
+        code: "LST_INVALID_COORD",
+        severity: "HIGH",
+        category: "Vị trí / Bản đồ",
+        title: "Tin đăng có tọa độ không hợp lệ",
+        description: `${badListings.length} tin đăng không hiển thị được trên bản đồ.`,
+        affectedIds: badListings.map((l) => l.id),
+        suggestedAction: "Cập nhật tọa độ tòa nhà và đồng bộ tin đăng cùng tổ chức.",
+      });
+    }
+
+    // 23. Cross-organization building↔listing reference
+    const bldOrgMap = new Map(state.buildings.map((b) => [b.id, b.organizationId]));
+    const crossOrgListings = state.listings.filter((l) => {
+      const bOrg = bldOrgMap.get(l.buildingId);
+      return Boolean(bOrg && bOrg !== l.organizationId);
+    });
+    if (crossOrgListings.length > 0) {
+      issues.push({
+        id: "dq-cross-org-listing",
+        code: "LST_CROSS_ORG",
+        severity: "CRITICAL",
+        category: "Bảo mật tổ chức",
+        title: "Tin đăng tham chiếu tòa nhà thuộc tổ chức khác",
+        description: `${crossOrgListings.length} tin đăng có sai lệch organizationId so với buildingId.`,
+        affectedIds: crossOrgListings.map((l) => l.id),
+        suggestedAction: "Kiểm tra phân tách dữ liệu tổ chức trước khi đồng bộ Connect.",
       });
     }
 
