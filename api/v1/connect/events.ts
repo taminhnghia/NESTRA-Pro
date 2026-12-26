@@ -1,11 +1,11 @@
 import { applyApiHeaders, errorResponse } from "../../../shared/cloudCore.ts";
-import { handleConnectEventIngestion } from "../../../shared/cloudHandlers.ts";
+import { handleConnectEventsV2 } from "../../../shared/cloudHandlersV2.ts";
 
 /**
- * Vercel Serverless Function: POST /api/v1/connect/events
- * Signed service-to-service event ingestion contract for NESTRA Connect V2.
+ * Vercel Serverless Function: POST /api/v1/connect/events (Cloud Core V2 / Connect V3)
+ * Uses durable PostgreSQL webhook_inbox + replay_nonces + background_jobs when DATABASE_URL is set.
  */
-export default function handler(
+export default async function handler(
   req: { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> },
   res: {
     setHeader: (name: string, value: string) => void;
@@ -30,7 +30,7 @@ export default function handler(
   }
   const forwarded = req.headers?.["x-forwarded-for"];
   const clientIp = Array.isArray(forwarded) ? forwarded[0] : String(forwarded || "").split(",")[0].trim();
-  const result = handleConnectEventIngestion({
+  const result = await handleConnectEventsV2({
     rawBody,
     body: parsedBody,
     signatureHeader: req.headers?.["x-nestra-signature"],

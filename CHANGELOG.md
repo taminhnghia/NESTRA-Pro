@@ -1,5 +1,26 @@
 # CHANGELOG — NESTRA PRO
 
+## [2.3.0] — SMP 13 (V2.3-RC1: Real Backend Completion, Data Integrity & Production Certification)
+### Added
+- **Cloud Core V2 (`2.0.0`)**: Installed `pg`, `@types/pg`, `jose`, and `@electric-sql/pglite`. Built `/shared/db/database.ts` (`PostgresDatabaseClient` with serverless pooling & transactions), `/shared/db/migrator.ts`, `/shared/services/structuredLogger.ts`, and `/shared/cloudHandlersV2.ts`.
+- **SQL Migration `005_cloud_core_v2_durable_runtime.sql`**: Added `webhook_inbox`, `payment_intents`, `rate_limit_buckets`, `replay_nonces`, `background_jobs`, `connect_credentials`, `connect_sync_logs`, `maintenance_tickets`, `visitors`, `minimart_orders`, `minimart_order_items`, `owner_settlements`, `subscription_invoices`, `usage_records`, `storage_access_logs`, `security_events`, `notification_preferences`, plus RLS policies.
+- **Real Supabase JWT Auth & Distributed Security (`/shared/auth/jwtAuth.ts`)**: Cryptographic HS256/JWKS verification via `jose` (`iss`/`aud`/`exp`/`sub`), authoritative DB `organization_memberships` lookup, cross-org denial audit logging, PostgreSQL-backed rate limiter, and durable replay nonce protection.
+- **Transaction Engine V4.0 (`/shared/services/TransactionEngineV4.ts`)**: Real PostgreSQL ACID transactions for move-in contracts (unique active occupancy, deposit liability isolation), checkout/refund, payment posting, reversals, period locks, broker commissions, owner settlements, and Mini Mart stock reservations.
+- **Durable PayOS & NESTRA Connect V3**: Replaced in-memory `Set` dedup with `webhook_inbox`, `payment_intents`, `replay_nonces`, `connect_sync_logs`, and DLQ routing.
+- **27-Resource Business API (`/shared/api/businessResourceRouter.ts`), BI, SaaS, Storage, Notifications & Geo**: Added paginated/filtered/RBAC-enforced CRUD (`/api/v1/resource`), SQL-reconciled BI (`/api/v1/bi`), DB quota enforcement (`/api/v1/saas`), magic-byte + signed-URL storage engine, serverless CRON notification processor (`/api/v1/jobs`), and no-fabrication Geo adapter.
+- **Vercel Serverless Functions (11 total)**: Added `/api/v1/auth.ts`, `/api/v1/resource.ts`, `/api/v1/payments/intents.ts`, `/api/v1/bi.ts`, `/api/v1/saas.ts`, `/api/v1/jobs.ts`; upgraded PayOS & Connect endpoints and Express `server.ts`.
+- **Production Repository Cutover & Setup Center V3**: Upgraded `ProductionRepository.ts` (`ProductionApiClient`, strict `selectActiveRepository` blocking demo fallback in STAGING/PRODUCTION) and `ServiceSetupRegistry.ts` / `AdminPortal.tsx` with `CONNECTION_FAILED` & `DISABLED` statuses.
+
+### Fixed
+- Real PostgreSQL execution via `@electric-sql/pglite` caught and fixed an untyped `$1` parameter inference bug inside `reversePaymentAtomic` (`$1::bigint`).
+
+### Verified
+- `npm run typecheck`: `PASS` (0 errors)
+- `npm run test`: `PASS` (`20/20` files, `240/240` tests incl. real PGlite migrations `001`–`005` + JWT + ACID Tx V4 + PayOS + Connect V3)
+- `npm run build`: `PASS` (`2.21s`, `DIST_CLEAN_OK`, `DIST_SECRET_SCAN_CLEAN`)
+- Chromium E2E: `PASS` (`33/33` tests: `RT-01..09`, `BIZ-01..08`, `MAP-01..20` incl. live OSM `MAP-04`).
+- External/Pending: Live Vercel/CI (`LIVE_VERIFICATION_PENDING` / `EXTERNAL_CI_PENDING`), Firefox/WebKit (`NOT_EXECUTED`), live Supabase/PayOS/Storage/SMTP (`CONFIGURATION_REQUIRED`).
+
 ## [2.2.0] — SMP 12 (V2.2-RC1: Cloud Core, SaaS & Production Engineering)
 ### Added
 - **Shared Cloud Core V1.0**: Created runtime-agnostic `/shared/cloudCore.ts`, `/shared/cloudHandlers.ts`, and `/shared/storagePolicy.ts` shared identically by Express (`server.ts`) and Vercel Serverless Functions (`api/health.ts`, `api/v1/diagnostics.ts`, `api/v1/webhooks/payos.ts`, `api/v1/connect/events.ts`, `api/v1/storage/validate-upload.ts`).

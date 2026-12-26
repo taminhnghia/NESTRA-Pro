@@ -12,11 +12,11 @@ test.describe("NESTRA Pro — Production Runtime & Health API (MEGA 09)", () => 
     expect(body.data?.status).toBe("ok");
     expect(body.data?.mode).toBe("demo");
     expect(body.data?.service).toBe("NESTRA Pro");
-    expect(body.data?.version).toBe("2.2.0");
-    expect(body.data?.release).toBe("V2.2-RC1");
-    expect(body.data?.cloudCoreVersion).toBe("1.0.0");
+    expect(body.data?.version).toBe("2.3.0");
+    expect(body.data?.release).toBe("V2.3-RC1");
+    expect(body.data?.cloudCoreVersion).toBe("2.0.0");
     expect(body.data?.transactionDomains).toBe(41);
-    expect(body.data?.mapEngine).toBe("Smart Map V3.1");
+    expect(body.data?.mapEngine).toBe("Smart Map V3.2");
     expect(body.data?.schemaVersion).toBe("3.0.0");
     expect(body.data?.dbVersion).toBe(4);
     expect(Number.isNaN(Date.parse(body.data?.timestamp))).toBe(false);
@@ -128,5 +128,24 @@ test.describe("NESTRA Pro — Production Runtime & Health API (MEGA 09)", () => 
       },
     });
     expect(traversal.status()).toBe(400);
+  });
+
+  test("RT-09: Cloud Core V2 backend endpoints fail closed (503/401) without DB/JWT/CRON config", async ({ request }) => {
+    for (const url of [
+      "/api/v1/auth",
+      "/api/v1/resource?resource=properties",
+      "/api/v1/bi",
+      "/api/v1/saas",
+    ]) {
+      const r = await request.get(url);
+      expect([401, 503]).toContain(r.status());
+      expect(r.headers()["content-type"] || "").toContain("application/json");
+    }
+
+    const intentRes = await request.post("/api/v1/payments/intents", { data: {} });
+    expect([401, 503]).toContain(intentRes.status());
+
+    const jobsRes = await request.post("/api/v1/jobs", { data: {} });
+    expect([401, 503]).toContain(jobsRes.status());
   });
 });

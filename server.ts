@@ -15,11 +15,19 @@ import {
   resolveRuntimeMode,
 } from "./shared/cloudCore.ts";
 import {
-  handleConnectEventIngestion,
   handleDiagnosticsRequest,
-  handlePayOSWebhook,
   handleStorageUploadValidation,
 } from "./shared/cloudHandlers.ts";
+import {
+  handleAuthSessionV2,
+  handleBIReportV2,
+  handleBusinessResourceV2,
+  handleConnectEventsV2,
+  handleJobsCronV2,
+  handlePayOSWebhookV2,
+  handlePaymentIntentCreateV2,
+  handleSaaSStatusV2,
+} from "./shared/cloudHandlersV2.ts";
 
 dotenv.config();
 
@@ -87,9 +95,78 @@ app.get("/api/v1/diagnostics", (req, res) => {
   res.status(result.status).json(result.body);
 });
 
-// Cloud Core v1 — PayOS server-side webhook (HMAC-SHA256 sorted-key verification + idempotency)
-app.post("/api/v1/webhooks/payos", (req, res) => {
-  const result = handlePayOSWebhook({
+// Cloud Core V2 — Authenticated session & authoritative org memberships
+app.get("/api/v1/auth", async (req, res) => {
+  const result = await handleAuthSessionV2({
+    authHeader: req.headers.authorization,
+    requestedOrgId: typeof req.headers["x-organization-id"] === "string" ? req.headers["x-organization-id"] : null,
+    sourceIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
+  });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core V2 — Authenticated Business CRUD API (27 PostgreSQL resource collections)
+app.all("/api/v1/resource", async (req, res) => {
+  const resource = String(req.query.resource || "");
+  const result = await handleBusinessResourceV2({
+    method: req.method,
+    resource,
+    authHeader: req.headers.authorization,
+    requestedOrgId: typeof req.headers["x-organization-id"] === "string" ? req.headers["x-organization-id"] : null,
+    query: req.query as Record<string, unknown>,
+    body: req.body,
+    sourceIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
+  });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core V2 — PayOS durable payment intent creation
+app.post("/api/v1/payments/intents", async (req, res) => {
+  const result = await handlePaymentIntentCreateV2({
+    authHeader: req.headers.authorization,
+    requestedOrgId: typeof req.headers["x-organization-id"] === "string" ? req.headers["x-organization-id"] : null,
+    body: req.body,
+    sourceIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
+  });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core V2 — Real SQL-backed BI reporting endpoint
+app.get("/api/v1/bi", async (req, res) => {
+  const result = await handleBIReportV2({
+    authHeader: req.headers.authorization,
+    requestedOrgId: typeof req.headers["x-organization-id"] === "string" ? req.headers["x-organization-id"] : null,
+    period: typeof req.query.period === "string" ? req.query.period : null,
+    sourceIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
+  });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core V2 — SaaS subscription & server-side quota status
+app.get("/api/v1/saas", async (req, res) => {
+  const result = await handleSaaSStatusV2({
+    authHeader: req.headers.authorization,
+    requestedOrgId: typeof req.headers["x-organization-id"] === "string" ? req.headers["x-organization-id"] : null,
+    sourceIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
+  });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core V2 — CRON-secret-protected notification/outbox processor
+app.post("/api/v1/jobs", async (req, res) => {
+  const result = await handleJobsCronV2({ authHeader: req.headers.authorization });
+  applyApiHeaders(res, result.requestId);
+  res.status(result.status).json(result.body);
+});
+
+// Cloud Core V2 — PayOS durable server-side webhook (HMAC-SHA256 + DB inbox + ACID reconciliation)
+app.post("/api/v1/webhooks/payos", async (req, res) => {
+  const result = await handlePayOSWebhookV2({
     body: req.body,
     clientIp: req.ip || String(req.headers["x-forwarded-for"] || ""),
   });
@@ -97,11 +174,11 @@ app.post("/api/v1/webhooks/payos", (req, res) => {
   res.status(result.status).json(result.body);
 });
 
-// Cloud Core v1 — NESTRA Connect V2 signed event ingestion
-app.post("/api/v1/connect/events", (req, res) => {
+// Cloud Core V2 — NESTRA Connect V3 signed durable event ingestion
+app.post("/api/v1/connect/events", async (req, res) => {
   const rawBody =
     (req as express.Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body ?? {});
-  const result = handleConnectEventIngestion({
+  const result = await handleConnectEventsV2({
     rawBody,
     body: req.body,
     signatureHeader: req.headers["x-nestra-signature"],
@@ -112,7 +189,7 @@ app.post("/api/v1/connect/events", (req, res) => {
   res.status(result.status).json(result.body);
 });
 
-// Cloud Core v1 — Secure upload policy validator
+// Cloud Core V2 — Secure upload policy validator
 app.post("/api/v1/storage/validate-upload", (req, res) => {
   const result = handleStorageUploadValidation(req.body);
   applyApiHeaders(res, result.requestId);

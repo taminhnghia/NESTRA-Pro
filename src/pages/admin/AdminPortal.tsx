@@ -854,7 +854,7 @@ export function AdminPortal() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-[#102A43] dark:text-white">
-                  {language === "en" ? "One-Time Service Setup Center V2" : "Trung tâm thiết lập dịch vụ một lần V2"}
+                  {language === "en" ? "One-Time Service Setup Center V3" : "Trung tâm thiết lập dịch vụ một lần V3"}
                 </h2>
                 <p className="text-xs text-[#64748B] mt-0.5">
                   {language === "en"
@@ -906,11 +906,13 @@ export function AdminPortal() {
                     ? "bg-[#E5F8F2] text-[#007F64] dark:bg-emerald-950/50 dark:text-emerald-300"
                     : status === "CONFIGURED"
                       ? "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
-                      : status === "ERROR"
+                      : status === "ERROR" || status === "CONNECTION_FAILED"
                         ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
                         : status === "DEMO_ONLY"
                           ? "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
+                          : status === "DISABLED"
+                            ? "bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-500"
+                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
                 return (
                   <div
                     key={svc.id}

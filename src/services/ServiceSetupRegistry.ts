@@ -13,8 +13,10 @@ export type ServiceSetupStatus =
   | "NOT_CONFIGURED"
   | "DEMO_ONLY"
   | "CONFIGURED"
+  | "CONNECTION_FAILED"
   | "CONNECTED"
   | "VERIFIED"
+  | "DISABLED"
   | "ERROR";
 
 export type ServiceClassification = "REQUIRED_FOR_PROD" | "OPTIONAL";

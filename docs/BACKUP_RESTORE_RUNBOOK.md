@@ -1,18 +1,13 @@
-# Backup & Restore Runbook (V2.2-RC1)
+# Backup & Restore Runbook (V2.3-RC1)
 
-## 1. Functional Demo (IndexedDB Local Storage)
-- **Backup:** Navigate to `/admin/system-health` → click **Export Backup (JSON)** (validates schema & version metadata).
-- **Restore:** Import the exported JSON via the restore control; validate record counts and run `/host/data-integrity` checks afterward.
+## Demo Mode (IndexedDB)
+- Export JSON backup via `/admin/system-health` → validate schema/record counts → test restore in clean browser profile.
 
-## 2. Production PostgreSQL / Supabase (Post-Cutover)
-- **Scheduled Backups:** Enable daily automated snapshots + Point-In-Time Recovery (PITR) in Supabase/PostgreSQL.
-- **Logical Dump Command (Operator Only):**
-  ```bash
-  pg_dump "$DATABASE_URL" --format=custom --no-owner --file="nestra_prod_$(date +%F).dump"
-  ```
-- **Restore Drill (Staging First — Never Directly Over Prod):**
-  1. Restore dump into isolated staging database (`pg_restore --clean --if-exists --dbname="$STAGING_DB_URL" nestra_prod_*.dump`).
-  2. Verify `schema_migrations`, row counts across `organizations`, `contracts`, `invoices`, `payments`, `ledger_entries`.
-  3. Confirm ledger balance (`SUM(debits) = SUM(credits)`) and RLS policies enabled on all 29 tenant tables.
-  4. Document actual Recovery Time Objective (RTO) and Recovery Point Objective (RPO) during quarterly drill.
-- **Retention & Security:** Encrypt backup artifacts at rest, restrict access to database admins, and never commit dumps to git.
+## Production PostgreSQL / Supabase
+- Enable automated daily backups + Point-In-Time Recovery (PITR).
+- Logical dump: `pg_dump "$DATABASE_URL" --format=custom --no-owner --file="nestra_v23_$(date +%F).dump"`
+- Staging restore verification:
+  1. Restore into isolated staging database (`pg_restore --clean --if-exists --dbname="$STAGING_DB_URL" nestra_v23_*.dump`).
+  2. Verify `schema_migrations` contains `001`–`005`.
+  3. Reconcile `payments`, `invoices`, `ledger_entries`, `webhook_inbox`, `deposits`, and `owner_settlements`.
+  4. Verify RLS enabled across all tenant-scoped tables and run a two-org read/write denial check.
